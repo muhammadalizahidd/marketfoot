@@ -68,3 +68,9 @@ button.gp-hrow { height: 37px; border: 0; background: transparent; font: inherit
   .gp-table { overflow-x: auto; } .gp-hrow { min-width: 860px; }
   .gp-evo-plot { overflow-x: auto; }
 }
+
+/* History: read-only pitch of a past matchday (reuses the My Team pitch at 80 %) */
+.gp-lineup .gp-pitch { justify-content: center; zoom: 0.8; }
+.gp-lineup .tm-slot { cursor: default; }
+.gp-lineup .tm-pill.is-up, .gp-lineup .tm-pill.is-down { color: #fff; }
+.gp-pitch-gap { width: 100px; }

@@ -20,10 +20,11 @@ const rows: MatchRow[] = [
 ];
 const profile = (owned: boolean): PlayerProfile => ({
   id: "kvara", firstName: "Khvicha", lastName: "Kvaratskhelia", position: "FW", club: { id: "psg", name: "Paris Saint-Germain", short: "Paris SG", code: "PSG" },
-  value: 18_620_000, initialValue: 12_610_000, changePct: 24.78, form: ["V", "N", "D", "V", "V"], holders: 34,
-  owned: owned ? { acquiredValue: 14_350_000, acquiredAt: "2026-09-14T21:12:00Z" } : null, primes: 4_270_000, mercatoSincePurchase: 520_000, mercatoTotal: owned ? 1_300_000 : 520_000, mercatoLast: 1_300_000,
-  perf: { played: 31, started: 26, notPlayed: 3, goals: 12, penalties: 2, assists: 8, yellow: 12, red: 1 }, market: { buys: 92, sells: 62, todayBuys: 2, todaySells: 16 },
-  chart: [{ day: 1, amount: 600_000 }, { day: 2, amount: -50_000 }, { day: 3, amount: -200_000 }, { day: 4, amount: 80_000 }, { day: 5, amount: 310_000 }, { day: 6, amount: 160_000 }, { day: 7, amount: 710_000 }, { day: 8, amount: -60_000 }],
+  value: owned ? 14_013_000 : 18_620_000, initialValue: owned ? 11_614_000 : 12_610_000, changePct: 24.78, form: ["V", "N", "D", "V", "V"], squads: owned ? { holders: 934, starters: 225 } : { holders: 34, starters: 112 },
+  owned: owned ? { acquiredValue: 12_274_000, acquiredAt: "2026-09-14T21:12:00Z", chartIndex: 3 } : null, active: true, primes: owned ? 4_247_000 : 4_270_000, primesSincePurchase: owned ? 2_131_000 : 0, marketTotal: 520_000, mercatoSincePurchase: 520_000, mercatoTotal: owned ? 4_723_000 : 1_300_000, mercatoLast: 1_300_000,
+  perf: { played: 8, started: 6, notPlayed: 1, goals: 4, penalties: 1, penaltiesMissed: 0, ownGoals: 0, assists: 2, yellow: 2, red: 0 }, market: { buys: 6492, sells: 2064, todayBuys: 2, todaySells: 1666 },
+  matchdayValues: [11_080_000, 11_170_000, 11_620_000, 12_274_000, 12_640_000, 12_400_000, 13_380_000, 14_013_000].map((value, i) => ({ day: i + 1, value })),
+  valueSeries: [{ at: "2026-08-15T18:00:00Z", value: 10_320_000, reason: "initial" }, { at: "2026-08-25T19:00:00Z", value: 10_820_000, reason: "mercado_demand" }, { at: "2026-09-02T10:00:00Z", value: 10_610_000, reason: "direct_sale" }, { at: "2026-09-16T19:00:00Z", value: 11_400_000, reason: "mercado_demand" }], chart: [{ day: 1, amount: 600_000 }, { day: 2, amount: -50_000 }, { day: 3, amount: -200_000 }, { day: 4, amount: 80_000 }, { day: 5, amount: 310_000 }, { day: 6, amount: 160_000 }, { day: 7, amount: 710_000 }, { day: 8, amount: -60_000 }],
   rows,
 });
 const events: ActivityEvent[] = [

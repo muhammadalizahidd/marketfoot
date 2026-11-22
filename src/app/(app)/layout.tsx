@@ -27,7 +27,7 @@ export default async function ApplicationLayout({ children }: Readonly<{ childre
     supabase.from("gamer_finances").select("budget,blocked_account").eq("gamer_id", user.id).maybeSingle(),
     supabase.from("ranking_snapshots").select("general_rank,total_wealth").eq("gamer_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     getLatestRankings().catch(() => []),
-    getTopMovers().catch(() => ({ buys: [], sells: [] })),
+    getTopMovers().catch(() => ({ buys: [], sells: [], period: "today" as const })),
   ]);
   // A banned manager is signed out at once (the auth ban also blocks the next token refresh).
   if (profile?.banned_at) { await supabase.auth.signOut(); redirect("/connexion?banned=1"); }
@@ -44,6 +44,7 @@ export default async function ApplicationLayout({ children }: Readonly<{ childre
       leaderboard={sidebarWindow(rankings, user.id)}
       topBuys={movers.buys}
       topSells={movers.sells}
+      moversPeriod={movers.period}
       avatarUrl={profile?.avatar_url}
       trophyImage={trophyImage(profile?.displayed_trophy)}
       userId={user.id}

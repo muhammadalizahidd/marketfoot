@@ -2,6 +2,7 @@ import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { clubCode } from "@/lib/club-codes";
 import { one } from "@/lib/supabase/relation";
+import { getSquadCounts } from "@/data/repositories/squad-counts-repository";
 import type { ClubFixture, ClubPlayerRow } from "@/components/club/club-profile";
 
 const positionOrder = { GK: 0, DF: 1, MF: 2, FW: 3 } as const;
@@ -32,7 +33,10 @@ export async function getClubProfile(clubId: string) {
     current.penalties += stat.penalties_scored; current.penaltiesMissed += stat.penalties_missed ?? 0; current.yellow += stat.yellow_cards; current.red += stat.red_cards;
     totals.set(stat.player_id, current);
   }
+  // "Effectifs" column: same visibility gate as every other holder count (hidden until the first Mercato ends).
+  const squadCounts = await getSquadCounts(ids);
   const rows: ClubPlayerRow[] = (players ?? []).map((player) => ({
+    squads: squadCounts.get(player.id)?.squads ?? null,
     id: player.id,
     name: `${player.first_name?.[0] ? `${player.first_name[0]}. ` : ""}${player.last_name}`,
     position: posLetter[player.position as keyof typeof posLetter] ?? "—",

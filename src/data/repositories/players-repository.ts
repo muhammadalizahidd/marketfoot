@@ -1,5 +1,6 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { squadCountsVisible } from "@/data/repositories/squad-counts-repository";
 
 export type PlayersView = "general" | "performance" | "speculation";
 export type SpeculationPeriod = "all" | "mercato" | "today";
@@ -28,6 +29,8 @@ export type PlayerTableRow = {
   earnings: number;
   lastEarning: number;
   holders: number;
+  /** Squads that start the player in their line-up. */
+  lineups: number;
   lastMercato: number;
   buys: number;
   sells: number;
@@ -44,7 +47,7 @@ export type PlayerTableRow = {
 
 /** Columns the database view can order by directly; everything else is sorted in memory. */
 const viewColumns: Record<string, string> = {
-  name: "last_name", value: "marketfoot_value", initialValue: "initial_value", earnings: "earnings", holders: "holders",
+  name: "last_name", value: "marketfoot_value", initialValue: "initial_value", earnings: "earnings", holders: "holders", lineups: "lineups",
   matches: "matches", starters: "starters", goals: "goals", assists: "assists", saves: "saves", penalties: "penalties", yellow: "yellow", red: "red",
 };
 const memorySorts = new Set(["buys", "sells", "lastMercato", "lastEarning", "ownGoals"]);
@@ -52,7 +55,7 @@ const memorySorts = new Set(["buys", "sells", "lastMercato", "lastEarning", "own
 type CatalogueRow = {
   id: string; first_name: string | null; last_name: string; position: string; club_id: string; club: string; marketfoot_value: number | string; initial_value: number | string;
   earnings: number | string; holders: number | string; goals: number | string; assists: number | string; penalties: number | string; yellow: number | string; red: number | string;
-  saves: number | string; matches: number | string; starters: number | string;
+  saves: number | string; matches: number | string; starters: number | string; lineups: number | string;
 };
 
 const startOfParisDay = () => {
@@ -104,10 +107,13 @@ async function extras(ids: string[]) {
 
 export async function getPlayersTable(filters: PlayersQuery) {
   const db = createSupabaseAdminClient();
+  // Squad counts stay hidden until the first Mercato has ended: never sort or leak by them before that.
+  const squadsVisible = await squadCountsVisible();
+  if (!squadsVisible && (filters.sort === "holders" || filters.sort === "lineups")) filters = { ...filters, sort: undefined, dir: "desc" };
   const speculation = filters.view === "speculation";
   const inMemory = speculation || memorySorts.has(filters.sort ?? "");
   const search = filters.q?.trim().replace(/[%_,().]/g, " ").slice(0, 80);
-  const select = "id,first_name,last_name,position,club_id,club,marketfoot_value,initial_value,earnings,holders,goals,assists,penalties,yellow,red,saves,matches,starters";
+  const select = "id,first_name,last_name,position,club_id,club,marketfoot_value,initial_value,earnings,holders,goals,assists,penalties,yellow,red,saves,matches,starters,lineups";
   let query = db.from("player_catalogue").select(select, { count: "exact" }).eq("is_active", true);
   if (search) query = query.or(`first_name.ilike.%${search}%,last_name.ilike.%${search}%`);
   if (filters.position && ["GK", "DF", "MF", "FW"].includes(filters.position)) query = query.eq("position", filters.position);
@@ -140,7 +146,8 @@ export async function getPlayersTable(filters: PlayersQuery) {
     initialValue: Number(row.initial_value),
     earnings: Number(row.earnings),
     lastEarning: more.lastEarning.get(row.id) ?? 0,
-    holders: Number(row.holders),
+    holders: squadsVisible ? Number(row.holders) : 0,
+    lineups: squadsVisible ? Number(row.lineups) : 0,
     lastMercato: more.lastMercato.get(row.id) ?? 0,
     buys: counts.buys.get(row.id) ?? 0,
     sells: counts.sells.get(row.id) ?? 0,
@@ -156,7 +163,7 @@ export async function getPlayersTable(filters: PlayersQuery) {
     total = table.length;
     table = table.slice((filters.page - 1) * filters.size, filters.page * filters.size);
   }
-  return { rows: table, total, page: filters.page, size: filters.size };
+  return { rows: table, total, page: filters.page, size: filters.size, squadsVisible };
 }
 
 export async function getClubOptions() {
@@ -168,27 +175,47 @@ export async function getClubOptions() {
   return { clubs: clubs ?? [], seasons: seasons ?? [] };
 }
 
-export type TopMover = { id: string; name: string; clubName: string; delta: number; count: number };
+export type TopMover = { id: string; name: string; clubName: string; delta: number; count: number; /** Competition rank by value impact (ties share a rank). */ rank: number };
+export type TopMovers = { buys: TopMover[]; sells: TopMover[]; /** "today" while there is activity today; otherwise the list covers everything so far. */ period: "today" | "all" };
 
-/** Sidebar "Top Achats / Top Ventes": most bought / sold players today, with the value they moved by. */
-export async function getTopMovers(): Promise<{ buys: TopMover[]; sells: TopMover[] }> {
-  const since = startOfParisDay();
-  const { buys, sells } = await transferCounts(since);
-  const top = (counts: Map<string, number>) => [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const picked = [...top(buys), ...top(sells)];
-  if (!picked.length) return { buys: [], sells: [] };
-  const ids = [...new Set(picked.map(([id]) => id))];
+/** Value changes caused by transfers (direct purchases / sales, Mercado demand and execution), not by matchday settlements. */
+const transferReason = (reason: string) => reason.startsWith("direct_") || reason.startsWith("mercado_");
+
+/**
+ * Sidebar "Top Achats / Top Ventes" (PRD §15.2): the most bought / most sold players with the impact on their value and the
+ * number of transactions in brackets. Ranked by value impact (best gain first for buys, worst loss first for sells), over today;
+ * when nothing has been traded today the cards fall back to all activity so far instead of staying empty.
+ */
+export async function getTopMovers(): Promise<TopMovers> {
+  let period: TopMovers["period"] = "today";
+  let counts = await transferCounts(startOfParisDay());
+  if (!counts.buys.size && !counts.sells.size) { counts = await transferCounts(null); period = "all"; }
+  const ids = [...new Set([...counts.buys.keys(), ...counts.sells.keys()])];
+  if (!ids.length) return { buys: [], sells: [], period };
   const db = createSupabaseAdminClient();
-  const [{ data: players }, { data: history }] = await Promise.all([
-    db.from("players").select("id,first_name,last_name,clubs(name)").in("id", ids),
-    db.from("player_value_history").select("player_id,previous_value,next_value").eq("value_kind", "marketfoot_value").gte("created_at", since.toISOString()).in("player_id", ids),
-  ]);
+  const since = period === "today" ? startOfParisDay() : null;
+  const history: { player_id: string; previous_value: number | string; next_value: number | string; reason: string }[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    let query = db.from("player_value_history").select("player_id,previous_value,next_value,reason").eq("value_kind", "marketfoot_value").in("player_id", ids.slice(i, i + 200));
+    if (since) query = query.gte("created_at", since.toISOString());
+    const { data } = await query.limit(50000);
+    history.push(...(data ?? []));
+  }
   const delta = new Map<string, number>();
-  for (const row of history ?? []) delta.set(row.player_id, (delta.get(row.player_id) ?? 0) + Number(row.next_value) - Number(row.previous_value));
-  const info = new Map((players ?? []).map((p) => {
-    const club = Array.isArray(p.clubs) ? p.clubs[0] : p.clubs;
-    return [p.id, { name: `${p.first_name?.[0] ? `${p.first_name[0]}. ` : ""}${p.last_name}`, clubName: club?.name ?? "" }];
+  for (const row of history) if (transferReason(row.reason)) delta.set(row.player_id, (delta.get(row.player_id) ?? 0) + Number(row.next_value) - Number(row.previous_value));
+
+  const rank = (list: { id: string; count: number; delta: number }[], better: (a: number, b: number) => boolean) =>
+    list.slice(0, 3).map((entry) => ({ ...entry, rank: 1 + list.filter((other) => better(other.delta, entry.delta)).length }));
+  const entries = (map: Map<string, number>) => [...map.entries()].map(([id, count]) => ({ id, count, delta: delta.get(id) ?? 0 }));
+  const buys = rank(entries(counts.buys).sort((x, y) => y.delta - x.delta || y.count - x.count), (x, y) => x > y);
+  const sells = rank(entries(counts.sells).sort((x, y) => x.delta - y.delta || y.count - x.count), (x, y) => x < y);
+
+  const wanted = [...new Set([...buys, ...sells].map((entry) => entry.id))];
+  const { data: players } = await db.from("players").select("id,first_name,last_name,clubs(name)").in("id", wanted);
+  const info = new Map((players ?? []).map((player) => {
+    const club = Array.isArray(player.clubs) ? player.clubs[0] : player.clubs;
+    return [player.id, { name: `${player.first_name?.[0] ? `${player.first_name[0]}. ` : ""}${player.last_name}`, clubName: club?.name ?? "" }];
   }));
-  const build = (list: [string, number][]): TopMover[] => list.map(([id, count]) => ({ id, count, delta: delta.get(id) ?? 0, name: info.get(id)?.name ?? "—", clubName: info.get(id)?.clubName ?? "" }));
-  return { buys: build(top(buys)), sells: build(top(sells)) };
+  const build = (list: typeof buys): TopMover[] => list.map((entry) => ({ ...entry, name: info.get(entry.id)?.name ?? "—", clubName: info.get(entry.id)?.clubName ?? "" }));
+  return { buys: build(buys), sells: build(sells), period };
 }

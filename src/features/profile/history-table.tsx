@@ -1,8 +1,10 @@
 "use client";
+import Link from "next/link";
 
 import { useState } from "react";
 
-import type { HistoryRow, PlayerPrime } from "@/data/repositories/performance-repository";
+import { Bench, Pitch, PlayerCard, type PitchPlayer } from "@/components/team/pitch";
+import type { HistoryRow, LineupPlayer, PlayerPrime } from "@/data/repositories/performance-repository";
 
 const M = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} M€`;
 const money = (value: number) => (Math.abs(value) >= 1_000_000 ? M(value) : `${Math.round(value / 1000).toLocaleString("fr-FR")} k€`);
@@ -20,9 +22,30 @@ function PrimeList({ title, list }: { title: string; list: PlayerPrime[] }) {
   return (
     <section className="gp-sub">
       <h3>{title}</h3>
-      {list.length ? <ul>{[...list].sort((a, b) => order[a.position] - order[b.position]).map((p, i) => <li key={`${p.name}-${i}`}><b className={`cp-pos cp-pos--${letter[p.position]}`}>{letter[p.position]}</b><span>{p.name}</span><em>{signed(p.amount)}</em></li>)}</ul> : <p className="gp-none">Aucune prime enregistrée.</p>}
+      {list.length ? <ul>{[...list].sort((a, b) => order[a.position] - order[b.position]).map((p, i) => <li key={`${p.name}-${i}`}><b className={`cp-pos cp-pos--${letter[p.position]}`}>{letter[p.position]}</b><span>{p.id ? <Link href={`/joueurs?player=${p.id}`} title={`Voir le profil de ${p.name}`}>{p.name}</Link> : p.name}</span><em>{signed(p.amount)}</em></li>)}</ul> : <p className="gp-none">Aucune prime enregistrée.</p>}
     </section>
   );
+}
+
+const formation: Record<LineupPlayer["position"], number> = { FW: 3, MF: 3, DF: 4, GK: 1 };
+const rowsOrder: LineupPlayer["position"][] = ["FW", "MF", "DF", "GK"];
+
+/** Read-only pitch of a past matchday: starters on the pitch, bench beside it, each card showing the primes he earned. */
+function LineupPitch({ lineup }: { lineup: LineupPlayer[] }) {
+  const card = (player: LineupPlayer | undefined, position: string, key: string) => {
+    if (!player) return <span key={key} className="gp-pitch-gap" aria-hidden="true" />;
+    const shown: PitchPlayer = { id: player.id, name: player.name, clubName: player.clubName, clubId: player.clubId, value: player.value, primes: player.primes, isCaptain: player.isCaptain };
+    return <PlayerCard key={key} player={shown} position={position} mode="primes" />;
+  };
+  const pitchRows = rowsOrder.map((pos) => {
+    const list = lineup.filter((p) => p.isStarter && p.position === pos);
+    return Array.from({ length: Math.max(formation[pos], list.length) }, (_, i) => card(list[i], pos, `${pos}-${i}`));
+  });
+  const benchRows = rowsOrder.map((pos) => {
+    const list = lineup.filter((p) => !p.isStarter && p.position === pos);
+    return Array.from({ length: Math.max(2, list.length) }, (_, i) => card(list[i], pos, `b-${pos}-${i}`));
+  });
+  return <div className="gp-pitch tm-field"><Pitch rows={pitchRows} /><Bench rows={benchRows} /></div>;
 }
 
 /** "Historique": one row per settled matchday, expandable to transfers and per-player primes (Figma Gamer Form – Performance). */
@@ -60,6 +83,12 @@ export function HistoryTable({ rows, defaultOpen }: { rows: HistoryRow[]; defaul
                       </div>
                     ) : <p className="gp-none">Aucun bonus joué sur cette journée.</p>}
                   </section>
+                  {row.lineup.length > 0 && (
+                    <section className="gp-sub gp-lineup" aria-label={`Composition de la journée ${row.day}`}>
+                      <h3>Composition</h3>
+                      <LineupPitch lineup={row.lineup} />
+                    </section>
+                  )}
                   <section className="gp-sub gp-transfers">
                     <h3>Transferts</h3>
                     {row.transfers.length ? <ul>{row.transfers.map((t, i) => (

@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Classements" };
 
 type Query = { tab?: string; period?: string; season?: string; day?: string; q?: string; page?: string; size?: string; sort?: string; dir?: string; friends?: string };
 
-const tabs: [RankingMetric, string][] = [["general", "Général"], ["primes", "Primes"], ["predictions", "Pronostics"], ["speculation", "Spéculation"], ["honours", "Palmarès"], ["bench", "Banc de touche"]];
+const tabs: [RankingMetric, string][] = [["general", "Général"], ["primes", "Primes"], ["predictions", "Pronostics"], ["speculation", "Marché"], ["honours", "Palmarès"], ["bench", "Banc de touche"]];
 const periods: [RankingPeriod, string][] = [["all", "Général"], ["first", "Phase aller"], ["second", "Phase retour"], ["day", "Journée"]];
 const pageSizes = [10, 20, 50];
 
@@ -19,7 +19,8 @@ const searchIcon = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" s
 
 export default async function RankingsPage({ searchParams }: { searchParams: Promise<Query> }) {
   const q = await searchParams;
-  const metric = rankingMetrics.find((item) => item === q.tab) ?? "general";
+  // The market ranking is "marche" in URLs; "speculation" (old links) is still accepted.
+  const metric = rankingMetrics.find((item) => item === (q.tab === "marche" ? "speculation" : q.tab)) ?? "general";
   const period: RankingPeriod = metric === "honours" ? "all" : rankingPeriods.find((item) => item === q.period) ?? "all";
   const pageSize = pageSizes.includes(Number(q.size)) ? Number(q.size) : 10;
   const page = Math.max(1, Math.floor(Number(q.page)) || 1);
@@ -43,7 +44,7 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
   /** Current URL with some parameters replaced (null removes one). */
   const href = (changes: Record<string, string | null>) => {
     const current: Record<string, string> = {
-      tab: metric, ...(period !== "all" ? { period } : {}), ...(season ? { season: season.id } : {}), ...(period === "day" ? { day: String(dayNumber) } : {}),
+      tab: metric === "speculation" ? "marche" : metric, ...(period !== "all" ? { period } : {}), ...(season ? { season: season.id } : {}), ...(period === "day" ? { day: String(dayNumber) } : {}),
       ...(text ? { q: text } : {}), ...(pageSize !== 10 ? { size: String(pageSize) } : {}), ...(sort !== "rank" || dir !== "asc" ? { sort, dir } : {}), ...(friendsOnly ? { friends: "1" } : {}),
     };
     const params = new URLSearchParams();
@@ -60,12 +61,12 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
     <main className="rk-page">
       <div className="rk-top">
         <nav className="rk-tabs" aria-label="Classements">
-          {tabs.map(([id, label]) => <Link key={id} href={href({ tab: id, page: null, sort: null, dir: null })} className={metric === id ? "is-active" : undefined} aria-current={metric === id ? "page" : undefined}>{label}</Link>)}
+          {tabs.map(([id, label]) => <Link key={id} href={href({ tab: id === "speculation" ? "marche" : id, page: null, sort: null, dir: null })} className={metric === id ? "is-active" : undefined} aria-current={metric === id ? "page" : undefined}>{label}</Link>)}
         </nav>
         <form className="rk-search" action="/classements" role="search">
           {searchIcon}
           <input name="q" defaultValue={text} placeholder="Rechercher un pseudo" aria-label="Rechercher un pseudo" />
-          <input type="hidden" name="tab" value={metric} />
+          <input type="hidden" name="tab" value={metric === "speculation" ? "marche" : metric} />
           {period !== "all" && <input type="hidden" name="period" value={period} />}
           {season && <input type="hidden" name="season" value={season.id} />}
           {period === "day" && <input type="hidden" name="day" value={dayNumber} />}

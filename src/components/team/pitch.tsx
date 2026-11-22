@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 
 import { getJerseyImage } from "@/lib/jersey-map";
 
-export type DisplayMode = "value" | "speculation" | "owners";
+/** Internal ids stay "speculation"/"owners"; the labels shown are "Marché" and "Effectifs". "primes" is the history view. */
+export type DisplayMode = "value" | "speculation" | "owners" | "primes";
 
 export type PitchPlayer = {
   id: string;
@@ -14,10 +15,14 @@ export type PitchPlayer = {
   value: number;
   /** Percentage change since the gamer bought the player. */
   changePct?: number;
-  /** Amount gained or lost (euros) over the speculation period. */
+  /** Amount gained or lost (euros) over the market period. */
   speculation?: number;
-  /** Number of gamers holding the player. */
+  /** Number of squads holding the player (undefined while still hidden, before the end of the first Mercato). */
   owners?: number;
+  /** Of those squads, how many start him in their line-up. */
+  starters?: number;
+  /** Primes earned for the gamer on a past matchday (history pitch). */
+  primes?: number;
   isCaptain?: boolean;
   frozen?: boolean;
 };
@@ -30,7 +35,14 @@ function Arrow({ up }: { up: boolean }) {
 }
 
 function Metric({ player, mode }: { player: PitchPlayer; mode: DisplayMode }) {
-  if (mode === "owners") return <span className="tm-pill tm-pill--owners">{player.owners ?? "—"}</span>;
+  if (mode === "owners") {
+    if (player.owners === undefined) return <span className="tm-pill tm-pill--owners" title="Visible après la fin du premier Mercato">—</span>;
+    return <span className="tm-pill tm-pill--owners" title={`Dans ${player.owners} effectif${player.owners > 1 ? "s" : ""}, titulaire dans ${player.starters ?? 0}`}>{player.owners}<span className="tm-pill-sep">·</span>{player.starters ?? 0} tit.</span>;
+  }
+  if (mode === "primes") {
+    const amount = player.primes ?? 0;
+    return <span className={`tm-pill ${amount < 0 ? "is-down" : amount > 0 ? "is-up" : "is-flat"}`}>{amount > 0 ? "+" : ""}{kEuro(amount)}</span>;
+  }
   if (mode === "speculation") {
     const amount = player.speculation ?? 0;
     return <span className={`tm-pill ${amount < 0 ? "is-down" : amount > 0 ? "is-up" : "is-flat"}`}>{kEuro(amount)}</span>;
@@ -67,7 +79,7 @@ export function PlayerCard({ player, position, mode, state = {}, disabled, onSel
   const router = useRouter();
   if (!player) {
     return (
-      <button type="button" className="tm-slot tm-slot--empty" onClick={onSelect} disabled={disabled} aria-label={`Ajouter un joueur (${position})`}>
+      <button type="button" className="tm-slot tm-slot--empty" onClick={disabled ? undefined : onSelect} disabled={disabled} aria-label={`Ajouter un joueur (${position})`}>
         <span className="tm-slot-plus">+</span>
         <span className="tm-slot-pos">{position}</span>
       </button>
@@ -75,7 +87,7 @@ export function PlayerCard({ player, position, mode, state = {}, disabled, onSel
   }
   const cls = ["tm-slot", state.selected && "is-selected", state.eligible && "is-eligible", state.ineligible && "is-ineligible", player.frozen && "is-frozen"].filter(Boolean).join(" ");
   return (
-    <button type="button" className={cls} onClick={onSelect} disabled={disabled} aria-pressed={state.selected} title={player.frozen ? "Équipe figée" : undefined}>
+    <button type="button" className={cls} onClick={disabled ? undefined : onSelect} aria-disabled={disabled || undefined} aria-pressed={state.selected} title={player.frozen ? "Équipe figée" : undefined}>
       <span className="tm-jersey">
         <span
           className={player.clubId ? "tm-jersey-link" : undefined}
@@ -141,8 +153,8 @@ export function Bench({ rows }: { rows: ReactNode[] }) {
 
 const modes: { id: DisplayMode; label: string }[] = [
   { id: "value", label: "Valeur" },
-  { id: "speculation", label: "Spéculation" },
-  { id: "owners", label: "Possesseur" },
+  { id: "speculation", label: "Marché" },
+  { id: "owners", label: "Effectifs" },
 ];
 
 export function DisplayModeSwitch({ mode, onChange }: { mode: DisplayMode; onChange: (mode: DisplayMode) => void }) {

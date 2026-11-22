@@ -5,7 +5,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { sidebarFixture } from "../_fixtures";
 
 const p = (id: string, name: string, position: string, order: number, matches: number, starters: number, goals: number, ownGoals: number, assists: number, penalties: number, yellow: number, red: number, value: number): ClubPlayerRow =>
-  ({ id, name, position, order, matches, starters, goals, ownGoals, assists, penalties, penaltiesMissed: 0, yellow, red, value });
+  ({ id, name, position, order, matches, starters, goals, ownGoals, assists, penalties, penaltiesMissed: 0, yellow, red, value, squads: id === "1" ? 11 : id === "2" ? 2 : id === "3" ? 47 : 0 });
 const field = (id: string, name: string, position: string, order: number) => p(id, name, position, order, 22, 17, 12, 12, 7, 4, 1, 0, 11_540_000);
 const rows: ClubPlayerRow[] = [
   p("1", "M. Safonov", "G", 0, 22, 17, 0, 0, 1, 4, 0, 28, 14_850_000),
@@ -26,12 +26,16 @@ const fixtures: ClubFixture[] = [
 ];
 
 /** Development-only fixture of the Figma "Team Form" frame (real football club profile). */
-export default function Preview() {
+export default async function Preview({ searchParams }: { searchParams: Promise<{ apercu?: string; sort?: string; all?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
+  const query = await searchParams;
+  const row = rows.find((item) => item.id === query.apercu);
+  const quick = row ? { player: { id: row.id, name: row.name, clubName: "Paris Saint-Germain", clubId: "preview", position: "Attaquant", value: row.value, owners: row.squads ?? undefined }, stats: { goals: 4, assists: 2, yellow: 2, red: 0, last: [
+    { day: 5, home: "RCS", away: "RCL", homeScore: 0, awayScore: 3, result: "win" as const, prime: 20_000 }, { day: 4, home: "RCL", away: "PSG", homeScore: 1, awayScore: 2, result: "loss" as const, prime: -200_000 }, { day: 3, home: "FCN", away: "RCL", homeScore: 0, awayScore: 3, result: "win" as const, prime: 470_000 } ] } } : undefined;
   return (
     <AppShell {...sidebarFixture}>
       <main className="app-page" style={{ minHeight: 0 }}>
-        <ClubProfile clubId="preview" clubName="Paris Saint-Germain" rows={rows} fixtures={fixtures} basePath="/dev-preview/club" />
+        <ClubProfile clubId="preview" clubName="Paris Saint-Germain" rows={rows} fixtures={fixtures} basePath="/dev-preview/club" sort={query.sort as never} showAll={query.all === "1"} quick={quick} />
       </main>
     </AppShell>
   );

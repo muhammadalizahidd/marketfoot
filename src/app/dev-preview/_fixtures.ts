@@ -41,13 +41,13 @@ export const sidebarFixture = {
     { rank: 6, username: "Francas67", wealth: 120_120_000, isMe: false },
   ],
   topBuys: [
-    { id: "b1", name: "K. Kvaratskhelia", clubName: "Paris Saint-Germain", delta: 180_000, count: 18 },
-    { id: "b2", name: "M. Abline", clubName: "AS Monaco", delta: 120_000, count: 12 },
-    { id: "b3", name: "L. Ajorque", clubName: "RC Lens", delta: 100_000, count: 10 },
+    { id: "b1", name: "K. Kvaratskhelia", clubName: "Paris Saint-Germain", delta: 180_000, count: 18, rank: 1 },
+    { id: "b2", name: "M. Abline", clubName: "AS Monaco", delta: 120_000, count: 12, rank: 2 },
+    { id: "b3", name: "L. Ajorque", clubName: "RC Lens", delta: 100_000, count: 10, rank: 3 },
   ],
   topSells: [
-    { id: "s1", name: "K. Kvaratskhelia", clubName: "Paris Saint-Germain", delta: -340_000, count: 34 },
-    { id: "s2", name: "M. Al Tamari", clubName: "Toulouse FC", delta: -40_000, count: 4 },
-    { id: "s3", name: "J. Allevinah", clubName: "Lille", delta: -20_000, count: 2 },
+    { id: "s1", name: "K. Kvaratskhelia", clubName: "Paris Saint-Germain", delta: -340_000, count: 34, rank: 1 },
+    { id: "s2", name: "M. Al Tamari", clubName: "Toulouse FC", delta: -40_000, count: 4, rank: 2 },
+    { id: "s3", name: "J. Allevinah", clubName: "Lille", delta: -20_000, count: 2, rank: 3 },
   ],
 };

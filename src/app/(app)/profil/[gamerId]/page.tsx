@@ -10,7 +10,7 @@ import { PerformanceView } from "@/features/profile/performance-view";
 import { ProfileTabs, type ProfileTab } from "@/features/profile/profile-tabs";
 
 export const metadata: Metadata = { title: "Profil" };
-type Search = { tab?: string; season?: string; day?: string; period?: string; sort?: string; dir?: string };
+type Search = { open?: string; tab?: string; season?: string; day?: string; period?: string; sort?: string; dir?: string };
 
 export default async function GamerProfilePage({ params, searchParams }: { params: Promise<{ gamerId: string }>; searchParams: Promise<Search> }) {
   const { gamerId } = await params;
@@ -33,7 +33,7 @@ export default async function GamerProfilePage({ params, searchParams }: { param
     const friends = await getFriends(gamerId, query.season, period as FriendPeriod, day, query.sort, query.dir === "desc" ? "desc" : "asc");
     body = <FriendsView rows={friends.rows} period={period} sort={query.sort} dir={query.dir === "desc" ? "desc" : "asc"} basePath={basePath} day={day} />;
   } else {
-    body = <PerformanceView data={performance} basePath={basePath} query={{ tab, season: query.season }} />;
+    body = <PerformanceView data={performance} basePath={basePath} query={{ tab, season: query.season }} owner={owner} openDay={Number(query.open) || undefined} />;
   }
   return (
     <main className="app-page">

@@ -7,7 +7,7 @@ import { BonusPanel, type BonusState } from "@/components/team/bonus-panel";
 import { CaptainPanel } from "@/components/team/captain-panel";
 import { PlayerPanel } from "@/components/team/player-panel";
 
-export type SquadMemberView = { id:string; name:string; position:string; value:number; isStarter:boolean; isCaptain:boolean; frozen?:boolean; clubName?:string; clubId?:string; valueHistory?:{at:string;before:number}[]; acquiredValue?:number; owners?:number; captainUses?:number; };
+export type SquadMemberView = { id:string; name:string; position:string; value:number; isStarter:boolean; isCaptain:boolean; frozen?:boolean; clubName?:string; clubId?:string; valueHistory?:{at:string;before:number}[]; acquiredValue?:number; owners?:number; starters?:number; captainUses?:number; };
 const formation:Record<string,number>={FW:3,MF:3,DF:4,GK:1};
 
 export function LineupManager({
@@ -109,6 +109,7 @@ export function LineupManager({
       changePct:acquired>0?((member.value-acquired)/acquired)*100:0,
       speculation:member.value-valueSince(member),
       owners:member.owners,
+      starters:member.starters,
       isCaptain:captainId===member.id||(Boolean(member.isCaptain)&&!captainId),
       frozen:member.frozen,
     };
@@ -146,7 +147,7 @@ export function LineupManager({
           <DisplayModeSwitch mode={mode} onChange={setMode}/>
           {mode==="speculation"&&(
             <div className="tm-spec">
-              <label>Spéculation&nbsp;
+              <label>Marché&nbsp;
                 <select value={specPeriod} onChange={(e)=>setSpecPeriod(e.target.value as "mercato"|"date")}>
                   <option value="mercato">Depuis le dernier mercato</option>
                   <option value="date">Depuis le…</option>
@@ -170,7 +171,7 @@ export function LineupManager({
       </div>
 
       <div className="tm-aside">
-        {openPlayer&&<PlayerPanel player={{id:openPlayer.id,name:openPlayer.name,clubName:openPlayer.clubName,clubId:openPlayer.clubId,position:openPlayer.position,value:openPlayer.value,acquiredValue:openPlayer.acquiredValue,owners:openPlayer.owners}} onClose={()=>setOpenPlayerId(null)}/>}
+        {openPlayer&&<PlayerPanel player={{id:openPlayer.id,name:openPlayer.name,clubName:openPlayer.clubName,clubId:openPlayer.clubId,position:openPlayer.position,value:openPlayer.value,acquiredValue:openPlayer.acquiredValue,owners:openPlayer.owners,starters:openPlayer.starters}} onClose={()=>setOpenPlayerId(null)}/>}
         {activeTab === "capitaine" ? (
           <CaptainPanel
             players={members.filter((m) => starters.has(m.id)).map((m) => ({ id: m.id, name: m.name, clubName: m.clubName, captainUses: m.captainUses ?? 0, frozen: m.frozen }))}

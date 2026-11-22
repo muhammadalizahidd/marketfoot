@@ -28,6 +28,8 @@ type Props = {
   clubs: { id: string; name: string }[];
   seasonName: string;
   basePath?: string;
+  /** False until the first Mercato has ended: the squad-count column then shows "—" and cannot be sorted. */
+  squadsVisible?: boolean;
 };
 
 const M = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} M€`;
@@ -39,12 +41,14 @@ const arrow = <svg className="pl-arrow" width="12" height="12" viewBox="0 0 12 1
 
 type Col = { key: string; label?: string; icon?: string; value: (row: PlayerTableRow) => string; sortable?: boolean };
 const num = (key: keyof PlayerTableRow) => (row: PlayerTableRow) => String(row[key]);
+/** Squads holding the player · of which start him ("12 · 8 tit."). */
+const squads = (row: PlayerTableRow) => `${row.holders} · ${row.lineups} tit.`;
 const generalCols: Col[] = [
   { key: "value", label: "Valeur", value: (r) => M(r.value), sortable: true },
   { key: "initialValue", label: "Valeur initiale", value: (r) => M(r.initialValue), sortable: true },
   { key: "earnings", label: "Primes", value: (r) => M(r.earnings), sortable: true },
   { key: "lastEarning", label: "Dernière Prime", value: (r) => money(r.lastEarning), sortable: true },
-  { key: "holders", label: "Détenteurs", value: num("holders"), sortable: true },
+  { key: "holders", label: "Effectifs", value: squads, sortable: true },
   { key: "lastMercato", label: "Dernier mercato", value: (r) => money(r.lastMercato), sortable: true },
 ];
 const performanceCols: Col[] = [
@@ -65,13 +69,13 @@ const speculationCols: Col[] = [
   { key: "earnings", label: "Primes", value: (r) => M(r.earnings), sortable: true },
   { key: "buys", label: "Achats", value: num("buys"), sortable: true },
   { key: "sells", label: "Vente", value: num("sells"), sortable: true },
-  { key: "holders", label: "Détenteurs", value: num("holders"), sortable: true },
+  { key: "holders", label: "Effectifs", value: squads, sortable: true },
   { key: "lastMercato", label: "Dernier mercato", value: (r) => money(r.lastMercato), sortable: true },
 ];
 
 const positions: [string, string][] = [["", "Tous"], ["GK", "Gardiens"], ["DF", "Défenseurs"], ["MF", "Milieux"], ["FW", "Attaquants"]];
 const periods: [SpeculationPeriod, string][] = [["all", "Depuis le début"], ["mercato", "Depuis le dernier mercato"], ["today", "Aujourd’hui"]];
-const views: [View, string][] = [["general", "Général"], ["performance", "Performances"], ["speculation", "Spéculation"]];
+const views: [View, string][] = [["general", "Général"], ["performance", "Performances"], ["speculation", "Marché"]];
 
 function HeadIcon({ name }: { name: string }) {
   if (name === "yellow") return <i className="pl-card pl-card--yellow" />;
@@ -80,12 +84,12 @@ function HeadIcon({ name }: { name: string }) {
   return <img className="pl-icon" src={`/images/players/${name}.png`} alt="" />;
 }
 
-export function PlayersView({ params, rows, total, clubs, seasonName, basePath = "/joueurs" }: Props) {
+export function PlayersView({ params, rows, total, clubs, seasonName, basePath = "/joueurs", squadsVisible = true }: Props) {
   const href = (changes: Partial<Record<keyof PlayersParams, string | number | string[] | undefined>>) => {
     const merged: Record<string, string | number | string[] | undefined> = { ...params, ...changes };
     const search = new URLSearchParams();
     const set = (key: string, value: string | number | string[] | undefined) => { if (value !== undefined && value !== "" && !(Array.isArray(value) && !value.length)) search.set(key, Array.isArray(value) ? value.join(",") : String(value)); };
-    if (merged.view !== "general") set("view", merged.view);
+    if (merged.view !== "general") set("view", merged.view === "speculation" ? "marche" : merged.view);
     if (merged.view === "speculation" && merged.period !== "all") set("period", merged.period);
     set("q", merged.q); set("position", merged.position); set("club", merged.clubs);
     set("min", merged.min); set("max", merged.max); set("sort", merged.sort);
@@ -97,7 +101,8 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
     return `${basePath}${text ? `?${text}` : ""}`;
   };
   const sortHref = (key: string) => href({ sort: key, dir: params.sort === key && params.dir === "desc" ? "asc" : "desc", page: 1 });
-  const cols = params.view === "general" ? generalCols : params.view === "performance" ? performanceCols : speculationCols;
+  const hiddenSquads = (col: Col): Col => (squadsVisible || col.key !== "holders" ? col : { ...col, value: () => "—", sortable: false });
+  const cols = (params.view === "general" ? generalCols : params.view === "performance" ? performanceCols : speculationCols).map(hiddenSquads);
   const pages = Math.max(1, Math.ceil(total / params.size));
   const first = total ? (params.page - 1) * params.size + 1 : 0;
   const last = Math.min(total, params.page * params.size);
@@ -115,7 +120,7 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
         <form className="pl-search" action={basePath} role="search">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input name="q" defaultValue={params.q} placeholder="Rechercher un joueur" aria-label="Rechercher un joueur" />
-          {params.view !== "general" && <input type="hidden" name="view" value={params.view} />}
+          {params.view !== "general" && <input type="hidden" name="view" value={params.view === "speculation" ? "marche" : params.view} />}
           {params.position && <input type="hidden" name="position" value={params.position} />}
           {params.clubs.length > 0 && <input type="hidden" name="club" value={params.clubs.join(",")} />}
         </form>
@@ -160,9 +165,11 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
           <span className="pl-c-rank"><Link href={href({ sort: undefined, page: 1 })} className="pl-rankchip">Rang{caret}</Link></span>
           <Link href={sortHref("name")} className="pl-c-name">Nom{arrow}</Link>
           {cols.map((col) => (
-            <Link key={col.key} href={sortHref(col.key)} className={`pl-c${params.sort === col.key ? " is-sorted" : ""}`} aria-label={`Trier par ${col.label ?? col.key}`}>
-              {col.icon ? <HeadIcon name={col.icon} /> : col.label}{params.sort === col.key ? caret : arrow}
-            </Link>
+            col.sortable === false
+              ? <span key={col.key} className="pl-c" title="Visible après la fin du premier Mercato">{col.label}</span>
+              : <Link key={col.key} href={sortHref(col.key)} className={`pl-c${params.sort === col.key ? " is-sorted" : ""}`} aria-label={`Trier par ${col.label ?? col.key}`}>
+                  {col.icon ? <HeadIcon name={col.icon} /> : col.label}{params.sort === col.key ? caret : arrow}
+                </Link>
           ))}
         </div>
         {rows.length ? rows.map((row, index) => (

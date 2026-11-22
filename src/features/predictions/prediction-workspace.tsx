@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { Bench, DisplayModeSwitch, Pitch, PlayerCard, type DisplayMode, type PitchPlayer } from "@/components/team/pitch";
 import { HelpTip } from "@/components/team/help-tip";
+import { PlayerPanel } from "@/components/team/player-panel";
 import { TeamTabs } from "@/components/team/team-tabs";
 import { PredictionChoice } from "./prediction-choice";
 
@@ -18,6 +19,7 @@ type TacticalMember = {
   clubName?: string;
   acquiredValue?: number;
   owners?: number;
+  starters?: number;
 };
 
 type PredictionFixture = {
@@ -63,6 +65,7 @@ function toPitchPlayer(member: TacticalMember): PitchPlayer {
     changePct: acquired > 0 ? ((member.value - acquired) / acquired) * 100 : 0,
     speculation: member.value - acquired,
     owners: member.owners,
+    starters: member.starters,
     isCaptain: member.isCaptain,
   };
 }
@@ -87,8 +90,10 @@ export function PredictionWorkspace({
     : new Set(positionOrder.flatMap((position) => members.filter((member) => member.position === position).slice(0, formation[position]).map((member) => member.id)));
 
   const [displayMode, setDisplayMode] = useState<DisplayMode>("value");
+  const [openPlayerId, setOpenPlayerId] = useState<string | null>(null);
+  const openPlayer = members.find((member) => member.id === openPlayerId);
   const slot = (member: TacticalMember | undefined, position: string, key: string) =>
-    member ? <PlayerCard key={key} player={toPitchPlayer(member)} position={position} mode={displayMode} disabled /> : <PlayerCard key={key} position={position} mode={displayMode} disabled />;
+    member ? <PlayerCard key={key} player={toPitchPlayer(member)} position={position} mode={displayMode} disabled onOpenPlayer={setOpenPlayerId} /> : <PlayerCard key={key} position={position} mode={displayMode} disabled />;
   const pitchRows = positionOrder.map((position) => {
     const players = members.filter((member) => member.position === position && starters.has(member.id));
     return Array.from({ length: formation[position] }).map((_, index) => slot(players[index], position, `${position}-${index}`));
@@ -99,7 +104,7 @@ export function PredictionWorkspace({
   });
 
   return (
-    <div className="tm-workspace prediction-workspace">
+    <div className={`tm-workspace prediction-workspace${openPlayer ? " tm-workspace--with-player" : ""}`}>
       <div className="tm-main tm-main--static">
         <TeamTabs active="pronostics" />
         <DisplayModeSwitch mode={displayMode} onChange={setDisplayMode} />
@@ -110,6 +115,7 @@ export function PredictionWorkspace({
       </div>
 
       <div className="tm-aside">
+        {openPlayer && <PlayerPanel player={{ id: openPlayer.id, name: openPlayer.name, clubName: openPlayer.clubName, position: openPlayer.position, value: openPlayer.value, acquiredValue: openPlayer.acquiredValue, owners: openPlayer.owners }} onClose={() => setOpenPlayerId(null)} />}
       <aside className="tm-panel prediction-drawer" aria-label="Grille de pronostics">
         <header className="tm-panel-head">
           <h2>

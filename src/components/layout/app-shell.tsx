@@ -23,6 +23,8 @@ type AppShellProps = {
   leaderboard?: SidebarRankingRow[];
   topBuys?: TopMover[];
   topSells?: TopMover[];
+  /** Period of the Top Achats / Top Ventes lists, used for the "Tout voir" links. */
+  moversPeriod?: "today" | "all";
   avatarUrl?: string | null;
   /** Trophy the manager selected on the Palmarès page; the slot stays empty without one. */
   trophyImage?: string | null;
@@ -36,11 +38,11 @@ function Movers({ items, tone }: { items: TopMover[]; tone: "up" | "down" }) {
     <ol className="ms-rows">
       {items.map((item, index) => (
         <li key={item.id} className="ms-row ms-row--mover">
-          <span className="rk">{index + 1}</span>
+          <span className="rk">{item.rank}</span>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="ms-jersey" src={getJerseyImage(item.clubName)} alt="" width={16} height={16} />
           <span className="cl">{clubCode(item.clubName)}</span>
-          <span className="nm">{item.name}</span>
+          <Link className="nm" href={`/joueurs?player=${item.id}`} title={`Voir le profil de ${item.name}`}>{item.name}</Link>
           <span className={`vl ${tone}`}>{item.delta ? `${kilo(item.delta)} (${item.count})` : `(${item.count})`}</span>
         </li>
       ))}
@@ -48,7 +50,7 @@ function Movers({ items, tone }: { items: TopMover[]; tone: "up" | "down" }) {
   );
 }
 
-export function AppShell({ children, username, budget, wealth, leaderboard = [], topBuys = [], topSells = [], avatarUrl, trophyImage, userId }: AppShellProps) {
+export function AppShell({ children, username, budget, wealth, leaderboard = [], topBuys = [], topSells = [], moversPeriod = "today", avatarUrl, trophyImage, userId }: AppShellProps) {
   return (
     <div className="ms-shell">
       <AppHeader />
@@ -95,12 +97,12 @@ export function AppShell({ children, username, budget, wealth, leaderboard = [],
           </section>
 
           <section className="ms-card">
-            <div className="ms-card-head">Top Achats <Link href="/joueurs?view=speculation&period=today&sort=buys">Tout voir</Link></div>
+            <div className="ms-card-head">Top Achats <Link href={`/joueurs?view=marche&period=${moversPeriod}&sort=buys`}>Tout voir</Link></div>
             {topBuys.length ? <Movers items={topBuys} tone="up" /> : <p className="ms-empty">Les joueurs les plus achetés apparaîtront ici.</p>}
           </section>
 
           <section className="ms-card">
-            <div className="ms-card-head">Top Ventes <Link href="/joueurs?view=speculation&period=today&sort=sells">Tout voir</Link></div>
+            <div className="ms-card-head">Top Ventes <Link href={`/joueurs?view=marche&period=${moversPeriod}&sort=sells`}>Tout voir</Link></div>
             {topSells.length ? <Movers items={topSells} tone="down" /> : <p className="ms-empty">Les joueurs les plus vendus apparaîtront ici.</p>}
           </section>
         </aside>

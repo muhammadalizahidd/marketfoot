@@ -1,6 +1,7 @@
 import { ensureRulesSettings } from "@/services/rules-settings";
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { getSquadCounts } from "@/data/repositories/squad-counts-repository";
 import { one } from "@/lib/supabase/relation";
 import { clubCode } from "@/lib/club-codes";
 import { explainPlayerMatchEffect, teamResultEffects, teamResultOf, type EarningLine, type PlayerMatchInput } from "@/rules";
@@ -42,15 +43,28 @@ export type PlayerProfile = {
   initialValue: number;
   changePct: number;
   form: ("V" | "N" | "D")[];
-  holders: number;
-  owned: { acquiredValue: number; acquiredAt: string } | null;
+  /** Squads holding the player and, of those, line-ups starting him; null while hidden (before the end of the first Mercato). */
+  squads: { holders: number; starters: number } | null;
+  /** Signed-in gamer's purchase; `chartIndex` places it on `matchdayValues` (0 = first point, fractional between points). */
+  owned: { acquiredValue: number; acquiredAt: string; chartIndex: number } | null;
+  /** False once the player has left Ligue 1 (PRD §11.8): the value is frozen and primes count as 0. */
+  active: boolean;
   primes: number;
+  /** Primes of the matches played since the signed-in gamer bought the player (0 when not owned). */
+  primesSincePurchase: number;
+  /** Every market-driven change of the Marketfoot value: direct purchases/sales and Mercato demand (reversals included). */
+  marketTotal: number;
   mercatoSincePurchase: number;
   mercatoTotal: number;
   mercatoLast: number;
-  perf: { played: number; started: number; notPlayed: number; goals: number; penalties: number; assists: number; yellow: number; red: number };
+  perf: { played: number; started: number; notPlayed: number; goals: number; penalties: number; penaltiesMissed: number; ownGoals: number; assists: number; yellow: number; red: number };
+  /** Purchases and sales over the current season, and today's (Paris day). */
   market: { buys: number; sells: number; todayBuys: number; todaySells: number };
+  /** Marketfoot value at the close of each opened matchday of the season (the running one shows the current value). */
+  matchdayValues: { day: number; value: number }[];
   chart: { day: number; amount: number }[];
+  /** Marketfoot value over time: the initial value, then the value after every change (Mercato, primes, admin). */
+  valueSeries: { at: string; value: number; reason: string }[];
   rows: MatchRow[];
 };
 
@@ -68,23 +82,25 @@ export async function getPlayerProfile(playerId: string, userId?: string): Promi
   await ensureRulesSettings();
   if (!/^[0-9a-f-]{36}$/i.test(playerId)) return null;
   const db = createSupabaseAdminClient();
-  const { data: player } = await db.from("players").select("id,first_name,last_name,position,club_id,marketfoot_value,clubs(id,name,short_name)").eq("id", playerId).maybeSingle();
+  const { data: player } = await db.from("players").select("id,first_name,last_name,position,club_id,marketfoot_value,is_active,clubs(id,name,short_name)").eq("id", playerId).maybeSingle();
   if (!player) return null;
   const club = one(player.clubs);
   const clubId = player.club_id as string;
   const { data: season } = await db.from("seasons").select("id").order("is_current", { ascending: false }).order("starts_on", { ascending: false }).limit(1).maybeSingle();
   const since = startOfParisDay().toISOString();
-  const [{ data: history }, { data: stats }, { data: fixtures }, { data: clubs }, { count: holders }, owned, { data: boughtDirect }, { data: soldDirect }, { data: boughtOrders }, { data: soldOrders }] = await Promise.all([
+  const { data: seasonDays } = season ? await db.from("matchdays").select("id,number,opens_at,closes_at").eq("season_id", season.id).order("number") : { data: [] };
+  const dayIds = (seasonDays ?? []).map((day) => day.id);
+  const [{ data: history }, { data: stats }, { data: fixtures }, { data: clubs }, squadCounts, owned, { data: boughtDirect }, { data: soldDirect }, { data: boughtOrders }, { data: soldOrders }] = await Promise.all([
     db.from("player_value_history").select("id,value_kind,reason,previous_value,next_value,created_at").eq("player_id", playerId).order("created_at"),
     db.from("player_match_stats").select("match_id,started,minutes_played,goals,assists,own_goals,yellow_cards,red_cards,penalties_scored,penalties_missed,penalties_saved,saves,substitutions_out").eq("player_id", playerId),
     db.from("matches").select("id,kickoff_at,home_club_id,away_club_id,home_score,away_score,is_postponed,matchdays!inner(id,number,season_id)").or(`home_club_id.eq.${clubId},away_club_id.eq.${clubId}`).order("kickoff_at"),
     db.from("clubs").select("id,name,short_name"),
-    db.from("squad_members").select("player_id", { count: "exact", head: true }).eq("player_id", playerId),
+    getSquadCounts([playerId]),
     userId ? db.from("squad_members").select("acquired_value,acquired_at,squads!inner(gamer_id)").eq("player_id", playerId).eq("squads.gamer_id", userId).maybeSingle() : Promise.resolve({ data: null }),
-    db.from("direct_transfers").select("created_at").eq("bought_player_id", playerId).eq("status", "completed"),
-    db.from("direct_transfers").select("created_at").eq("sold_player_id", playerId).eq("status", "completed"),
-    db.from("mercado_orders").select("updated_at").eq("bought_player_id", playerId).eq("status", "executed"),
-    db.from("mercado_orders").select("updated_at").eq("sold_player_id", playerId).eq("status", "executed"),
+    db.from("direct_transfers").select("created_at").eq("bought_player_id", playerId).eq("status", "completed").in("matchday_id", dayIds),
+    db.from("direct_transfers").select("created_at").eq("sold_player_id", playerId).eq("status", "completed").in("matchday_id", dayIds),
+    db.from("mercado_orders").select("updated_at").eq("bought_player_id", playerId).eq("status", "executed").in("matchday_id", dayIds),
+    db.from("mercado_orders").select("updated_at").eq("sold_player_id", playerId).eq("status", "executed").in("matchday_id", dayIds),
   ]);
   const shorts = new Map((clubs ?? []).map((item) => [item.id, clubCode(item.name)]));
   const statByMatch = new Map((stats ?? []).map((stat) => [stat.match_id, stat]));
@@ -126,20 +142,48 @@ export async function getPlayerProfile(playerId: string, userId?: string): Promi
   const buys = count(boughtDirect) + count(boughtOrders);
   const sells = count(soldDirect) + count(soldOrders);
 
+  // Value at each opened matchday's close = the last change recorded before it; the running matchday shows today's value.
+  const now = Date.now();
+  const valueAt = (time: number) => {
+    let current = initialValue;
+    for (const row of marketRows) { if (new Date(row.created_at).getTime() <= time) current = Number(row.next_value); else break; }
+    return current;
+  };
+  const points = (seasonDays ?? []).filter((day) => day.opens_at && new Date(day.opens_at).getTime() <= now).map((day) => {
+    const close = day.closes_at ? new Date(day.closes_at).getTime() : now;
+    return { day: day.number as number, time: Math.min(close, now), value: close >= now ? value : valueAt(close) };
+  });
+  // Purchase position on that axis: before the first point = 0, otherwise interpolated in time between two points.
+  const chartIndex = (iso: string) => {
+    const time = new Date(iso).getTime();
+    if (!points.length || time <= points[0].time) return 0;
+    for (let i = 1; i < points.length; i++) if (time <= points[i].time) return i - 1 + (time - points[i - 1].time) / Math.max(1, points[i].time - points[i - 1].time);
+    return points.length - 1;
+  };
+  const marketReasons = new Set(["mercado_demand", "mercado_reversal", "direct_sale", "direct_purchase", "direct_sale_reversal", "direct_purchase_reversal"]);
+
   return {
     id: player.id, firstName: player.first_name ?? "", lastName: player.last_name, position: player.position, club: { id: clubId, name: club?.name ?? "", short: clubCode(club?.name), code: clubCode(club?.name) },
-    value, initialValue, changePct: initialValue ? ((value - initialValue) / initialValue) * 100 : 0, form: lastFive, holders: holders ?? 0,
-    owned: owner ? { acquiredValue: Number(owner.acquired_value), acquiredAt: owner.acquired_at } : null,
+    value, initialValue, changePct: initialValue ? ((value - initialValue) / initialValue) * 100 : 0, form: lastFive, squads: squadCounts.get(playerId) ? { holders: squadCounts.get(playerId)!.squads, starters: squadCounts.get(playerId)!.starters } : null,
+    owned: owner ? { acquiredValue: Number(owner.acquired_value), acquiredAt: owner.acquired_at, chartIndex: chartIndex(owner.acquired_at) } : null,
+    active: player.is_active !== false,
     primes: rows.reduce((sum, row) => sum + row.total, 0),
+    primesSincePurchase: owner ? rows.filter((row) => row.kickoff >= owner.acquired_at).reduce((sum, row) => sum + row.total, 0) : 0,
+    marketTotal: marketRows.filter((row) => marketReasons.has(String(row.reason))).reduce((sum, row) => sum + Number(row.next_value) - Number(row.previous_value), 0),
     mercatoSincePurchase: owner ? mercato.filter((item) => item.at >= owner.acquired_at).reduce((sum, item) => sum + item.delta, 0) : 0,
     mercatoTotal: mercato.reduce((sum, item) => sum + item.delta, 0), mercatoLast: mercato.length ? mercato[mercato.length - 1].delta : 0,
     perf: {
       played: rows.filter((row) => row.played).length, started: rows.filter((row) => row.started && row.played).length, notPlayed: rows.filter((row) => !row.played).length,
-      goals: rows.reduce((sum, row) => sum + row.goals, 0), penalties: (stats ?? []).reduce((sum, stat) => sum + stat.penalties_scored, 0), assists: rows.reduce((sum, row) => sum + row.assists, 0),
+      goals: rows.reduce((sum, row) => sum + row.goals, 0), penalties: (stats ?? []).reduce((sum, stat) => sum + stat.penalties_scored, 0),
+      penaltiesMissed: (stats ?? []).reduce((sum, stat) => sum + (stat.penalties_missed ?? 0), 0), ownGoals: rows.reduce((sum, row) => sum + row.ownGoals, 0), assists: rows.reduce((sum, row) => sum + row.assists, 0),
       yellow: rows.reduce((sum, row) => sum + row.yellow, 0), red: rows.reduce((sum, row) => sum + row.red, 0),
     },
     market: { buys, sells, todayBuys: count(boughtDirect, since) + count(boughtOrders, since), todaySells: count(soldDirect, since) + count(soldOrders, since) },
+    matchdayValues: points.map((point) => ({ day: point.day, value: point.value })),
     chart: [...rows].sort((a, b) => a.day - b.day).map((row) => ({ day: row.day, amount: row.total })),
+    valueSeries: marketRows.length
+      ? [{ at: String(marketRows[0].created_at), value: initialValue, reason: "initial" }, ...marketRows.map((row) => ({ at: String(row.created_at), value: Number(row.next_value), reason: String(row.reason) }))]
+      : [{ at: new Date().toISOString(), value, reason: "initial" }],
     rows,
   };
 }

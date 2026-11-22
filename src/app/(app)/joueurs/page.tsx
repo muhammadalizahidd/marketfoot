@@ -26,7 +26,8 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
     if (!profile) notFound();
     return <main className="app-page"><PlayerProfileView profile={profile} query={filters} /></main>;
   }
-  const view = pick<View>(query.view, ["general", "performance", "speculation"], "general");
+  // The market view is "marche" in URLs; "speculation" (old links) is still accepted.
+  const view = pick<View>(query.view === "marche" ? "speculation" : query.view, ["general", "performance", "speculation"], "general");
   const params: PlayersParams = {
     view,
     period: pick<SpeculationPeriod>(query.period, ["all", "mercato", "today"], "all"),
@@ -45,11 +46,11 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
   if (query.min !== undefined && Number(query.min) > 0 && Number(query.min) < 1000) params.min = Number(query.min) * 1_000_000;
   if (query.max !== undefined && Number(query.max) > 0 && Number(query.max) < 1000) params.max = Number(query.max) * 1_000_000;
   const [table, options] = await Promise.all([
-    getPlayersTable(params).catch(() => ({ rows: [], total: 0, page: 1, size: params.size })),
+    getPlayersTable(params).catch(() => ({ rows: [], total: 0, page: 1, size: params.size, squadsVisible: false })),
     getClubOptions(),
   ]);
   const season = options.seasons.find((item) => item.is_current) ?? options.seasons[0];
   return <main className="app-page">
-    <PlayersView params={params} rows={table.rows} total={table.total} clubs={options.clubs} seasonName={season ? `Championnat ${season.name}` : "Championnat"} />
+    <PlayersView params={params} rows={table.rows} total={table.total} clubs={options.clubs} seasonName={season ? `Championnat ${season.name}` : "Championnat"} squadsVisible={table.squadsVisible} />
   </main>;
 }

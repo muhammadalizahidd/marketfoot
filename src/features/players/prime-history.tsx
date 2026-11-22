@@ -16,13 +16,14 @@ const arrowDown = <svg width="10" height="10" viewBox="0 0 12 12" fill="none" st
 
 function Icons({ row }: { row: MatchRow }) {
   const items: React.ReactNode[] = [];
+  const tips: Record<string, string> = { ball: "But", boot: "Passe décisive", redball: "But contre son camp", net: "Clean sheet" };
   // eslint-disable-next-line @next/next/no-img-element
-  const img = (name: string, key: string) => <img key={key} className="pf-ico" src={`/images/players/${name}.png`} alt="" />;
+  const img = (name: string, key: string) => <img key={key} className="pf-ico" src={`/images/players/${name}.png`} alt={tips[name]} title={tips[name]} />;
   // Same order as the match sheets: goal, assist, yellow card, red card, own goal (then clean sheet).
   for (let i = 0; i < Math.min(row.goals, 3); i++) items.push(img("ball", `g${i}`));
   for (let i = 0; i < Math.min(row.assists, 3); i++) items.push(img("boot", `a${i}`));
-  for (let i = 0; i < Math.min(row.yellow, 3); i++) items.push(<i key={`y${i}`} className="pf-card pf-card--yellow" />);
-  for (let i = 0; i < Math.min(row.red, 2); i++) items.push(<i key={`r${i}`} className="pf-card pf-card--red" />);
+  for (let i = 0; i < Math.min(row.yellow, 3); i++) items.push(<i key={`y${i}`} className="pf-card pf-card--yellow" title="Carton jaune" />);
+  for (let i = 0; i < Math.min(row.red, 2); i++) items.push(<i key={`r${i}`} className="pf-card pf-card--red" title="Carton rouge" />);
   for (let i = 0; i < Math.min(row.ownGoals, 2); i++) items.push(img("redball", `o${i}`));
   if (row.cleanSheet) items.push(img("net", "cs"));
   return <span className="pf-icons">{items}</span>;
@@ -70,7 +71,7 @@ export function PrimeHistory({ rows, chart, matchdays = 34, defaultOpen }: { row
       </div>
 
       <div className="pf-matches">
-        <div className="pf-mhead"><span>J</span><span>Date</span><span className="c-match">Match</span><span>Min.</span><span>Performances</span><span className="c-dot">Dotations</span></div>
+        <div className="pf-mhead"><span>J</span><span>Date</span><span className="c-match">Match</span><span>Min.</span><span>Bonus/Malus</span><span className="c-dot">Primes</span></div>
         {rows.length ? rows.map((row) => {
           const expanded = open === row.day;
           return (
@@ -79,7 +80,7 @@ export function PrimeHistory({ rows, chart, matchdays = 34, defaultOpen }: { row
                 <b>J{row.day}</b>
                 <span>{date(row.kickoff)}</span>
                 <span className="c-match"><Link className="pf-team" href={`/ligue-1/clubs/${row.homeId}`} title={`Voir la page de ${row.home}`}>{row.home}</Link><Link className={`pf-score is-${row.result}`} href={row.matchHref} title="Voir la feuille de match">{row.homeScore}-{row.awayScore}</Link><Link className="pf-team" href={`/ligue-1/clubs/${row.awayId}`} title={`Voir la page de ${row.away}`}>{row.away}</Link></span>
-                <span className="c-min">{row.played ? <>{row.started ? (row.substitutedOut ? arrowDown : null) : arrowUp}{row.minutes}&apos;</> : "NJ"}</span>
+                <span className="c-min" title={!row.played ? "Non joué" : !row.started ? "Entré en jeu" : row.substitutedOut ? "Remplacé" : "Match complet"}>{!row.played ? "NJ" : row.started && !row.substitutedOut ? null : <>{row.started ? arrowDown : arrowUp}{row.minutes}&apos;</>}</span>
                 <span className="c-ico"><Icons row={row} /></span>
                 <span className={`c-dot ${row.total >= 0 ? "is-up" : "is-down"}`}>{kilo(row.total)}<button type="button" className="pf-chev" aria-expanded={expanded} aria-label={`Détail de la journée ${row.day}`} onClick={() => setOpen(expanded ? null : row.day)}>{chevron(expanded)}</button></span>
               </div>

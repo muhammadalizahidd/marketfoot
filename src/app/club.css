@@ -3,10 +3,10 @@
 .cp-table { background: #fff; border-radius: 12px; box-shadow: 0 2px 14px rgba(18, 18, 18, 0.07); overflow: hidden; }
 .cp-head { display: flex; align-items: center; height: 40px; padding: 0 0 0 12px; background: #f5f5f5; font-size: 10px; color: #7b7b7b; }
 .cp-head > *, .cp-row > * { flex-shrink: 0; }
-.cp-c-name { width: 158px; }
-.cp-c-pos { width: 66px; }
-.cp-c-num { width: 66px; display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
-.cp-c-value { width: 64.5px; margin-left: 0; text-align: right; color: inherit; text-decoration: none; }
+.cp-c-name { width: 157.5px; }
+.cp-c-pos { width: 61px; }
+.cp-c-num { width: 57.5px; display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
+.cp-c-value { width: 66px; white-space: nowrap; margin-left: 0; text-align: right; color: inherit; text-decoration: none; }
 .cp-head .cp-c-value { display: inline-flex; align-items: center; justify-content: flex-start; margin-left: 0; }
 .cp-head a:hover { color: #0b5fff; }
 .cp-chev { margin-left: 2px; color: #0b5fff; }
@@ -56,3 +56,9 @@
   .cp-head, .cp-row, .cp-all { min-width: 923px; }
   .cp-grid { grid-template-columns: repeat(auto-fill, minmax(147px, 1fr)); }
 }
+
+/* Nov 22 Team Form: Effectifs column, linked names, calendar card header */
+.cp-row .cp-c-name a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+.cp-row .cp-c-name a:hover { color: #0b5fff; text-decoration: underline; }
+.cp-calendar .cp-cal-head { margin: 0 0 8px; padding: 0 8.5px; height: 24.5px; display: flex; align-items: center; background: #ebebeb; border-radius: 8px 8px 0 0; font-size: 12px; font-weight: 700; }
+.cp-calendar { margin-top: 16px; }

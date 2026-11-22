@@ -16,7 +16,7 @@ export const columnsFor: Record<RankingMetric, Column[]> = {
   general: [squad, { key: "budget", label: "Budget", render: (row) => money(row.budget) }, { key: "honours_points", label: "Palmarès", render: (row) => int(row.honoursPoints) }],
   primes: [squad, { key: "primes", label: "Primes", render: (row) => money(row.primes) }, { key: "latest_primes", label: "Dernières primes", render: (row) => money(row.latestPrimes) }],
   predictions: [squad, { key: "predictions", label: "Pronostics", render: (row) => money(row.predictions) }, { key: "latest_predictions", label: "Derniers pronostics", render: (row) => money(row.latestPredictions) }],
-  speculation: [squad, { key: "speculation", label: "Spéculation", render: (row) => money(row.speculation) }, { key: "transfer_count", label: "Transferts", render: (row) => int(row.transferCount) }],
+  speculation: [squad, { key: "speculation", label: "Marché", render: (row) => money(row.speculation) }, { key: "transfer_count", label: "Transferts", render: (row) => int(row.transferCount) }],
   bench: [squad, { key: "bench_primes", label: "Primes du banc", render: (row) => money(row.benchPrimes) }, { key: "latest_bench", label: "Dernières primes banc", render: (row) => money(row.latestBench) }],
   honours: [
     { key: "honours_points", label: "Points palmarès", render: (row) => int(row.honoursPoints) },

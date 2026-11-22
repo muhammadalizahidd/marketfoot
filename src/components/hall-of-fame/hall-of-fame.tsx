@@ -38,7 +38,7 @@ export const hofCopy: Record<HofGroup, Partial<Record<HofCategory, { heading: st
     mercato: { heading: "Record de mercato", text: "Manager qui a réalisé la + grosse plus-value en achat/vente" },
   },
   joueurs: {
-    perfs: { heading: "Record de perfs", text: "Joueur de L1 qui a rapporté le + de primes à ses détenteurs" },
+    perfs: { heading: "Record de perfs", text: "Joueur de L1 qui a rapporté le + de primes aux effectifs qui le possèdent" },
     achats: { heading: "Record d’achats", text: "Joueur le + acheté au mercato" },
     ventes: { heading: "Record de ventes", text: "Joueur le + vendu au mercato" },
   },

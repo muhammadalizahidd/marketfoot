@@ -1,4 +1,5 @@
 import { ensureRulesSettings } from "@/services/rules-settings";
+import { getSquadCounts } from "@/data/repositories/squad-counts-repository";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isTeamFrozen } from "@/rules/freeze";
@@ -92,12 +93,8 @@ export default async function TransfersPage() {
 
   const ownedIds = new Set(squad.squad_members?.map((m) => m.player_id) ?? []);
 
-  // How many gamers hold each of my players (the "Possesseur" display mode).
-  const { data: holderRows } = ownedIds.size
-    ? await db.from("squad_members").select("player_id").in("player_id", [...ownedIds])
-    : { data: [] as { player_id: string }[] };
-  const owners = new Map<string, number>();
-  for (const row of holderRows ?? []) owners.set(row.player_id, (owners.get(row.player_id) ?? 0) + 1);
+  // How many squads hold / start each of my players (the "Effectifs" display mode; hidden before the end of the first Mercato).
+  const counts = await getSquadCounts([...ownedIds]);
 
   const members: TransferMember[] = (squad.squad_members ?? []).map((m) => ({
     id: m.player_id,
@@ -110,7 +107,8 @@ export default async function TransfersPage() {
     clubName: one(one(m.players)?.clubs)?.name ?? "",
     clubId: one(m.players)?.club_id ?? "",
     acquiredValue: Number(m.acquired_value),
-    owners: owners.get(m.player_id) ?? 1,
+    owners: counts.get(m.player_id)?.squads,
+    starters: counts.get(m.player_id)?.starters,
   }));
 
   const catalogue: CataloguePlayer[] = (catalogueRaw ?? []).map((p) => ({

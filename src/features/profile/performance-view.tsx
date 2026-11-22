@@ -50,7 +50,8 @@ function Evolution({ points, total, days }: { points: Performance["evolution"]; 
   );
 }
 
-export function PerformanceView({ data, basePath, query = {} }: { data: Performance; basePath: string; query?: Record<string, string | undefined> }) {
+export function PerformanceView({ data, basePath, query = {}, owner = true, openDay }: { data: Performance; basePath: string; query?: Record<string, string | undefined>; owner?: boolean; openDay?: number }) {
+  const valueTitle = owner ? "Valeur de mon effectif" : "Valeur de l’effectif";
   const dayHref = (day: number) => `${basePath}?${new URLSearchParams({ ...(Object.fromEntries(Object.entries(query).filter(([, v]) => v)) as Record<string, string>), day: String(day) })}`;
   const index = data.days.indexOf(data.selectedDay);
   const prev = index > 0 ? data.days[index - 1] : null, next = index >= 0 && index < data.days.length - 1 ? data.days[index + 1] : null;
@@ -60,8 +61,8 @@ export function PerformanceView({ data, basePath, query = {} }: { data: Performa
       <Evolution points={data.evolution} total={data.totalGamers} days={data.days.length} />
 
       <div className="gp-pair">
-        <section className="gp-box gp-value" aria-label="Valeur de mon effectif">
-          <h2 className="gp-head">Valeur de mon effectif {data.value.changePct !== 0 && <span className={`gp-badge ${data.value.changePct < 0 ? "is-down" : ""}`}>{Math.abs(data.value.changePct).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% {triangle(data.value.changePct < 0)}</span>}</h2>
+        <section className="gp-box gp-value" aria-label={valueTitle}>
+          <h2 className="gp-head">{valueTitle} {data.value.changePct !== 0 && <span className={`gp-badge ${data.value.changePct < 0 ? "is-down" : ""}`}>{Math.abs(data.value.changePct).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% {triangle(data.value.changePct < 0)}</span>}</h2>
           <p className="gp-big">{M(data.value.squad)}</p>
           <dl>
             <div><dt>Total Primes</dt><dd className={tone(data.value.primes) || "is-up"}>{sign(data.value.primes)}{money(Math.abs(data.value.primes))}</dd></div>
@@ -87,7 +88,7 @@ export function PerformanceView({ data, basePath, query = {} }: { data: Performa
         </section>
       </div>
 
-      <HistoryTable rows={data.history} />
+      <HistoryTable rows={data.history} defaultOpen={openDay} />
     </>
   );
 }

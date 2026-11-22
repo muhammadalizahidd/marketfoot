@@ -7,7 +7,7 @@ import { sidebarFixture } from "../_fixtures";
 
 const row = (i: number): PlayerTableRow => ({
   id: `p${i}`, name: "K. Kvaratskhelia", clubId: "psg", clubName: "Paris Saint-Germain", position: "FW",
-  value: 14_240_000, initialValue: 10_320_000, earnings: 3_130_000, lastEarning: 250_000, holders: 112, lastMercato: 140_000, buys: 112, sells: 78,
+  value: 14_240_000, initialValue: 10_320_000, earnings: 3_130_000, lastEarning: 250_000, holders: 112, lineups: 87, lastMercato: 140_000, buys: 112, sells: 78,
   matches: 12, starters: 8, goals: 4, assists: 4, saves: 4, ownGoals: 7, penalties: 0, yellow: 24, red: 32,
 });
 const clubs = ["Angers", "Auxerre", "Brest", "Le Havre", "Le Mans", "Lens", "Lille", "Lorient", "Lyon", "Marseille", "Monaco", "Nice", "Paris SG", "Paris FC", "Rennes", "Strasbourg", "Toulouse", "Troyes"].map((name) => ({ id: name, name }));

@@ -5,7 +5,9 @@ import { bonusCatalogue } from "@/lib/bonus-catalogue";
 
 export type RankCard = { label: string; rank: number | null; delta: number | null };
 export type TransferLine = { kind: "Mercato" | "Libre"; at: string; sold: string; soldValue: number; bought: string; boughtValue: number; delta: number };
-export type PlayerPrime = { position: "GK" | "DF" | "MF" | "FW"; name: string; amount: number };
+export type PlayerPrime = { position: "GK" | "DF" | "MF" | "FW"; name: string; amount: number; /** Links the name to the player profile. */ id?: string };
+/** One player of a past line-up (history pitch): frozen at the matchday, with the primes he earned for the gamer. */
+export type LineupPlayer = { id: string; name: string; position: PlayerPrime["position"]; clubId: string; clubName: string; value: number; isStarter: boolean; isCaptain: boolean; primes: number };
 export type BonusResult = { id: string; title: string; image: string; text: string; /** null while the bonus has not been evaluated. */ succeeded: boolean | null; amount: number | null };
 export type HistoryRow = {
   day: number;
@@ -21,6 +23,8 @@ export type HistoryRow = {
   transfers: TransferLine[];
   startersDetail: PlayerPrime[];
   benchDetail: PlayerPrime[];
+  /** Line-up and bench frozen for this matchday (empty when no snapshot exists). */
+  lineup: LineupPlayer[];
 };
 export type Performance = {
   username: string;
@@ -65,7 +69,7 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
   const day = selectedDay && settledDays.includes(selectedDay) ? selectedDay : currentDay;
   const settlementIds = [...settlementDay.keys()];
 
-  const [{ data: snapshots }, { data: allSnapshots }, { data: effects }, { data: predictions }, { data: playerEffects }, { data: directs }, { data: mercados }, { data: squad }, { data: finance }] = await Promise.all([
+  const [{ data: snapshots }, { data: allSnapshots }, { data: effects }, { data: predictions }, { data: playerEffects }, { data: directs }, { data: mercados }, { data: squad }, { data: finance }, { data: lineupRows }] = await Promise.all([
     admin.from("ranking_snapshots").select("settlement_id,general_rank,earnings_rank,total_wealth,squad_value,budget,locked_account").eq("gamer_id", gamerId).in("settlement_id", settlementIds),
     admin.from("ranking_snapshots").select("settlement_id,gamer_id").in("settlement_id", settlementIds),
     admin.from("settlement_gamer_effects").select("settlement_id,gamer_id,gross_effect").in("settlement_id", settlementIds).is("reversed_at", null),
@@ -75,6 +79,9 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
     admin.from("mercado_orders").select("updated_at,submitted_sold_value,submitted_bought_value,matchday_id,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name),squads!inner(gamer_id)").eq("status", "executed").eq("squads.gamer_id", gamerId),
     admin.from("squads").select("id,squad_members(acquired_value)").eq("gamer_id", gamerId).maybeSingle(),
     admin.from("gamer_finances").select("locked_account:blocked_account").eq("gamer_id", gamerId).maybeSingle(),
+    settledDays.length
+      ? admin.from("matchday_squad_snapshots").select("matchday_id,player_id,position,club_id,marketfoot_value,is_starter,is_captain,players(first_name,last_name),clubs(name)").eq("gamer_id", gamerId).in("matchday_id", [...dayById].filter(([, n]) => settledDays.includes(n)).map(([id]) => id))
+      : Promise.resolve({ data: [] }),
   ]);
 
   const { data: bonusPlays } = squad?.id ? await admin.from("bonus_plays").select("matchday_id,bonus_id,succeeded,bonus_amount").eq("squad_id", squad.id).in("matchday_id", [...dayById.keys()]) : { data: [] as { matchday_id: string; bonus_id: string; succeeded: boolean | null; bonus_amount: number | string | null }[] };
@@ -98,9 +105,25 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
   for (const e of (playerEffects ?? []) as unknown as PE[]) {
     const d = settlementDay.get(e.settlement_id)!; const snap = one(e.matchday_squad_snapshots); const pl = one(e.players);
     const entry = primesByDay.get(d) ?? { starters: [], bench: [], benchTotal: 0 };
-    const line = { position: snap?.position ?? "MF", name: `${pl?.first_name?.[0] ? `${pl.first_name[0]}. ` : ""}${pl?.last_name ?? ""}`, amount: Number(e.gamer_effect) } as PlayerPrime;
+    const line = { id: (e as unknown as { player_id?: string }).player_id, position: snap?.position ?? "MF", name: `${pl?.first_name?.[0] ? `${pl.first_name[0]}. ` : ""}${pl?.last_name ?? ""}`, amount: Number(e.gamer_effect) } as PlayerPrime;
     if (snap?.is_starter) entry.starters.push(line); else { entry.bench.push(line); entry.benchTotal += line.amount; }
     primesByDay.set(d, entry);
+  }
+
+  const primeByDayPlayer = new Map<string, number>();
+  for (const e of (playerEffects ?? []) as unknown as PE[]) {
+    const key = `${settlementDay.get(e.settlement_id)}:${(e as unknown as { player_id: string }).player_id}`;
+    primeByDayPlayer.set(key, (primeByDayPlayer.get(key) ?? 0) + Number(e.gamer_effect));
+  }
+  type LR = { matchday_id: string; player_id: string; position: PlayerPrime["position"]; club_id: string; marketfoot_value: number | string; is_starter: boolean; is_captain: boolean; players: { first_name: string | null; last_name: string } | { first_name: string | null; last_name: string }[] | null; clubs: { name: string } | { name: string }[] | null };
+  const lineupByDay = new Map<number, LineupPlayer[]>();
+  for (const r of (lineupRows ?? []) as unknown as LR[]) {
+    const d = dayById.get(r.matchday_id); if (d === undefined) continue;
+    const pl = one(r.players);
+    lineupByDay.set(d, [...(lineupByDay.get(d) ?? []), {
+      id: r.player_id, name: `${pl?.first_name ?? ""} ${pl?.last_name ?? ""}`.trim(), position: r.position, clubId: r.club_id, clubName: one(r.clubs)?.name ?? "",
+      value: Number(r.marketfoot_value), isStarter: r.is_starter, isCaptain: r.is_captain, primes: primeByDayPlayer.get(`${d}:${r.player_id}`) ?? 0,
+    }]);
   }
 
   type TR = { created_at?: string; updated_at?: string; sold_value?: number | string; bought_value?: number | string; submitted_sold_value?: number | string; submitted_bought_value?: number | string; matchday_id: string; sold: { first_name: string | null; last_name: string } | { first_name: string | null; last_name: string }[] | null; bought: { first_name: string | null; last_name: string } | { first_name: string | null; last_name: string }[] | null };
@@ -115,7 +138,7 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
   for (const row of (mercados ?? []) as unknown as TR[]) pushTransfer(row, "Mercato");
 
   const prev = Math.max(0, day - 1);
-  const metrics = [["Classement général", "general"], ["Classement Primes", "gains"], ["Classement Pronostics", "predictions"], ["Classement Banc de touche", "bench"], ["Classement Spéculation", "speculation"]] as const;
+  const metrics = [["Classement général", "general"], ["Classement Primes", "gains"], ["Classement Pronostics", "predictions"], ["Classement Banc de touche", "bench"], ["Classement Marché", "speculation"]] as const;
   const hasPrev = prev > 0 && settledDays.includes(prev);
   const ranks: RankCard[] = await Promise.all(metrics.map(async ([label, metric]) => {
     const [now, before] = await Promise.all([rankOf(metric, season.id, day, profile.username, gamerId), hasPrev ? rankOf(metric, season.id, prev, profile.username, gamerId) : Promise.resolve(null)]);
@@ -136,7 +159,7 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
     return {
       day: d, bonus: bonusByDay.get(d) ?? null, rank: snap ? snap.general_rank : null, rankDelta: snap && before ? before.general_rank - snap.general_rank : null, dayRank: dayRank(d),
       starters: myEffect.get(d) ?? 0, predictions: predByDay.get(d) ?? 0, total: (myEffect.get(d) ?? 0) + (predByDay.get(d) ?? 0), trophies: [],
-      transfers: (transfersByDay.get(d) ?? []).sort((a, b) => a.at.localeCompare(b.at)), startersDetail: det?.starters ?? [], benchDetail: det?.bench ?? [],
+      transfers: (transfersByDay.get(d) ?? []).sort((a, b) => a.at.localeCompare(b.at)), startersDetail: det?.starters ?? [], benchDetail: det?.bench ?? [], lineup: lineupByDay.get(d) ?? [],
     };
   });
 

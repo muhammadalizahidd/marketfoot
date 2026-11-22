@@ -45,6 +45,7 @@ export type TransferMember = {
   clubId?: string;
   acquiredValue?: number;
   owners?: number;
+  starters?: number;
 };
 
 export type CataloguePlayer = {
@@ -203,10 +204,11 @@ export function TransferManager({
           changePct: acquired > 0 ? ((member.value - acquired) / acquired) * 100 : 0,
           speculation: member.value - acquired,
           owners: member.owners,
+          starters: member.starters,
           isCaptain: member.isCaptain,
           frozen: member.frozen,
         };
-    return <PlayerCard key={key} player={shown} position={position} mode={displayMode} state={{ selected: isSelected }} disabled={member.frozen} onSelect={() => handleSlotClick(member)} />;
+    return <PlayerCard key={key} player={shown} position={position} mode={displayMode} state={{ selected: isSelected }} disabled={member.frozen} onSelect={() => handleSlotClick(member)} onOpenPlayer={() => setSelectedPlayerForModal({ id: member.id, name: member.name, position: member.position, club: member.clubName ?? "", clubId: member.clubId, value: member.value, owned: true })} />;
   };
 
   const pitchRows = positionOrder.map((position) => {

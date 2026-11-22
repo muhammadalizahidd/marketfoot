@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { getSquadCounts } from "@/data/repositories/squad-counts-repository";
 import { redirect } from "next/navigation";
 
 import { getLeagueData } from "@/data/repositories/league-repository";
 import { getMySquad } from "@/data/repositories/squad-repository";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { one } from "@/lib/supabase/relation";
-import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMatchOutcome } from "@/rules";
 import { PredictionWorkspace } from "@/features/predictions/prediction-workspace";
 
@@ -30,14 +31,12 @@ export default async function PredictionsPage({ searchParams }: { searchParams: 
   const now = Date.now();
   const selectedDayIndex = data.days.findIndex((day) => day.id === data.day?.id);
   const matchdayHref = (dayId?: string) => dayId ? `/pronostics?season=${encodeURIComponent(data.season?.id ?? "")}&day=${encodeURIComponent(dayId)}` : undefined;
-  // How many gamers hold each of my players (the "Possesseur" display mode).
-  const ownedIds = (squad.squad_members ?? []).map((member) => member.player_id);
-  const { data: holderRows } = ownedIds.length ? await createSupabaseAdminClient().from("squad_members").select("player_id").in("player_id", ownedIds) : { data: [] as { player_id: string }[] };
-  const owners = new Map<string, number>();
-  for (const row of holderRows ?? []) owners.set(row.player_id, (owners.get(row.player_id) ?? 0) + 1);
+  // How many squads hold / start each of my players (the "Effectifs" display mode; hidden before the end of the first Mercato).
+  const counts = await getSquadCounts((squad.squad_members ?? []).map((member) => member.player_id));
   const members = (squad.squad_members ?? []).map((member) => ({
     acquiredValue: Number(member.acquired_value),
-    owners: owners.get(member.player_id) ?? 1,
+    owners: counts.get(member.player_id)?.squads,
+    starters: counts.get(member.player_id)?.starters,
     id: member.player_id,
     name: `${one(member.players)?.first_name ?? ""} ${one(member.players)?.last_name ?? ""}`.trim(),
     position: one(member.players)?.position ?? "—",
