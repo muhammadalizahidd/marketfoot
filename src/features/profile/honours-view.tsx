@@ -1,5 +1,5 @@
 import type { Honours } from "@/data/repositories/gamer-repository";
-import { bandPoints, honoursBands, trophySections, type HonoursBand } from "@/rules";
+import { bandPoints, trophySections, type HonoursBand } from "@/rules";
 import { selectTrophy } from "./actions";
 import { SeasonHistory } from "./season-history";
 
@@ -41,7 +41,6 @@ export function HonoursView({ honours, owner }: { honours: Honours; owner: boole
                     </li>
                   );
                 })}
-                {Array.from({ length: honoursBands.length - row.bands.length }, (_, i) => <li key={`e${i}`} className="gp-tile is-empty" aria-hidden="true" />)}
               </ul>
             ))}
           </div>

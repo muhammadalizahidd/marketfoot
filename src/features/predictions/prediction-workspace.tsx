@@ -120,7 +120,7 @@ export function PredictionWorkspace({
         <header className="tm-panel-head">
           <h2>
             Pronostics
-            <HelpTip text="Pour valider tes pronostics, il te suffit de remplir la grille : 1 = victoire à domicile, N = match nul, 2 = victoire à l’extérieur." />
+            <HelpTip text="Pronostique le résultat de chaque match : 1 pour l’équipe à domicile, N pour un nul, 2 pour l’équipe à l’extérieur." />
           </h2>
           <nav className="prediction-matchday" aria-label="Changer de journée">
             {previousMatchdayHref ? <Link href={previousMatchdayHref} aria-label="Journée précédente">‹</Link> : <span aria-hidden="true">‹</span>}
@@ -133,7 +133,7 @@ export function PredictionWorkspace({
           {fixtures.map((fixture) => (
             <article className="prediction-drawer-row" key={fixture.id}>
               <div>
-                <h2>{fixture.homeClub} - {fixture.awayClub}</h2>
+                <h2>{fixture.homeClub} – {fixture.awayClub}</h2>
                 <time dateTime={fixture.kickoffAt}>{formatKickoff(fixture.kickoffAt)}</time>
                 {fixture.postponed && <p>Match reporté</p>}
               </div>

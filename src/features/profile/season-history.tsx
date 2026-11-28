@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useExpandSet } from "@/lib/use-expand-set";
 
 import type { SeasonHonours } from "@/data/repositories/gamer-repository";
 
@@ -9,15 +9,15 @@ const ordinal = (rank: number | null) => (rank === null ? "—" : rank === 1 ? "
 
 /** Season-by-season honours summary (Figma "Palmarès" history): season, final rank, points, expandable details. */
 export function SeasonHistory({ seasons }: { seasons: SeasonHonours[] }) {
-  const [open, setOpen] = useState<string | null>(seasons[1]?.seasonId ?? null);
+  const rowsOpen = useExpandSet(seasons.map((season) => season.seasonId), seasons[1] ? [seasons[1].seasonId] : []);
   return (
     <section className="gp-seasons" aria-label="Historique des saisons">
-      <div className="gp-srow gp-shead"><span>Saison</span><span>Classement</span><span>Points</span><span className="chev">{chevron(false)}</span></div>
+      <div className="gp-srow gp-shead"><span>Saison</span><span>Classement</span><span>Points</span><button type="button" className="chev" aria-expanded={rowsOpen.allOpen} aria-label={rowsOpen.allOpen ? "Replier toutes les saisons" : "Déplier toutes les saisons"} title={rowsOpen.allOpen ? "Tout replier" : "Tout déplier"} onClick={rowsOpen.toggleAll}>{chevron(rowsOpen.allOpen)}</button></div>
       {seasons.length ? seasons.map((season) => {
-        const expanded = open === season.seasonId;
+        const expanded = rowsOpen.isOpen(season.seasonId);
         return (
           <div key={season.seasonId} className={`gp-sitem${expanded ? " is-open" : ""}`}>
-            <button type="button" className="gp-srow" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : season.seasonId)}>
+            <button type="button" className="gp-srow" aria-expanded={expanded} onClick={() => rowsOpen.toggle(season.seasonId)}>
               <span>Saison {season.season}</span><span>{ordinal(season.overallRank)}</span><span>{season.points}</span><span className="chev">{chevron(expanded)}</span>
             </button>
             {expanded && (

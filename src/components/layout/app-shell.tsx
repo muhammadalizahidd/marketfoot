@@ -7,7 +7,14 @@ import { clubCode } from "@/lib/club-codes";
 import { getJerseyImage } from "@/lib/jersey-map";
 import type { TopMover } from "@/data/repositories/players-repository";
 
-export type SidebarRankingRow = { rank: number; username: string; wealth: number; isMe: boolean };
+export type SidebarRankingRow = { gamerId: string; rank: number; delta: number | null; username: string; wealth: number; isMe: boolean };
+
+/** Rank change: 10px figure with a 5px-wide arrow (client, 28 Nov). */
+function Delta({ value }: { value: number | null }) {
+  if (!value) return <span className="dl" aria-hidden="true" />;
+  const up = value > 0;
+  return <span className={`dl ${up ? "up" : "down"}`} title={`${up ? "+" : "-"}${Math.abs(value)} place${Math.abs(value) > 1 ? "s" : ""}`}><svg width="5" height="4" viewBox="0 0 5 4" aria-hidden="true"><path d={up ? "M2.5 0 5 4H0z" : "M2.5 4 0 0h5z"} fill="currentColor" /></svg>{Math.abs(value)}</span>;
+}
 
 const eur = (value: number, digits = 3) => `${value.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits })} M€`;
 const millions = (value: number) => eur(value / 1_000_000);
@@ -85,10 +92,10 @@ export function AppShell({ children, username, budget, wealth, leaderboard = [],
             {leaderboard.length ? (
               <ol className="ms-rows">
                 {leaderboard.map((row) => (
-                  <li key={`${row.rank}-${row.username}`} className={`ms-row${row.isMe ? " is-me" : ""}`}>
+                  <li key={row.gamerId} className={`ms-row${row.isMe ? " is-me" : ""}`}>
                     <span className="rk">{row.rank}</span>
-                    <span className="dl" aria-hidden="true" />
-                    <span className="nm">{row.username}</span>
+                    <Delta value={row.delta} />
+                    <Link className="nm" href={`/profil/${row.gamerId}`} title={`Voir le profil de ${row.username}`}>{row.username}</Link>
                     <span className="vl">{millions(row.wealth)}</span>
                   </li>
                 ))}

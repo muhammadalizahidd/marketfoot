@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useExpandSet } from "@/lib/use-expand-set";
 
 import Link from "next/link";
 
@@ -31,7 +31,7 @@ function Icons({ row }: { row: MatchRow }) {
 
 /** "Historique de primes": per-matchday bar chart plus the expandable match-by-match table (Figma "Player Form"). */
 export function PrimeHistory({ rows, chart, matchdays = 34, defaultOpen }: { rows: MatchRow[]; chart: { day: number; amount: number }[]; matchdays?: number; defaultOpen?: number }) {
-  const [open, setOpen] = useState<number | null>(defaultOpen ?? null);
+  const rowsOpen = useExpandSet(rows.map((row) => row.day), defaultOpen ? [defaultOpen] : []);
   // Figma axis: 18 px per +200 k€ above zero and 18 px per -100 k€ below it (losses are drawn twice as tall).
   const unit = 18;
   const posTop = Math.max(800_000, Math.ceil(Math.max(0, ...chart.map((c) => c.amount)) / 200_000) * 200_000);
@@ -58,8 +58,8 @@ export function PrimeHistory({ rows, chart, matchdays = 34, defaultOpen }: { row
               return (
                 <span key={i} className="pf-col">
                   {amount !== undefined && (
-                    <button type="button" aria-label={`J${i + 1} : ${kilo(amount)}`} onClick={() => setOpen(open === i + 1 ? null : i + 1)}
-                      className={`pf-bar ${amount >= 0 ? "is-up" : "is-down"}${open === i + 1 ? " is-selected" : ""}`}
+                    <button type="button" aria-label={`J${i + 1} : ${kilo(amount)}`} onClick={() => rowsOpen.toggle(i + 1)}
+                      className={`pf-bar ${amount >= 0 ? "is-up" : "is-down"}${rowsOpen.isOpen(i + 1) ? " is-selected" : ""}`}
                       style={amount >= 0 ? { bottom: height - zero, height: h } : { top: zero, height: h }} />
                   )}
                 </span>
@@ -71,9 +71,9 @@ export function PrimeHistory({ rows, chart, matchdays = 34, defaultOpen }: { row
       </div>
 
       <div className="pf-matches">
-        <div className="pf-mhead"><span>J</span><span>Date</span><span className="c-match">Match</span><span>Min.</span><span>Bonus/Malus</span><span className="c-dot">Primes</span></div>
+        <div className="pf-mhead"><span>J</span><span>Date</span><span className="c-match">Match</span><span>Min.</span><span>Bonus/Malus</span><span className="c-dot">Primes<button type="button" className="pf-chev" aria-expanded={rowsOpen.allOpen} aria-label={rowsOpen.allOpen ? "Replier toutes les lignes" : "Déplier toutes les lignes"} title={rowsOpen.allOpen ? "Tout replier" : "Tout déplier"} onClick={rowsOpen.toggleAll}>{chevron(rowsOpen.allOpen)}</button></span></div>
         {rows.length ? rows.map((row) => {
-          const expanded = open === row.day;
+          const expanded = rowsOpen.isOpen(row.day);
           return (
             <div key={row.day} className={`pf-mrow${expanded ? " is-open" : ""}`}>
               <div className="pf-mline">
@@ -82,7 +82,7 @@ export function PrimeHistory({ rows, chart, matchdays = 34, defaultOpen }: { row
                 <span className="c-match"><Link className="pf-team" href={`/ligue-1/clubs/${row.homeId}`} title={`Voir la page de ${row.home}`}>{row.home}</Link><Link className={`pf-score is-${row.result}`} href={row.matchHref} title="Voir la feuille de match">{row.homeScore}-{row.awayScore}</Link><Link className="pf-team" href={`/ligue-1/clubs/${row.awayId}`} title={`Voir la page de ${row.away}`}>{row.away}</Link></span>
                 <span className="c-min" title={!row.played ? "Non joué" : !row.started ? "Entré en jeu" : row.substitutedOut ? "Remplacé" : "Match complet"}>{!row.played ? "NJ" : row.started && !row.substitutedOut ? null : <>{row.started ? arrowDown : arrowUp}{row.minutes}&apos;</>}</span>
                 <span className="c-ico"><Icons row={row} /></span>
-                <span className={`c-dot ${row.total >= 0 ? "is-up" : "is-down"}`}>{kilo(row.total)}<button type="button" className="pf-chev" aria-expanded={expanded} aria-label={`Détail de la journée ${row.day}`} onClick={() => setOpen(expanded ? null : row.day)}>{chevron(expanded)}</button></span>
+                <span className={`c-dot ${row.total >= 0 ? "is-up" : "is-down"}`}>{kilo(row.total)}<button type="button" className="pf-chev" aria-expanded={expanded} aria-label={`Détail de la journée ${row.day}`} onClick={() => rowsOpen.toggle(row.day)}>{chevron(expanded)}</button></span>
               </div>
               {expanded && (
                 <ul className="pf-lines">{row.lines.map((line) => <li key={line.key}><span>{line.label}</span><b>{kilo(line.amount)}</b></li>)}</ul>

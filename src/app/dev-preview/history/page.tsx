@@ -28,7 +28,7 @@ export default function HistoryPreview() {
   if (process.env.NODE_ENV === "production") notFound();
   return (
     <AppShell {...sidebarFixture}>
-      <main className="app-page"><div className="gp"><HistoryTable rows={rows} defaultOpen={3} /></div></main>
+      <main className="app-page"><div className="gp"><HistoryTable rows={rows} defaultOpen={3} seasonId="00000000-0000-0000-0000-000000000000" gamerId="00000000-0000-0000-0000-000000000000" owner /></div></main>
     </AppShell>
   );
 }

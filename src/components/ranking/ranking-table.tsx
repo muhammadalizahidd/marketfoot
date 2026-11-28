@@ -28,12 +28,14 @@ export const columnsFor: Record<RankingMetric, Column[]> = {
 };
 
 const caret = <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg>;
+/** Sort arrows as on the Players page: pointing right, pointing down only on the sorted column (client, 28 Nov). */
+const arrow = <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4.5 3 3 3-3 3" /></svg>;
 
 export function RankingTable({ metric, rows, meId, sort, dir, sortHref }: { metric: RankingMetric; rows: RankingTableRow[]; meId: string; sort: string; dir: "asc" | "desc"; sortHref: (key: string, nextDir: "asc" | "desc") => string }) {
   const columns = columnsFor[metric];
   const template = `64px minmax(150px, 1.5fr) 110px repeat(${columns.length}, minmax(80px, 1fr))`;
   const head = (key: string, label: string) => (
-    <Link key={key} href={sortHref(key, sort === key && dir === "asc" ? "desc" : "asc")} aria-sort={sort === key ? (dir === "asc" ? "ascending" : "descending") : undefined}>{label}{caret}</Link>
+    <Link key={key} href={sortHref(key, sort === key && dir === "asc" ? "desc" : "asc")} aria-sort={sort === key ? (dir === "asc" ? "ascending" : "descending") : undefined}>{label}{sort === key ? caret : arrow}</Link>
   );
   return (
     <section className="rk-table" aria-label="Classement">

@@ -4,22 +4,27 @@ import type { Performance } from "@/data/repositories/performance-repository";
 import { HistoryTable } from "./history-table";
 
 const M = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} M€`;
-const M1 = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} M€`;
 const money = (value: number) => (Math.abs(value) >= 1_000_000 ? M(value) : `${Math.round(value / 1000).toLocaleString("fr-FR")} k€`);
-const sign = (value: number) => (value > 0 ? "+ " : value < 0 ? "- " : "");
-const tone = (value: number) => (value > 0 ? "is-up" : value < 0 ? "is-down" : "");
 
 const triangle = (down = false) => <svg width="9" height="6" viewBox="0 0 9 6" fill="currentColor" aria-hidden="true">{down ? <path d="M0 0h9L4.5 5.2z" /> : <path d="M4.5 0 9 5.2H0z" />}</svg>;
 
-function RankCards({ ranks }: { ranks: Performance["ranks"] }) {
+/** Standings tab each rank card opens (the market tab is "marche" in URLs). */
+const rankTab = { general: "general", primes: "primes", predictions: "predictions", bench: "bench", speculation: "marche", honours: "honours" } as const;
+const cardValue = (card: Performance["ranks"][number]) => card.value === null ? "" : card.metric === "honours" ? `${Math.round(card.value)} pts` : card.metric === "general" ? M(card.value) : `${card.value < 0 ? "- " : ""}${money(Math.abs(card.value))}`;
+
+/** Rank cards: rank and its change on one line, the metric value underneath; each card opens the matching standings (client, 28 Nov). */
+function RankCards({ ranks, seasonId }: { ranks: Performance["ranks"]; seasonId: string }) {
   return (
     <div className="gp-ranks">
       {ranks.map((card) => (
-        <article key={card.label} className="gp-rank">
+        <Link key={card.label} className="gp-rank" href={`/classements?tab=${rankTab[card.metric]}&season=${seasonId}`} title={`Voir le ${card.label.toLowerCase()}`}>
           <h3>{card.label}</h3>
-          <b>{card.rank === null ? "—" : <>{card.rank}<sup>{card.rank === 1 ? "er" : "e"}</sup></>}</b>
-          {card.delta !== null && card.delta !== 0 ? <span className={card.delta > 0 ? "is-up" : "is-down"}>{triangle(card.delta < 0)}{Math.abs(card.delta)}</span> : <span className="is-flat">&nbsp;</span>}
-        </article>
+          <div className="gp-rank-line">
+            <b>{card.rank === null ? "—" : <>{card.rank}<sup>{card.rank === 1 ? "er" : "e"}</sup></>}</b>
+            {card.delta !== null && card.delta !== 0 && <span className={card.delta > 0 ? "is-up" : "is-down"}>{triangle(card.delta < 0)}{Math.abs(card.delta)}</span>}
+          </div>
+          <span className="gp-rank-value">{cardValue(card)}</span>
+        </Link>
       ))}
     </div>
   );
@@ -50,45 +55,12 @@ function Evolution({ points, total, days }: { points: Performance["evolution"]; 
   );
 }
 
-export function PerformanceView({ data, basePath, query = {}, owner = true, openDay }: { data: Performance; basePath: string; query?: Record<string, string | undefined>; owner?: boolean; openDay?: number }) {
-  const valueTitle = owner ? "Valeur de mon effectif" : "Valeur de l’effectif";
-  const dayHref = (day: number) => `${basePath}?${new URLSearchParams({ ...(Object.fromEntries(Object.entries(query).filter(([, v]) => v)) as Record<string, string>), day: String(day) })}`;
-  const index = data.days.indexOf(data.selectedDay);
-  const prev = index > 0 ? data.days[index - 1] : null, next = index >= 0 && index < data.days.length - 1 ? data.days[index + 1] : null;
+export function PerformanceView({ data, gamerId, owner = true, openDay }: { data: Performance; gamerId: string; owner?: boolean; openDay?: number }) {
   return (
     <>
-      <RankCards ranks={data.ranks} />
+      <RankCards ranks={data.ranks} seasonId={data.seasonId} />
       <Evolution points={data.evolution} total={data.totalGamers} days={data.days.length} />
-
-      <div className="gp-pair">
-        <section className="gp-box gp-value" aria-label={valueTitle}>
-          <h2 className="gp-head">{valueTitle} {data.value.changePct !== 0 && <span className={`gp-badge ${data.value.changePct < 0 ? "is-down" : ""}`}>{Math.abs(data.value.changePct).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% {triangle(data.value.changePct < 0)}</span>}</h2>
-          <p className="gp-big">{M(data.value.squad)}</p>
-          <dl>
-            <div><dt>Total Primes</dt><dd className={tone(data.value.primes) || "is-up"}>{sign(data.value.primes)}{money(Math.abs(data.value.primes))}</dd></div>
-            <div><dt>Total Mercato</dt><dd className="is-blue">{sign(data.value.mercato)}{Math.abs(data.value.mercato) >= 1_000_000 ? M1(Math.abs(data.value.mercato)) : money(Math.abs(data.value.mercato))}</dd></div>
-            <div><dt>Compte bloqué</dt><dd>{M(data.value.locked)}</dd></div>
-          </dl>
-        </section>
-
-        <section className="gp-box gp-results" aria-label="Résultats">
-          <h2 className="gp-head">Résultats
-            <span className="gp-day">
-              {prev !== null ? <Link href={dayHref(prev)} aria-label="Journée précédente">‹</Link> : <i>‹</i>}
-              Journée {data.selectedDay}
-              {next !== null ? <Link href={dayHref(next)} aria-label="Journée suivante">›</Link> : <i>›</i>}
-            </span>
-          </h2>
-          <dl>
-            <div><dt>Primes Titulaires</dt><dd className={tone(data.results.starters) || "is-up"}>{money(data.results.starters)}</dd></div>
-            <div><dt>Primes Banc de touche</dt><dd className={tone(data.results.bench) || "is-up"}>{money(data.results.bench)}</dd></div>
-            <div><dt>Pronostics</dt><dd className={tone(data.results.predictions) || "is-up"}>{money(data.results.predictions)}</dd></div>
-            <div className="is-total"><dt>Total</dt><dd className={tone(data.results.total) || "is-up"}>{money(data.results.total)}</dd></div>
-          </dl>
-        </section>
-      </div>
-
-      <HistoryTable rows={data.history} defaultOpen={openDay} />
+      <HistoryTable rows={data.history} defaultOpen={openDay} seasonId={data.seasonId} gamerId={gamerId} owner={owner} />
     </>
   );
 }

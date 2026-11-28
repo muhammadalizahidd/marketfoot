@@ -147,3 +147,11 @@ export async function requestDeletion(_: ProfileActionState, formData: FormData)
   await supabase.auth.signOut();
   redirect("/connexion");
 }
+
+/** Cards of an expanded history row (value + matchday rank per metric), loaded when the row opens. */
+export async function loadMatchdayCards(seasonId: string, day: number, gamerId: string) {
+  const ids = z.object({ seasonId: z.string().uuid(), gamerId: z.string().uuid(), day: z.number().int().min(1).max(60) }).safeParse({ seasonId, gamerId, day });
+  if (!ids.success) return [];
+  const { getMatchdayCards } = await import("@/data/repositories/performance-repository");
+  return getMatchdayCards(ids.data.seasonId, ids.data.day, ids.data.gamerId);
+}

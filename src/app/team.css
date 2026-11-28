@@ -14,7 +14,7 @@
 
 /* Tabs bar 759 x 42 */
 .tm-tabs { display: flex; height: 42px; box-sizing: border-box; padding: 4px; gap: 0; border-radius: 8px; background: var(--tm-tab-bg); box-shadow: 0 2px 8px rgba(8, 94, 255, 0.08); }
-.tm-tabs a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 6px; color: #121212; font-size: 15px; text-decoration: none; }
+.tm-tabs a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 8px; color: var(--color-ink); font-size: 15px; text-decoration: none; }
 .tm-tabs a svg { width: 18px; height: 18px; }
 .tm-tabs a.is-active { background: #fff; color: var(--tm-blue); font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); }
 .tm-tabs a:not(.is-active):hover { background: rgba(255, 255, 255, 0.6); }
@@ -33,8 +33,8 @@
 /* Pitch 499 x 646 + bench 252 x 646 */
 .tm-field { display: flex; gap: 8px; }
 .tm-pitch, .tm-bench { position: relative; height: 646px; flex-shrink: 0; overflow: hidden; background: repeating-linear-gradient(180deg, #00a336 0 51px, var(--tm-pitch) 51px 102px); }
-.tm-pitch { width: 499px; border-radius: 0 24px 24px 24px; }
-.tm-bench { width: 252px; border-radius: 0 24px 24px 0; }
+.tm-pitch { width: 499px; border-radius: 0 8px 8px 8px; }
+.tm-bench { width: 252px; border-radius: 0 8px 8px 0; }
 .tm-markings { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .tm-pitch-rows { position: relative; padding-top: 23px; }
 .tm-bench .tm-pitch-rows { padding-top: 22px; }
@@ -42,18 +42,18 @@
 .tm-row--bench { gap: 24px; }
 
 /* Player slot: 40x37 jersey, 6px gap, 90x62 card */
-.tm-slot { width: 100px; border: 0; padding: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #111; font-family: inherit; cursor: pointer; }
+.tm-slot { width: 100px; border: 0; padding: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--color-ink); font-family: inherit; cursor: pointer; }
 .tm-slot:disabled, .tm-slot[aria-disabled="true"] { cursor: not-allowed; }
 .tm-jersey { position: relative; width: 40px; height: 37px; display: block; }
 .tm-jersey img { width: 56px; height: 52px; margin: -7.5px -8px; object-fit: contain; display: block; }
 .tm-captain { position: absolute; left: calc(50% + 15.5px); top: calc(50% - 1.5px); width: 18px; height: 18px; border-radius: 50%; background: #fff; color: var(--tm-pitch); font-size: 12px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
-.tm-card { width: 100px; height: 76px; box-sizing: border-box; padding: 7px 0 7px; gap: 7px; justify-content: flex-start; border-radius: 6px; background: #fff; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.28); display: flex; flex-direction: column; align-items: center; }
+.tm-card { width: 100px; height: 76px; box-sizing: border-box; padding: 7px 0 7px; gap: 7px; justify-content: flex-start; border-radius: 8px; background: #fff; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.28); display: flex; flex-direction: column; align-items: center; }
 .tm-card-name { max-width: 94px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 16px; }
 .tm-card-value { font-size: 12px; line-height: 16px; font-weight: 700; }
-.tm-pill { margin-top: 0; height: 17px; min-width: 24px; box-sizing: border-box; padding: 0 6px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 700; color: #fff; background: #9aa3b2; }
+.tm-pill { margin-top: 0; height: 17px; min-width: 24px; box-sizing: border-box; padding: 0 6px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 700; color: #fff; background: #9aa3b2; }
 .tm-pill.is-up { background: var(--tm-up); }
 .tm-pill.is-down { background: var(--tm-down); }
-.tm-pill--owners { background: #e8e8e8; color: #111; }
+.tm-pill--owners { background: #e8e8e8; color: var(--color-ink); }
 .tm-pill-sep { margin: 0 3px; opacity: 0.5; }
 .tm-slot.is-selected .tm-card { outline: 3px solid var(--tm-blue); }
 .tm-slot.is-eligible .tm-card { outline: 3px solid #fff; }
@@ -63,17 +63,17 @@
 .tm-slot-pos { font-size: 11px; font-weight: 700; }
 
 /* Right panels (Bonus, Captain, Transfers, Predictions) 313px */
-.tm-panel { width: 313px; box-sizing: border-box; border-radius: 24px; overflow: hidden; background: var(--tm-tab-bg); min-height: 766px; box-shadow: 0 2px 10px rgba(8, 94, 255, 0.12); }
+.tm-panel { width: 313px; box-sizing: border-box; border-radius: 8px; overflow: hidden; background: var(--tm-tab-bg); min-height: 766px; box-shadow: 0 2px 10px rgba(8, 94, 255, 0.12); }
 .tm-panel-head { height: 55px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; background: var(--tm-blue); color: #fff; }
 .tm-panel-head h2 svg { width: 15px; height: 15px; }
 .tm-panel-head h2 { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; }
-.tm-badge { height: 20px; padding: 0 6px; border-radius: 4px; background: #fff; color: var(--tm-blue); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; }
-.tm-bonus-list { list-style: none; margin: 24px 0 0; padding: 8px 0; border-radius: 12px 12px 0 0; background: #fff; }
+.tm-badge { height: 20px; padding: 0 6px; border-radius: 8px; background: #fff; color: var(--tm-blue); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; }
+.tm-bonus-list { list-style: none; margin: 24px 0 0; padding: 8px 0; border-radius: 8px 8px 0 0; background: #fff; }
 .tm-bonus-item { width: 100%; box-sizing: border-box; padding: 0 8px; margin: 0 0 8px; border: 0; background: transparent; display: flex; align-items: center; gap: 8px; text-align: left; font-family: inherit; cursor: pointer; position: relative; height: 60px; }
-.tm-bonus-item img { width: 60px; height: 60px; border-radius: 4px; flex-shrink: 0; }
+.tm-bonus-item img { width: 60px; height: 60px; border-radius: 8px; flex-shrink: 0; }
 .tm-bonus-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 10.5px; line-height: 13px; color: #1a1a1a; padding-right: 36px; }
 .tm-bonus-text strong { font-size: 11px; font-weight: 700; }
-.tm-bonus-count { position: absolute; right: 10px; top: 0; height: 22px; min-width: 24px; box-sizing: border-box; border: 1px solid var(--tm-blue); border-radius: 4px; color: var(--tm-blue); font-size: 10px; font-weight: 700; display: grid; place-items: center; background: #fff; }
+.tm-bonus-count { position: absolute; right: 10px; top: 0; height: 22px; min-width: 24px; box-sizing: border-box; border: 1px solid var(--tm-blue); border-radius: 8px; color: var(--tm-blue); font-size: 10px; font-weight: 700; display: grid; place-items: center; background: #fff; }
 .tm-bonus-item.is-chosen { background: var(--tm-tab-bg); border-radius: 8px; }
 
 @media (max-width: 1100px) {
@@ -86,7 +86,7 @@
 /* Captain panel */
 .tm-cap-list { list-style: none; margin: 24px 0 0; padding: 0; background: #fff; }
 .tm-cap-row { height: 48.5px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; border-bottom: 1px solid #e8edf5; }
-.tm-cap-pick { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 0; font-family: inherit; text-align: left; cursor: pointer; color: #111; }
+.tm-cap-pick { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 0; font-family: inherit; text-align: left; cursor: pointer; color: var(--color-ink); }
 .tm-cap-pick:disabled { cursor: default; }
 .tm-cap-row.is-frozen .tm-cap-pick { opacity: 0.55; cursor: not-allowed; }
 .tm-check { width: 12px; height: 12px; box-sizing: border-box; border: 1px solid #7f8da8; border-radius: 2px; display: grid; place-items: center; flex-shrink: 0; }
@@ -95,7 +95,7 @@
 .tm-cap-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13px; line-height: 15px; }
 .tm-cap-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-cap-name em { align-self: flex-start; font-style: normal; font-size: 8px; line-height: 10px; padding: 1px 4px; border-radius: 3px; background: #eaf1ff; color: #35507f; }
-.tm-cap-count { min-width: 34px; height: 24px; box-sizing: border-box; border: 1.5px solid var(--tm-blue); border-radius: 4px; color: var(--tm-blue); font-size: 11px; font-weight: 700; display: grid; place-items: center; background: #fff; }
+.tm-cap-count { min-width: 34px; height: 24px; box-sizing: border-box; border: 1.5px solid var(--tm-blue); border-radius: 8px; color: var(--tm-blue); font-size: 11px; font-weight: 700; display: grid; place-items: center; background: #fff; }
 .tm-cap-count.is-selected { background: var(--tm-blue); color: #fff; }
 .tm-cap-count.is-exhausted { border-color: var(--tm-down); color: var(--tm-down); }
 .tm-cap-eye { color: var(--tm-blue); display: grid; place-items: center; }
@@ -106,15 +106,15 @@
 .tm-panel--form { display: flex; flex-direction: column; height: 780px; }
 .tm-panel-quota { display: flex; gap: 6px; padding: 0 16px 14px; background: var(--tm-blue); flex-shrink: 0; }
 .tm-panel--form .transfer-drawer-body { flex: 1; min-height: 0; padding: 16px 12px 12px; }
-.tm-panel--form .transfer-drawer-footer { border-radius: 12px 12px 0 0; }
-.prediction-drawer .prediction-summary { margin: 16px 12px 0; padding: 10px 12px; border-radius: 12px; background: #fff; font-size: 12px; line-height: 1.4; }
+.tm-panel--form .transfer-drawer-footer { border-radius: 8px 8px 0 0; }
+.prediction-drawer .prediction-summary { margin: 16px 12px 0; padding: 10px 12px; border-radius: 8px; background: #fff; font-size: 12px; line-height: 1.4; }
 .prediction-drawer .prediction-summary p { margin: 0; }
-.prediction-drawer .prediction-drawer-list { margin-top: 16px; padding: 4px 16px 16px; border-radius: 12px 12px 0 0; background: #fff; overflow: visible; }
+.prediction-drawer .prediction-drawer-list { margin-top: 16px; padding: 4px 16px 16px; border-radius: 8px 8px 0 0; background: #fff; overflow: visible; }
 .prediction-drawer .prediction-summary + .prediction-drawer-list { margin-top: 12px; }
 .prediction-drawer .tm-panel-head { gap: 12px; }
 @media (max-width: 1100px) { .tm-panel--form { height: auto; max-height: none; } }
 .prediction-drawer { display: flex; flex-direction: column; height: 780px; }
-.prediction-drawer .prediction-drawer-list { flex: 1; min-height: 0; overflow-y: auto; border-radius: 12px 12px 0 0; }
+.prediction-drawer .prediction-drawer-list { flex: 1; min-height: 0; overflow-y: auto; border-radius: 8px 8px 0 0; }
 @media (max-width: 1100px) { .prediction-drawer { height: auto; } }
 
 /* Hover affordances: name -> player panel, jersey -> team page */
@@ -133,11 +133,11 @@
 
 /* Speculation period filter */
 .tm-spec { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 12px; color: #4a5568; }
-.tm-spec select, .tm-spec input { height: 30px; box-sizing: border-box; border: 1px solid #e0e0e0; border-radius: 8px; padding: 0 8px; background: #fff; font: inherit; font-size: 12px; color: #121212; }
+.tm-spec select, .tm-spec input { height: 30px; box-sizing: border-box; border: 1px solid #e0e0e0; border-radius: 8px; padding: 0 8px; background: #fff; font: inherit; font-size: 12px; color: var(--color-ink); }
 
 /* Quick-reference player panel (opens to the left of the right-hand panel) */
 .tm-workspace--with-player .tm-aside { position: relative; }
-.tm-player-panel { position: absolute; z-index: 10; top: 0; right: calc(100% + 16px); width: 280px; box-sizing: border-box; border-radius: 24px; overflow: hidden; background: var(--tm-tab-bg); box-shadow: 0 2px 10px rgba(8, 94, 255, 0.12); animation: tm-slide-in 0.18s ease-out; }
+.tm-player-panel { position: absolute; z-index: 10; top: 0; right: calc(100% + 16px); width: 280px; box-sizing: border-box; border-radius: 8px; overflow: hidden; background: var(--tm-tab-bg); box-shadow: 0 2px 10px rgba(8, 94, 255, 0.12); animation: tm-slide-in 0.18s ease-out; }
 .tm-player-panel header { height: 55px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; background: var(--tm-blue); color: #fff; }
 .tm-player-panel h2 { margin: 0; font-size: 16px; }
 .tm-player-panel header button { border: 0; background: transparent; color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
@@ -157,12 +157,12 @@
 .tm-panel .cost-row:not(.cost-total-row) .cost-label, .tm-panel .cost-row:not(.cost-total-row) .cost-val { font-weight: 400; }
 .tm-panel .filter-pill-btn { font-weight: 400; font-size: clamp(0.7rem, 0.76vw, 0.8rem); color: #94A3B8; }
 .tm-panel .filter-pill-btn .chev { display: inline-flex; color: #64748B; }
-.tm-panel .filter-pill-btn.is-set { color: #0F172A; }
+.tm-panel .filter-pill-btn.is-set { color: var(--color-ink); }
 
 /* Prediction results: black = not played yet, green = correct, red = wrong */
 .prediction-drawer .prediction-choice button[data-result="correct"] { border-color: var(--tm-up); background: var(--tm-up); color: #fff; opacity: 1; }
 .prediction-drawer .prediction-choice button[data-result="wrong"] { border-color: var(--tm-down); background: var(--tm-down); color: #fff; opacity: 1; }
-.prediction-drawer .prediction-choice button:disabled { color: #121212; opacity: 1; }
+.prediction-drawer .prediction-choice button:disabled { color: var(--color-ink); opacity: 1; }
 .prediction-drawer .prediction-choice button[aria-pressed=true]:disabled:not([data-result]) { background: #121212; border-color: #121212; color: #fff; }
 
 /* Quick player profile: stats and last scores (PRD §20.9) */
@@ -180,4 +180,46 @@
 .tm-player-last strong { text-align: right; font-weight: 700; } .tm-player-last .is-up { color: #10c64a; } .tm-player-last .is-down { color: #ff2b2b; }
 .tm-player-last .pf-score { margin: 0; }
 /* Club page: the quick profile opens as a drawer at the right of the page. */
-.cp-drawer { position: fixed; right: 24px; top: 140px; z-index: 40; max-height: calc(100vh - 120px); overflow: auto; border-radius: 24px; }
+.cp-drawer { position: fixed; right: 24px; top: 140px; z-index: 40; max-height: calc(100vh - 120px); overflow: auto; border-radius: 8px; }
+
+/* History pitch: player bought on that matchday (client, 28 Nov: "the pitch with the replacement player"). */
+.tm-incoming { position: absolute; right: calc(50% + 15.5px); top: calc(50% - 1.5px); width: 18px; height: 18px; border-radius: 50%; background: #10c64a; color: #fff; display: grid; place-items: center; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.tm-incoming::before { content: ""; width: 10px; height: 10px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* Valeur / Marché / Effectif switch with the market period selector on its right (client, 28 Nov). */
+.tm-switchbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 24px; min-height: 32px; }
+.tm-switchbar .tm-switch { margin-top: 0; }
+.tm-switchbar .tm-spec { margin: 0 0 2px; gap: 12px; }
+.tm-spec-opt { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; font: inherit; font-size: 12px; color: #8a8a8a; cursor: pointer; white-space: nowrap; }
+.tm-spec-opt:hover { color: var(--tm-blue); }
+.tm-spec-opt.is-active { border-color: var(--tm-blue); color: var(--tm-blue); background: #fff; }
+.tm-spec-opt--date svg { color: #6b7280; }
+.tm-spec-opt--date.is-active svg { color: var(--tm-blue); }
+.tm-spec .tm-spec-date { height: 28px; width: 128px; border-color: var(--tm-blue); }
+
+/* Help bubble (client, 28 Nov: "not displaying correctly"). The panels clip their overflow for the rounded corners, so the bubble is
+   anchored to the panel title (not the icon) and kept inside the 313px panel; look per Figma "Help" frames: white card, dark text. */
+.tm-panel-head h2 { position: relative; }
+.tm-panel-head .tm-help { position: static; }
+.tm-panel-head .tm-help-pop { left: 0; top: calc(100% + 10px); width: 270px; max-width: calc(313px - 32px); }
+.tm-help-pop { background: #fff; color: var(--color-ink); padding: 8px 12px; font-size: 12px; line-height: 16px; box-shadow: 0 4px 16px rgba(9, 9, 9, .18); border: 1px solid #e6e9ef; z-index: 50; }
+.tm-help:focus .tm-help-pop { opacity: 1; visibility: visible; transform: none; }
+
+/* Transfer panel (client, 28 Nov). Inputs and buttons inherit the app font (DM Sans) instead of the system font; radius 8 everywhere. */
+.tm-panel input, .tm-panel button, .tm-panel select { font-family: inherit; }
+.tm-panel .transfer-dashed-slot.is-empty { justify-content: flex-start; text-align: left; font-weight: 400; font-size: 12px; color: var(--color-ink); background: #F5F5F5; padding: 0 8px; }
+.tm-panel .transfer-search-box { border-radius: 8px; padding: 0 8px; height: 32px; }
+.tm-panel .transfer-search-box input { font-size: 12px; font-weight: 400; }
+.tm-panel .filter-pill-btn { border-radius: 8px; padding: 0 8px; height: 28px; font-size: 12px; font-weight: 400; color: #8a8a8a; }
+.tm-panel .budget-toggle-pill, .tm-panel .budget-toggle-pill.is-active { border: 0; padding: 0; background: transparent; font-weight: 400; font-size: 12px; }
+.tm-panel .cost-row:not(.cost-total-row) .cost-label, .tm-panel .cost-row:not(.cost-total-row) .cost-val { font-weight: 400; font-size: 10px; }
+.tm-panel .cost-row:not(.cost-total-row) .cost-label, .tm-panel .cost-row:not(.cost-total-row) .cost-val.val-positive, .tm-panel .cost-row:not(.cost-total-row) .cost-val.val-negative { color: var(--color-ink) !important; }
+.tm-panel .transfer-valider-btn { font-weight: 700; font-size: 12px; }
+.tm-panel .filter-pill-btn { white-space: nowrap; gap: 4px; min-width: 0; overflow: hidden; }
+
+/* Predictions (client, 28 Nov): regular-weight 1 / N / 2; my pick in blue (never black); after the match my pick turns green or red
+   and the actual result is shown in black; no separator under the last match. */
+.prediction-drawer .prediction-choice button { font-weight: 400; font-family: inherit; }
+.prediction-drawer .prediction-choice button[aria-pressed=true]:not([data-result]) { border-color: var(--tm-blue); background: var(--tm-blue); color: #fff; }
+.prediction-drawer .prediction-choice button[data-actual="true"] { border-color: var(--color-ink); background: var(--color-ink); color: #fff; opacity: 1; }
+.prediction-drawer-row:last-child { border-bottom: 0; }

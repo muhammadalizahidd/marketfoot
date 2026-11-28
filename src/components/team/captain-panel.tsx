@@ -20,7 +20,7 @@ export function CaptainPanel({ players, selectedId, onSelect, onOpenPlayer, disa
       <header className="tm-panel-head">
         <h2>
           Capitaine
-          <HelpTip text="Choisis ton capitaine parmi tes titulaires : ses primes seront doublées lors de la prochaine journée. Chaque joueur ne peut être capitaine que 6 fois par saison." />
+          <HelpTip text="Choisis ton capitaine parmi tes titulaires : ses primes seront doublés pour la prochaine journée. Chaque joueur ne peut être capitaine que 6 fois par saison." />
         </h2>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M14.8 9.2a3.5 3.5 0 1 0 0 5.6" /></svg>
       </header>

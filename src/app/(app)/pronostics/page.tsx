@@ -8,6 +8,7 @@ import { getCurrentUserId } from "@/lib/auth/session";
 import { one } from "@/lib/supabase/relation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMatchOutcome } from "@/rules";
+import { clubShortName } from "@/lib/names";
 import { PredictionWorkspace } from "@/features/predictions/prediction-workspace";
 
 export default async function PredictionsPage({ searchParams }: { searchParams: Promise<{ season?: string; day?: string }> }) {
@@ -27,7 +28,8 @@ export default async function PredictionsPage({ searchParams }: { searchParams: 
     : { data: [], error: null };
   const { data: resultRows } = data.day ? await db.from("prediction_results").select("eligible_matches,correct_predictions,result_pct,average_pct,earnings,budget_delta,locked_account_delta").eq("gamer_id", userId).eq("matchday_id", data.day.id).is("reversed_at", null).maybeSingle() : { data: null };
   const choices = new Map((predictions ?? []).map((prediction) => [prediction.match_id, prediction.choice]));
-  const clubs = new Map(data.clubs.map((club) => [club.id, club.name]));
+  // Club names as on the Ligue 1 standings ("Toulouse – Le Mans", not "Toulouse FC – Le Mans FC").
+  const clubs = new Map(data.clubs.map((club) => [club.id, clubShortName(club.name)]));
   const now = Date.now();
   const selectedDayIndex = data.days.findIndex((day) => day.id === data.day?.id);
   const matchdayHref = (dayId?: string) => dayId ? `/pronostics?season=${encodeURIComponent(data.season?.id ?? "")}&day=${encodeURIComponent(dayId)}` : undefined;

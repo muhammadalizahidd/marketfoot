@@ -24,6 +24,8 @@ export function BonusPanel({ state }: { state?: BonusState }) {
   const formRef = useRef<HTMLFormElement>(null);
   const bonusRef = useRef<HTMLInputElement>(null);
   const gain = state?.gainPct ?? 10;
+  /** Per-season limit from the Barèmes (the same for every bonus by default). */
+  const maxUses = Math.max(0, ...Object.values(state?.max ?? {})) || 6;
   const choose = (id: string) => { if (!bonusRef.current) return; bonusRef.current.value = state?.chosen === id ? "" : id; formRef.current?.requestSubmit(); };
 
   return (
@@ -31,7 +33,7 @@ export function BonusPanel({ state }: { state?: BonusState }) {
       <header className="tm-panel-head">
         <h2>
           Bonus
-          <HelpTip size={20} text={`Joue un bonus par journée : +${gain} % sur les primes de tes titulaires s’il se réalise.`} />
+          <HelpTip size={20} text={`Joue un bonus par journée, jusqu’à 2h avant le premier match. S’il se réalise, tu remportes ${gain} % de plus sur le total des primes de tes titulaires. Chaque bonus est limité à ${maxUses} utilisations dans la saison.`} />
         </h2>
         <span className="tm-badge">{gain}%</span>
       </header>

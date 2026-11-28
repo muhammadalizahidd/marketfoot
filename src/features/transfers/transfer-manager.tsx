@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import { Bench, DisplayModeSwitch, Pitch, PlayerCard, type DisplayMode, type PitchPlayer } from "@/components/team/pitch";
 import { TeamTabs } from "@/components/team/team-tabs";
 import { HelpTip } from "@/components/team/help-tip";
+import { initialSurname } from "@/lib/names";
 import { PlayerPanel } from "@/components/team/player-panel";
 import { submitDirectTransfer, submitMercadoTransfer, cancelMercadoTransfer, type TransferActionState } from "./actions";
 import { clubCode } from "@/lib/club-codes";
@@ -248,7 +249,7 @@ export function TransferManager({
         <header className="tm-panel-head">
           <h2>
             Transferts
-            <HelpTip text={mode === "mercado" ? "La période de mercato est ouverte : clique sur « Ajouter un transfert » pour placer un ordre (4 maximum) avant la fermeture." : "Clique sur ton équipe (titulaires et remplaçants) pour choisir un joueur à vendre, puis sur la liste pour choisir celui à acheter. Ton budget doit rester positif pour valider."} />
+            <HelpTip text={mode === "mercado" ? "La période de mercato est ouverte : clique sur « Ajouter un transfert » pour placer un ordre (4 maximum) avant la fermeture." : "Choisis le joueur à remplacer puis sélectionne un joueur au même poste. Tu as droit à 4 transferts entre chaque journée, mercato compris."} />
           </h2>
           <span className="tm-badge">{transfersAlreadyMade}/{quotaLimit}</span>
         </header>
@@ -274,7 +275,7 @@ export function TransferManager({
                     alt=""
                     className="transfer-slot-jersey"
                   />
-                  <span className="transfer-slot-name">{soldPlayer.name}</span>
+                  <span className="transfer-slot-name">{initialSurname(soldPlayer.name)}</span>
                 </div>
                 <div className="dashed-slot-right">
                   <span className="transfer-slot-price">{formatCompactEuro(soldPlayer.value)}</span>
@@ -290,7 +291,7 @@ export function TransferManager({
               </div>
             ) : (
               <div className="transfer-dashed-slot is-empty">
-                <span>Choisis ton joueur à vendre sur le terrain</span>
+                <span>Choisis ton joueur à vendre</span>
               </div>
             )}
           </div>
@@ -311,7 +312,7 @@ export function TransferManager({
                     alt=""
                     className="transfer-slot-jersey"
                   />
-                  <span className="transfer-slot-name">{boughtPlayer.name}</span>
+                  <span className="transfer-slot-name">{initialSurname(boughtPlayer.name)}</span>
                 </div>
                 <div className="dashed-slot-right">
                   <span className="transfer-slot-price">{formatCompactEuro(boughtPlayer.value)}</span>
@@ -394,7 +395,7 @@ export function TransferManager({
                   >
                     <img src={getJerseyImage(player.club)} alt="" className="catalogue-row-jersey" />
                     <span className="catalogue-club-badge">{getClubAbbreviation(player.club)}</span>
-                    <span className="catalogue-player-name">{player.name}</span>
+                    <span className="catalogue-player-name">{initialSurname(player.name)}</span>
                     <span className="catalogue-player-price">{formatCompactEuro(player.value)}</span>
                     <button
                       type="button"

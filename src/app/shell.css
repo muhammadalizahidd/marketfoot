@@ -2,7 +2,7 @@
 :root {
   --mf-blue: #0b5fff;
   --mf-blue-dark: #054ac3;
-  --mf-ink: #121212;
+  --mf-ink: #090909;
   --mf-line: #e3e6ee;
   --mf-up: #00c84e;
   --mf-down: #ff2b2b;
@@ -30,7 +30,7 @@ html { overflow-x: hidden; }
   box-sizing: border-box;
   height: 102px;
   margin: 24px 16px 0 0;
-  border-radius: 24px;
+  border-radius: 8px;
   overflow: hidden;
   background: repeating-linear-gradient(90deg, var(--mf-blue) 0 60px, var(--mf-blue-dark) 60px 115px, var(--mf-blue) 115px 120px);
   color: #fff;
@@ -78,7 +78,7 @@ html { overflow-x: hidden; }
   padding: 0 9px;
   border-radius: 8px;
   background: linear-gradient(90deg, #f59e0b, #ffd21e);
-  color: #121212;
+  color: var(--color-ink);
   font-weight: 700;
   font-size: 16px;
   text-transform: uppercase;
@@ -107,7 +107,7 @@ html { overflow-x: hidden; }
 /* Account card: 268 x 120, photo column 66 */
 .ms-account {
   height: 120px;
-  border-radius: 20px;
+  border-radius: 8px;
   overflow: hidden;
   display: flex;
   color: #fff;
@@ -126,7 +126,7 @@ html { overflow-x: hidden; }
 .ms-account-top { display: flex; align-items: center; gap: 6px; height: 20px; }
 .ms-account-name { flex: 1; min-width: 0; font-weight: 700; font-size: 12.5px; text-decoration: underline; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ms-account-top a:not(.ms-account-name), .ms-account-top button {
-  width: 18px; height: 18px; flex-shrink: 0; padding: 0; border: 0; border-radius: 4px; display: grid; place-items: center;
+  width: 18px; height: 18px; flex-shrink: 0; padding: 0; border: 0; border-radius: 8px; display: grid; place-items: center;
   background: rgba(255, 255, 255, 0.2); color: #fff; cursor: pointer;
 }
 .ms-account-top svg { width: 12px; height: 12px; }
@@ -138,7 +138,7 @@ html { overflow-x: hidden; }
 .ms-account-budget b { font-size: 12px; color: #fff; line-height: 1; }
 
 /* List cards (Classement général / Top achats / Top ventes) */
-.ms-card { box-sizing: border-box; border: 1px solid var(--mf-line); border-radius: 10px; background: #fff; overflow: hidden; }
+.ms-card { box-sizing: border-box; border: 1px solid var(--mf-line); border-radius: 8px; background: #fff; overflow: hidden; }
 .ms-card-head { height: 33px; box-sizing: border-box; padding: 0 8px 0 9px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 12px; border-bottom: 1px solid var(--mf-line); }
 .ms-card-head a { color: var(--mf-blue); font-size: 9.5px; font-weight: 600; text-decoration: none; }
 .ms-rows { list-style: none; margin: 0; padding: 0; }
@@ -187,15 +187,26 @@ html { overflow-x: hidden; }
 .ms-row--mover .rk { font-size: 14px; width: 14px; padding-left: 0; }
 .ms-row--mover .ms-jersey { width: 14px; height: 14px; margin: 0 4px 0 6px; }
 .ms-row--mover .nm { padding-left: 0; }
-.ms-row--mover .cl { font-size: 7px; background: #e8f0fe; color: #121212; border-radius: 2px; padding: 2px 4px; margin-right: 3px; }
+.ms-row--mover .cl { font-size: 7px; background: #e8f0fe; color: var(--color-ink); border-radius: 2px; padding: 2px 4px; margin-right: 3px; }
 .ms-row--mover .vl { font-weight: 500; }
 
 .ms-account-photo { overflow: hidden; }
 .ms-account-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* Admin "Gel total": shown on every player page while the site is read-only. */
-.site-freeze-banner { margin: 0 0 16px; padding: 12px 16px; border-radius: 12px; background: #fff3d6; color: #7a4b00; font-size: 14px; }
+.site-freeze-banner { margin: 0 0 16px; padding: 12px 16px; border-radius: 8px; background: #fff3d6; color: #7a4b00; font-size: 14px; }
 
 /* Top Achats / Top Ventes: player names link to the profile without changing the look */
 a.nm { color: inherit; text-decoration: none; }
 a.nm:hover { color: #0b5fff; text-decoration: underline; }
+
+/* Sidebar tables (client, 28 Nov): the three cards share one row layout — rank in the same column, values right-aligned at the
+   same edge and the same size; names 12px; rank change 10px with a 5px-wide arrow. */
+.ms-row, .ms-row--mover { height: 32px; padding: 0 8px; font-size: 12px; }
+.ms-row .rk, .ms-row--mover .rk { width: 20px; padding-left: 0; font-size: 12px; text-align: left; flex-shrink: 0; }
+.ms-row .dl { width: 28px; flex-shrink: 0; gap: 2px; font-size: 10px; line-height: 1; }
+.ms-row .dl svg { flex-shrink: 0; }
+.ms-row .nm, .ms-row--mover .nm { font-size: 12px; }
+.ms-row .vl, .ms-row--mover .vl { margin-left: 8px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ms-row--mover .ms-jersey { margin: 0 4px 0 0; }
+.ms-row.is-me a.nm { color: inherit; }

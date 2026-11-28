@@ -71,8 +71,8 @@ function Flow({ market }: { market: PlayerProfile["market"] }) {
 
 function Squads({ squads }: { squads: PlayerProfile["squads"] }) {
   return squads
-    ? <div><dt>Effectifs (compos initiales)</dt><dd title={`Dans ${squads.holders} effectifs, titulaire dans ${squads.starters} compos`}>{count(squads.holders)} ({count(squads.starters)})</dd></div>
-    : <div><dt>Effectifs (compos initiales)</dt><dd title="Visible après la fin du premier Mercato">—</dd></div>;
+    ? <div><dt>Effectifs</dt><dd title={`Dans ${squads.holders} effectifs`}>{count(squads.holders)}</dd></div>
+    : <div><dt>Effectifs</dt><dd title="Visible après la fin du premier Mercato">—</dd></div>;
 }
 
 type Props = { profile: PlayerProfile; basePath?: string; query?: Record<string, string | undefined>; defaultOpen?: number };

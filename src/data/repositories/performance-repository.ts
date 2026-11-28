@@ -3,8 +3,11 @@ import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/sup
 import { one } from "@/lib/supabase/relation";
 import { bonusCatalogue } from "@/lib/bonus-catalogue";
 
-export type RankCard = { label: string; rank: number | null; delta: number | null };
-export type TransferLine = { kind: "Mercato" | "Libre"; at: string; sold: string; soldValue: number; bought: string; boughtValue: number; delta: number };
+/** Ranking card on the profile: rank + change on one line, the metric value underneath; links to that standings tab. */
+export type RankCard = { label: string; metric: "general" | "primes" | "predictions" | "bench" | "speculation" | "honours"; rank: number | null; delta: number | null; value: number | null };
+export type TransferLine = { kind: "Mercato" | "Libre"; at: string; sold: string; soldValue: number; bought: string; boughtValue: number; delta: number; /** Incoming player, marked as the replacement on the history pitch. */ boughtId?: string };
+/** Matchday card of the expanded history row: value and matchday rank for one metric (ties share the rank). */
+export type MatchdayCard = { metric: "result" | "bench" | "bonus" | "predictions" | "honours" | "transfers"; value: number; rank: number; tied: boolean; total: number; bonusId: string | null };
 export type PlayerPrime = { position: "GK" | "DF" | "MF" | "FW"; name: string; amount: number; /** Links the name to the player profile. */ id?: string };
 /** One player of a past line-up (history pitch): frozen at the matchday, with the primes he earned for the gamer. */
 export type LineupPlayer = { id: string; name: string; position: PlayerPrime["position"]; clubId: string; clubName: string; value: number; isStarter: boolean; isCaptain: boolean; primes: number };
@@ -28,6 +31,7 @@ export type HistoryRow = {
 };
 export type Performance = {
   username: string;
+  seasonId: string;
   seasonName: string;
   days: number[];
   currentDay: number;
@@ -40,19 +44,31 @@ export type Performance = {
   history: HistoryRow[];
 };
 
-type Ranked = { gamer_id: string; rank: number | string };
+type Ranked = Record<string, string | number | boolean | null>;
 
-/** Rank of one gamer for a metric, read through the signed-in user's session (the ranking RPCs require it). */
-async function rankOf(metric: string, season: string, day: number, username: string, gamerId: string): Promise<number | null> {
+/** Column of read_ranking_table holding the value shown on each rank card. */
+const cardValue: Record<RankCard["metric"], string> = { general: "total_wealth", primes: "primes", predictions: "predictions", bench: "bench_primes", speculation: "speculation", honours: "honours_points" };
+
+/** Rank, change and value of one gamer in a standings tab, read like the /classements table (the RPC needs the signed-in session). */
+async function rankOf(metric: RankCard["metric"], season: string, day: number, username: string, gamerId: string): Promise<Pick<RankCard, "rank" | "delta" | "value">> {
   const db = await createSupabaseServerClient();
-  const { data } = metric === "predictions"
-    ? await db.rpc("read_prediction_rankings", { p_season: season, p_period: "all", p_day: day, p_search: username, p_page: 1 })
-    : await db.rpc("read_rankings", { p_season: season, p_metric: metric, p_period: "all", p_day: day, p_search: username, p_page: 1 });
+  const { data } = await db.rpc("read_ranking_table", { p_season: season, p_metric: metric, p_period: "all", p_day: day, p_search: username, p_page: 1, p_page_size: 50, p_sort: "rank", p_dir: "asc", p_friends_only: false });
   const hit = ((data ?? []) as Ranked[]).find((row) => row.gamer_id === gamerId);
-  return hit ? Number(hit.rank) : null;
+  if (!hit) return { rank: null, delta: null, value: null };
+  const rank = Number(hit.rank);
+  return { rank, delta: hit.prev_rank == null ? null : Number(hit.prev_rank) - rank, value: Number(hit[cardValue[metric]] ?? 0) };
 }
 
-export async function getPerformance(gamerId: string, seasonId?: string, selectedDay?: number): Promise<Performance | null> {
+/** The six matchday cards of one gamer (expanded history row). */
+export async function getMatchdayCards(seasonId: string, day: number, gamerId: string): Promise<MatchdayCard[]> {
+  const db = await createSupabaseServerClient();
+  const { data, error } = await db.rpc("read_matchday_cards", { p_season: seasonId, p_day: day, p_gamer: gamerId });
+  if (error) return [];
+  return ((data ?? []) as Ranked[]).map((row) => ({ metric: String(row.metric) as MatchdayCard["metric"], value: Number(row.value), rank: Number(row.rank), tied: Boolean(row.tied), total: Number(row.total), bonusId: (row.bonus_id as string | null) ?? null }));
+}
+
+/** `owner`: the viewer is this gamer. Transfers and past line-ups are only returned to him (client, 28 Nov). */
+export async function getPerformance(gamerId: string, seasonId?: string, selectedDay?: number, owner = true): Promise<Performance | null> {
   const admin = createSupabaseAdminClient();
   const { data: profile } = await admin.from("profiles").select("username").eq("id", gamerId).maybeSingle();
   if (!profile) return null;
@@ -75,8 +91,8 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
     admin.from("settlement_gamer_effects").select("settlement_id,gamer_id,gross_effect").in("settlement_id", settlementIds).is("reversed_at", null),
     admin.from("prediction_results").select("matchday_id,gamer_id,earnings").in("matchday_id", [...dayById.keys()]),
     admin.from("settlement_player_effects").select("settlement_id,gamer_effect,player_id,matchday_squad_snapshots(is_starter,position),players(first_name,last_name)").eq("gamer_id", gamerId).in("settlement_id", settlementIds).is("reversed_at", null),
-    admin.from("direct_transfers").select("created_at,sold_value,bought_value,matchday_id,sold:players!direct_transfers_sold_player_id_fkey(first_name,last_name),bought:players!direct_transfers_bought_player_id_fkey(first_name,last_name),squads!inner(gamer_id)").eq("status", "completed").eq("squads.gamer_id", gamerId),
-    admin.from("mercado_orders").select("updated_at,submitted_sold_value,submitted_bought_value,matchday_id,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name),squads!inner(gamer_id)").eq("status", "executed").eq("squads.gamer_id", gamerId),
+    admin.from("direct_transfers").select("created_at,sold_value,bought_value,matchday_id,bought_player_id,sold:players!direct_transfers_sold_player_id_fkey(first_name,last_name),bought:players!direct_transfers_bought_player_id_fkey(first_name,last_name),squads!inner(gamer_id)").eq("status", "completed").eq("squads.gamer_id", gamerId),
+    admin.from("mercado_orders").select("updated_at,submitted_sold_value,submitted_bought_value,matchday_id,bought_player_id,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name),squads!inner(gamer_id)").eq("status", "executed").eq("squads.gamer_id", gamerId),
     admin.from("squads").select("id,squad_members(acquired_value)").eq("gamer_id", gamerId).maybeSingle(),
     admin.from("gamer_finances").select("locked_account:blocked_account").eq("gamer_id", gamerId).maybeSingle(),
     settledDays.length
@@ -126,25 +142,19 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
     }]);
   }
 
-  type TR = { created_at?: string; updated_at?: string; sold_value?: number | string; bought_value?: number | string; submitted_sold_value?: number | string; submitted_bought_value?: number | string; matchday_id: string; sold: { first_name: string | null; last_name: string } | { first_name: string | null; last_name: string }[] | null; bought: { first_name: string | null; last_name: string } | { first_name: string | null; last_name: string }[] | null };
+  type TR = { bought_player_id?: string; created_at?: string; updated_at?: string; sold_value?: number | string; bought_value?: number | string; submitted_sold_value?: number | string; submitted_bought_value?: number | string; matchday_id: string; sold: { first_name: string | null; last_name: string } | { first_name: string | null; last_name: string }[] | null; bought: { first_name: string | null; last_name: string } | { first_name: string | null; last_name: string }[] | null };
   const nm = (p: { first_name: string | null; last_name: string } | null | undefined) => `${p?.first_name?.[0] ? `${p.first_name[0]}. ` : ""}${p?.last_name ?? ""}`;
   const transfersByDay = new Map<number, TransferLine[]>();
   const pushTransfer = (row: TR, kind: TransferLine["kind"]) => {
     const d = dayById.get(row.matchday_id); if (d === undefined) return;
     const soldValue = Number(row.sold_value ?? row.submitted_sold_value), boughtValue = Number(row.bought_value ?? row.submitted_bought_value);
-    transfersByDay.set(d, [...(transfersByDay.get(d) ?? []), { kind, at: String(row.created_at ?? row.updated_at), sold: nm(one(row.sold)), soldValue, bought: nm(one(row.bought)), boughtValue, delta: soldValue - boughtValue }]);
+    transfersByDay.set(d, [...(transfersByDay.get(d) ?? []), { kind, at: String(row.created_at ?? row.updated_at), sold: nm(one(row.sold)), soldValue, bought: nm(one(row.bought)), boughtValue, delta: soldValue - boughtValue, boughtId: row.bought_player_id }]);
   };
   for (const row of (directs ?? []) as unknown as TR[]) pushTransfer(row, "Libre");
   for (const row of (mercados ?? []) as unknown as TR[]) pushTransfer(row, "Mercato");
 
-  const prev = Math.max(0, day - 1);
-  const metrics = [["Classement général", "general"], ["Classement Primes", "gains"], ["Classement Pronostics", "predictions"], ["Classement Banc de touche", "bench"], ["Classement Marché", "speculation"]] as const;
-  const hasPrev = prev > 0 && settledDays.includes(prev);
-  const ranks: RankCard[] = await Promise.all(metrics.map(async ([label, metric]) => {
-    const [now, before] = await Promise.all([rankOf(metric, season.id, day, profile.username, gamerId), hasPrev ? rankOf(metric, season.id, prev, profile.username, gamerId) : Promise.resolve(null)]);
-    return { label, rank: now, delta: now !== null && before !== null ? before - now : null };
-  }));
-  ranks.push({ label: "Classement Palmarès", rank: null, delta: null });
+  const metrics: [string, RankCard["metric"]][] = [["Classement général", "general"], ["Classement Primes", "primes"], ["Classement Pronostics", "predictions"], ["Classement Banc de touche", "bench"], ["Classement Marché", "speculation"], ["Classement Palmarès", "honours"]];
+  const ranks: RankCard[] = await Promise.all(metrics.map(async ([label, metric]) => ({ label, metric, ...(await rankOf(metric, season.id, day, profile.username, gamerId)) })));
 
   const latest = snapByDay.get(day);
   const acquired = ((squad?.squad_members ?? []) as { acquired_value: number | string }[]).reduce((sum, m) => sum + Number(m.acquired_value), 0);
@@ -159,12 +169,12 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
     return {
       day: d, bonus: bonusByDay.get(d) ?? null, rank: snap ? snap.general_rank : null, rankDelta: snap && before ? before.general_rank - snap.general_rank : null, dayRank: dayRank(d),
       starters: myEffect.get(d) ?? 0, predictions: predByDay.get(d) ?? 0, total: (myEffect.get(d) ?? 0) + (predByDay.get(d) ?? 0), trophies: [],
-      transfers: (transfersByDay.get(d) ?? []).sort((a, b) => a.at.localeCompare(b.at)), startersDetail: det?.starters ?? [], benchDetail: det?.bench ?? [], lineup: lineupByDay.get(d) ?? [],
+      transfers: owner ? (transfersByDay.get(d) ?? []).sort((a, b) => a.at.localeCompare(b.at)) : [], startersDetail: det?.starters ?? [], benchDetail: det?.bench ?? [], lineup: owner ? lineupByDay.get(d) ?? [] : [],
     };
   });
 
   return {
-    username: profile.username, seasonName: season.name, days: settledDays, currentDay, selectedDay: day, ranks,
+    username: profile.username, seasonId: season.id, seasonName: season.name, days: settledDays, currentDay, selectedDay: day, ranks,
     evolution: settledDays.map((d) => ({ day: d, rank: snapByDay.get(d)?.general_rank ?? 0 })).filter((p) => p.rank > 0),
     totalGamers: Math.max(1, ...[...gamersByDay.values()]),
     value: { squad: squadValue, changePct: acquired ? ((squadValue - acquired) / acquired) * 100 : 0, primes: upTo(day), mercato, locked: Number(latest?.locked_account ?? finance?.locked_account ?? 0) },

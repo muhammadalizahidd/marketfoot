@@ -23,12 +23,12 @@
 
 .hof-cards { margin: 0 8px; display: flex; gap: 8px; height: 69px; align-items: center; }
 .hof-card { box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 67px; flex: 1 1 0; min-width: 0; padding: 0 8px 0 20px; color: #fff; text-decoration: none; border: 1px solid rgba(255, 255, 255, 0.6); background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(0, 20, 90, 0.18)); backdrop-filter: blur(6px); }
-.hof-card:first-child { border-bottom-left-radius: 24px; }
-.hof-card:last-child { border-top-right-radius: 24px; }
+.hof-card:first-child { border-bottom-left-radius: 8px; }
+.hof-card:last-child { border-top-right-radius: 8px; }
 .hof-card-text { display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 16px; }
 .hof-card-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hof-card-text b { font-size: 14px; line-height: 18px; font-weight: 700; }
-.hof-card.is-active { height: 69px; background: #fff; border-color: #fff; border-radius: 0; color: #0b5fff; }
+.hof-card.is-active { height: 69px; background: #fff; border-color: #fff; color: #0b5fff; } /* keeps the first/last card corners when selected (client, 28 Nov) */
 .hof-card.is-active .hof-card-text b { font-size: 16px; line-height: 21px; }
 .hof-card.is-active .hof-tile { background: #001a4f; color: #0b5fff; }
 .hof-card:not(.is-active):hover { background: rgba(255, 255, 255, 0.12); }
@@ -41,20 +41,20 @@
 .hof-intro h1 { margin: 0; font-size: 36px; line-height: 47px; font-weight: 700; text-transform: uppercase; letter-spacing: 0; }
 .hof-intro p { margin: 8px 0 0; font-size: 16px; line-height: 21px; font-weight: 400; }
 .hof-toggle { margin-top: 32px; box-sizing: border-box; width: 196px; height: 40px; padding: 4px; display: flex; border-radius: 8px; background: #edf2fe; }
-.hof-toggle a { flex: 1 1 auto; display: grid; place-items: center; border-radius: 6px; font-size: 13px; font-weight: 500; color: #121212; text-decoration: none; }
+.hof-toggle a { flex: 1 1 auto; display: grid; place-items: center; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--color-ink); text-decoration: none; }
 .hof-toggle a:first-child { flex-basis: 99px; }
 .hof-toggle a.is-active { background: #0b5fff; color: #fff; font-weight: 700; }
 
 /* podium: 2nd | 1st | 3rd, bottoms aligned, cards at most 275px */
 .hof-podium { margin-top: 64px; max-width: 905px; display: grid; grid-template-columns: repeat(3, minmax(0, 275px)); justify-content: space-between; align-items: end; column-gap: 24px; padding: 8px 8px 8px; }
-.hof-medal { position: relative; box-sizing: border-box; border-radius: 12px; padding: 0 3px 3px; background: var(--g); box-shadow: var(--glow); color: #121212; min-width: 0; }
+.hof-medal { position: relative; box-sizing: border-box; border-radius: 8px; padding: 0 3px 3px; background: var(--g); box-shadow: var(--glow); color: var(--color-ink); min-width: 0; }
 .hof-medal--silver { height: 326px; --g: linear-gradient(90deg, #f2f2f2, #9d9d9d); --glow: 0 0 36px 4px rgba(255, 255, 255, 0.45); }
 .hof-medal--gold { height: 366px; --g: linear-gradient(90deg, #f59e0b, #ffd600); --glow: 0 0 40px 6px rgba(255, 196, 0, 0.7); }
 .hof-medal--bronze { height: 332px; --g: linear-gradient(90deg, #f6d2b0, #653a25); --glow: 0 0 36px 4px rgba(255, 190, 140, 0.5); }
 .hof-medal-top { height: 127px; margin: 0 -3px; display: flex; justify-content: center; }
-.hof-place { margin-top: 32px; font-size: 36px; line-height: 47px; font-weight: 700; color: #000; }
+.hof-place { margin-top: 32px; font-size: 36px; line-height: 47px; font-weight: 700; color: var(--color-ink); }
 .hof-place sup { font-size: 24px; line-height: 0; vertical-align: super; font-weight: 700; margin-left: 1px; position: relative; top: -2px; }
-.hof-medal-body { position: absolute; left: 3px; right: 3px; top: 127px; bottom: 3px; background: #fff; border-radius: 0 0 9px 9px; }
+.hof-medal-body { position: absolute; left: 3px; right: 3px; top: 127px; bottom: 3px; background: #fff; border-radius: 0 0 8px 8px; }
 .hof-medal--gold .hof-medal-top { height: 98px; }
 .hof-medal--gold .hof-medal-body { top: 98px; }
 .hof-medal-avatar { position: absolute; left: 50%; top: 88px; width: 124px; height: 124px; margin-left: -62px; border-radius: 50%; box-shadow: 0 0 0 3px #fff; object-fit: cover; }
@@ -64,12 +64,12 @@
 .hof-medal--bronze .hof-medal-who { top: 237px; }
 .hof-medal-who strong, .hof-medal-who span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 21px; font-weight: 600; }
 .hof-medal-who span { color: #7d7d7d; }
-.hof-amount { position: absolute; left: 50%; transform: translateX(-50%); top: 281px; max-width: calc(100% - 16px); min-width: 86px; padding: 0 10px; white-space: nowrap; height: 29px; box-sizing: border-box; display: grid; place-items: center; border-radius: 4px; background: #e8f0fe; color: #0b5fff; font-size: 16px; line-height: 21px; font-weight: 600; }
+.hof-amount { position: absolute; left: 50%; transform: translateX(-50%); top: 281px; max-width: calc(100% - 16px); min-width: 86px; padding: 0 10px; white-space: nowrap; height: 29px; box-sizing: border-box; display: grid; place-items: center; border-radius: 8px; background: #e8f0fe; color: #0b5fff; font-size: 16px; line-height: 21px; font-weight: 600; }
 .hof-medal--bronze .hof-amount { top: 287px; }
 .hof-empty { max-width: 520px; margin: 64px 0 0; font-size: 16px; line-height: 1.4; }
 
 /* right ranking: glass panel, own position pinned at its bottom */
-.hof-ranking { min-width: 0; min-height: 599px; display: flex; flex-direction: column; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 10px; background: linear-gradient(180deg, rgba(8, 40, 135, 0.9), rgba(6, 28, 100, 0.92)); overflow: hidden; backdrop-filter: blur(8px); }
+.hof-ranking { min-width: 0; min-height: 599px; display: flex; flex-direction: column; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 8px; background: linear-gradient(180deg, rgba(8, 40, 135, 0.9), rgba(6, 28, 100, 0.92)); overflow: hidden; backdrop-filter: blur(8px); }
 .hof-ranking header { height: 55px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
 .hof-ranking h2 { margin: 0; font-size: 18.5px; line-height: 23px; font-weight: 500; text-transform: uppercase; }
 .hof-ranking header span { font-size: 12px; font-weight: 500; }

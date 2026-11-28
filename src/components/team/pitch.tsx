@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 
 import { getJerseyImage } from "@/lib/jersey-map";
 
-/** Internal ids stay "speculation"/"owners"; the labels shown are "Marché" and "Effectifs". "primes" is the history view. */
+/** Internal ids stay "speculation"/"owners"; the labels shown are "Marché" and "Effectif" (number of squads owning the player). "primes" is the history view. */
 export type DisplayMode = "value" | "speculation" | "owners" | "primes";
 
 export type PitchPlayer = {
@@ -25,6 +25,8 @@ export type PitchPlayer = {
   primes?: number;
   isCaptain?: boolean;
   frozen?: boolean;
+  /** Bought on that matchday (history pitch): shown with the replacement badge. */
+  isIncoming?: boolean;
 };
 
 const mEuro = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} M€`;
@@ -37,7 +39,7 @@ function Arrow({ up }: { up: boolean }) {
 function Metric({ player, mode }: { player: PitchPlayer; mode: DisplayMode }) {
   if (mode === "owners") {
     if (player.owners === undefined) return <span className="tm-pill tm-pill--owners" title="Visible après la fin du premier Mercato">—</span>;
-    return <span className="tm-pill tm-pill--owners" title={`Dans ${player.owners} effectif${player.owners > 1 ? "s" : ""}, titulaire dans ${player.starters ?? 0}`}>{player.owners}<span className="tm-pill-sep">·</span>{player.starters ?? 0} tit.</span>;
+    return <span className="tm-pill tm-pill--owners" title={`Dans ${player.owners} effectif${player.owners > 1 ? "s" : ""}`}>{player.owners}</span>;
   }
   if (mode === "primes") {
     const amount = player.primes ?? 0;
@@ -101,6 +103,7 @@ export function PlayerCard({ player, position, mode, state = {}, disabled, onSel
           <img src={getJerseyImage(player.clubName)} alt="" />
         </span>
         {player.isCaptain && <span className="tm-captain" aria-label="Capitaine">C</span>}
+        {player.isIncoming && <span className="tm-incoming" title="Arrivé par transfert sur cette journée" aria-label="Arrivé par transfert" />}
       </span>
       <span className="tm-card">
         <span
@@ -154,7 +157,7 @@ export function Bench({ rows }: { rows: ReactNode[] }) {
 const modes: { id: DisplayMode; label: string }[] = [
   { id: "value", label: "Valeur" },
   { id: "speculation", label: "Marché" },
-  { id: "owners", label: "Effectifs" },
+  { id: "owners", label: "Effectif" },
 ];
 
 export function DisplayModeSwitch({ mode, onChange }: { mode: DisplayMode; onChange: (mode: DisplayMode) => void }) {

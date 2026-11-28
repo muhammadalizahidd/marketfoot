@@ -40,7 +40,7 @@ export function PlayerPanel({ player, onClose, closeHref, quick: initial }: { pl
           <dt>Club</dt><dd>{player.clubId ? <Link href={`/ligue-1/clubs/${player.clubId}`} title={`Voir le profil de ${player.clubName}`}>{player.clubName}</Link> : player.clubName || "—"}</dd>
           <dt>Valeur</dt><dd>{mEuro(player.value)}</dd>
           {change !== undefined && <><dt>Variation depuis l’achat</dt><dd>{`${change > 0 ? "+" : change < 0 ? "−" : ""}${mEuro(Math.abs(change))}`}</dd></>}
-          {player.owners !== undefined && <><dt>Effectifs</dt><dd>{player.owners}</dd><dt>Titulaire dans</dt><dd>{player.starters ?? 0} effectif{(player.starters ?? 0) > 1 ? "s" : ""}</dd></>}
+          {player.owners !== undefined && <><dt>Effectifs</dt><dd>{player.owners}</dd></>}
           {quick && <>
             <dt>Buts</dt><dd>{quick.goals}</dd>
             <dt>Passes décisives</dt><dd>{quick.assists}</dd>

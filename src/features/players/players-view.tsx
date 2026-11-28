@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { PriceFilter } from "./price-filter";
 import { clubCode } from "@/lib/club-codes";
+import { clubShortName } from "@/lib/names";
 import { getJerseyImage } from "@/lib/jersey-map";
 import type { PlayerTableRow, PlayersView as View, SpeculationPeriod } from "@/data/repositories/players-repository";
 
@@ -41,8 +42,8 @@ const arrow = <svg className="pl-arrow" width="12" height="12" viewBox="0 0 12 1
 
 type Col = { key: string; label?: string; icon?: string; value: (row: PlayerTableRow) => string; sortable?: boolean };
 const num = (key: keyof PlayerTableRow) => (row: PlayerTableRow) => String(row[key]);
-/** Squads holding the player · of which start him ("12 · 8 tit."). */
-const squads = (row: PlayerTableRow) => `${row.holders} · ${row.lineups} tit.`;
+/** "Effectifs" = number of squads owning the player (client, 28 Nov). */
+const squads = (row: PlayerTableRow) => `${row.holders}`;
 const generalCols: Col[] = [
   { key: "value", label: "Valeur", value: (r) => M(r.value), sortable: true },
   { key: "initialValue", label: "Valeur initiale", value: (r) => M(r.initialValue), sortable: true },
@@ -138,13 +139,13 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
       {params.open === "prix" && <PriceFilter min={params.min} max={params.max} />}
       {params.open === "club" && (
         <div className="pl-clubs" role="group" aria-label="Clubs">
-          {clubs.map((club) => {
+          {[...clubs].sort((a, b) => clubShortName(a.name).localeCompare(clubShortName(b.name), "fr")).map((club) => {
             const selected = params.clubs.includes(club.id);
             const next = selected ? params.clubs.filter((id) => id !== club.id) : [...params.clubs, club.id];
             return (
               <Link key={club.id} href={href({ clubs: next, page: 1, open: "club" })} className={selected ? "is-active" : undefined} aria-pressed={selected}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={getJerseyImage(club.name)} alt="" width={16} height={18} />{club.name}
+                <img src={getJerseyImage(club.name)} alt="" width={16} height={18} />{clubShortName(club.name)}
               </Link>
             );
           })}

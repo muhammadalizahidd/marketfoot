@@ -11,7 +11,7 @@ import { SITE_FROZEN_MESSAGE, siteFrozenReason } from "@/lib/site-state";
 
 /** Top three plus the signed-in gamer and the next two, as shown in the Figma sidebar card. */
 function sidebarWindow(rows: Awaited<ReturnType<typeof getLatestRankings>>, userId: string): SidebarRankingRow[] {
-  const toRow = (row: (typeof rows)[number]): SidebarRankingRow => ({ rank: row.rank, username: row.username, wealth: row.totalWealth, isMe: row.gamerId === userId });
+  const toRow = (row: (typeof rows)[number]): SidebarRankingRow => ({ gamerId: row.gamerId, rank: row.rank, delta: row.delta, username: row.username, wealth: row.totalWealth, isMe: row.gamerId === userId });
   const meIndex = rows.findIndex((row) => row.gamerId === userId);
   const picked = new Set<number>([0, 1, 2]);
   if (meIndex >= 0) [meIndex, meIndex + 1, meIndex + 2].forEach((index) => picked.add(index));

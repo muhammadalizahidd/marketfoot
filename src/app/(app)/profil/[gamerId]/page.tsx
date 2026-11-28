@@ -19,7 +19,7 @@ export default async function GamerProfilePage({ params, searchParams }: { param
   const viewer = await getCurrentUserId();
   const owner = viewer === gamerId;
   const tab: ProfileTab = (["performance", "palmares", "amis"] as const).find((item) => item === query.tab && (item !== "amis" || owner)) ?? "performance";
-  const performance = await getPerformance(gamerId, query.season, Number(query.day) || undefined);
+  const performance = await getPerformance(gamerId, query.season, Number(query.day) || undefined, owner);
   if (!performance) notFound();
   const basePath = `/profil/${gamerId}`;
   const friendCount = owner ? await getFriendCount(gamerId) : undefined;
@@ -33,7 +33,7 @@ export default async function GamerProfilePage({ params, searchParams }: { param
     const friends = await getFriends(gamerId, query.season, period as FriendPeriod, day, query.sort, query.dir === "desc" ? "desc" : "asc");
     body = <FriendsView rows={friends.rows} period={period} sort={query.sort} dir={query.dir === "desc" ? "desc" : "asc"} basePath={basePath} day={day} />;
   } else {
-    body = <PerformanceView data={performance} basePath={basePath} query={{ tab, season: query.season }} owner={owner} openDay={Number(query.open) || undefined} />;
+    body = <PerformanceView data={performance} gamerId={gamerId} owner={owner} openDay={Number(query.open) || undefined} />;
   }
   return (
     <main className="app-page">
