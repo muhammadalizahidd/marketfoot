@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { Feedback, useKeepValuesAction } from "@/components/admin/client";
-import { calculatePlayerMatchEffect, setRulesSettings, type RulesSettings } from "@/rules";
+import { calculatePlayerMatchEffect, setRulesSettings, teamResultOf, type RulesSettings } from "@/rules";
 import { formatCompactEuro } from "@/lib/admin/format";
 import { saveMatchSheet } from "./saisie-actions";
 import { clubShortName } from "@/lib/names";
@@ -42,8 +42,10 @@ export function MatchSheet({ matchId, settings, home, away, initialHome, initial
   const update = (playerId: string, patch: Partial<SheetRow>) => setRows((current) => current.map((row) => (row.playerId === playerId ? { ...row, ...patch } : row)));
   const primes = (row: SheetRow) => {
     try {
-      const conceded = row.clubId === home.id ? awayScore : homeScore;
-      return calculatePlayerMatchEffect(row.position, { started: row.started, minutesPlayed: row.minutes, goals: row.goals, assists: row.assists, ownGoals: row.own_goals, yellowCards: row.yellow_cards, redCards: row.red_cards, penaltiesScored: row.penalties_scored, penaltiesMissed: row.penalties_missed, penaltiesSaved: 0, saves: row.saves, substitutionsOut: row.started && row.minutes > 0 && row.minutes < 90 && row.red_cards === 0 ? 1 : 0, goalsConceded: conceded });
+      const isHome = row.clubId === home.id;
+      const conceded = isHome ? awayScore : homeScore;
+      // Same function as the settlement: weighted by minutes, team result included (client, 29 Nov).
+      return calculatePlayerMatchEffect(row.position, { started: row.started, minutesPlayed: row.minutes, goals: row.goals, assists: row.assists, ownGoals: row.own_goals, yellowCards: row.yellow_cards, redCards: row.red_cards, penaltiesScored: row.penalties_scored, penaltiesMissed: row.penalties_missed, penaltiesSaved: 0, saves: row.saves, goalsConceded: conceded }, teamResultOf(isHome, isHome ? homeScore : awayScore, conceded));
     } catch { return null; }
   };
   const taken = new Set(rows.map((row) => row.playerId));

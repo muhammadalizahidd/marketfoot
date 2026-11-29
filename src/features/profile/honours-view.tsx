@@ -1,5 +1,5 @@
 import type { Honours } from "@/data/repositories/gamer-repository";
-import { bandPoints, trophySections, type HonoursBand } from "@/rules";
+import { bandPoints, trophyImage, trophySections, type HonoursBand } from "@/rules";
 import { selectTrophy } from "./actions";
 import { SeasonHistory } from "./season-history";
 
@@ -30,7 +30,7 @@ export function HonoursView({ honours, owner }: { honours: Honours; owner: boole
                     <>
                       {tile && tile.count > 1 && <em className="gp-x">x{tile.count}</em>}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/images/trophies/${row.key}-${band}.png`} alt="" />
+                      <img src={trophyImage(key) ?? `/images/trophies/${row.key}-${band}.png`} alt="" />
                       <strong>{tile ? ordinal(tile.bestRank) : bandLabel(band)}{row.label && !tile ? <small> {row.label}</small> : null}</strong>
                       <span>+{bandPoints(row.category, band)} pts</span>
                     </>

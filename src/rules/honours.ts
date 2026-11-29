@@ -30,7 +30,9 @@ export function trophyImage(key: string | null | undefined): string | null {
   if (!key) return null;
   const [category, band] = key.split(":");
   const row = trophySections.flatMap((section) => section.rows).find((item) => item.category === category && item.bands.some((b) => String(b) === band));
-  return row ? `/images/trophies/${row.key}-${band}.png` : null;
+  if (!row) return null;
+  // An image changed in Barèmes → Palmarès wins over the built-in one (client, 29 Nov). Server callers load the settings first.
+  return getRulesSettings().trophyImages?.[`${category}:${band}`] ?? `/images/trophies/${row.key}-${band}.png`;
 }
 export const trophySlotCount = trophySections.reduce((sum, section) => sum + section.rows.reduce((inner, row) => inner + row.bands.length, 0), 0);
 

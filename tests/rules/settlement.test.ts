@@ -9,10 +9,11 @@ const cleanWin = { started: true, minutesPlayed: 90, goals: 1, assists: 0, ownGo
 test("settlement applies starter barème, team result, captain and 70/30 distribution", () => {
   const result = calculateSettlementEffect({ ...starter, isCaptain: true }, cleanWin, { isPostponed: false, goalsConceded: 0, teamResult: "home_win" });
   assert.ok(result);
-  assert.equal(result.normalEffect, 460_000);
-  assert.equal(result.captainAdjustment, 460_000);
-  assert.equal(result.gamerEffect, 920_000);
-  assert.deepEqual({ budget: result.budgetDelta, locked: result.lockedAccountDelta }, { budget: 644_000, locked: 276_000 });
+  // Figma scale (client, 29 Nov): GK, 90', goal 250k + appearance 80k + clean sheet 100k + home win 80k.
+  assert.equal(result.normalEffect, 510_000);
+  assert.equal(result.captainAdjustment, 510_000);
+  assert.equal(result.gamerEffect, 1_020_000);
+  assert.deepEqual({ budget: result.budgetDelta, locked: result.lockedAccountDelta }, { budget: 714_000, locked: 306_000 });
 });
 
 test("negative earnings debit only the transfer budget", () => {
@@ -23,10 +24,20 @@ test("postponed fixtures defer original matchday settlement", () => {
   assert.equal(calculateSettlementEffect(starter, cleanWin, { isPostponed: true }), null);
 });
 
-test("non-selected players use the substitute barème while retaining their match facts", () => {
+test("bench players use the same scale (their primes are Bench primes downstream)", () => {
   const result = calculateSettlementEffect({ ...starter, isStarter: false }, cleanWin, { isPostponed: false, goalsConceded: 0, teamResult: "home_win" });
   assert.ok(result);
-  assert.equal(result.normalEffect, 380_000);
+  assert.equal(result.normalEffect, 510_000);
+  assert.equal(result.calculation.isStarter, false);
+});
+
+test("settlement applies the playing-time weighting (client example: 321 000 €)", () => {
+  const dembele = { ...starter, position: "FW" as const };
+  const result = calculateSettlementEffect(dembele, { ...cleanWin, minutesPlayed: 62 }, { isPostponed: false, goalsConceded: 0, teamResult: "home_win" });
+  assert.ok(result);
+  assert.equal(result.normalEffect, 321_000);
+  assert.equal(result.calculation.teamEffect, 56_000);
+  assert.equal(result.budgetDelta + result.lockedAccountDelta, result.gamerEffect);
 });
 
 test("Mercado demand applies the configured €10k net-order movement", () => {

@@ -62,7 +62,7 @@ export async function getHonours(gamerId: string): Promise<Honours> {
   const order: HonoursCategory[] = ["first_half", "overall", "primes", "predictions", "matchday_primes", "matchday_predictions"];
   const history = [...seasons.values()].sort((a, b) => b.start.localeCompare(a.start)).map((season) => ({
     seasonId: season.seasonId, season: season.season, overallRank: season.overallRank, points: season.points,
-    lines: season.entries.filter((e) => e.category !== "matchday_primes" && e.category !== "matchday_predictions").sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category)).map((e) => ({ icon: `${family[e.category]}-${honoursBand(e.rank) ?? 100}`, label: categoryLabel[e.category](e.rank) })),
+    lines: season.entries.filter((e) => e.category !== "matchday_primes" && e.category !== "matchday_predictions").sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category)).map((e) => ({ icon: trophyImage(`${e.category}:${honoursBand(e.rank) ?? 100}`) ?? `/images/trophies/${family[e.category]}-${honoursBand(e.rank) ?? 100}.png`, label: categoryLabel[e.category](e.rank) })),
   }));
   const totals = new Map<string, number>();
   for (const row of all ?? []) totals.set(row.gamer_id, (totals.get(row.gamer_id) ?? 0) + Number(row.points));
@@ -143,6 +143,7 @@ export { honoursPoints };
 export async function getDisplayedTrophies(gamerIds: string[]): Promise<Map<string, string>> {
   const ids = [...new Set(gamerIds)];
   if (!ids.length) return new Map();
+  await ensureRulesSettings(); // changed trophy images live in the Barèmes
   const admin = createSupabaseAdminClient();
   const [{ data: profiles }, { data: honours }] = await Promise.all([
     admin.from("profiles").select("id,displayed_trophy").in("id", ids),

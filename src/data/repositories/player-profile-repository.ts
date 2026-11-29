@@ -4,7 +4,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { getSquadCounts } from "@/data/repositories/squad-counts-repository";
 import { one } from "@/lib/supabase/relation";
 import { clubCode } from "@/lib/club-codes";
-import { explainPlayerMatchEffect, teamResultEffects, teamResultOf, type EarningLine, type PlayerMatchInput } from "@/rules";
+import { explainPlayerMatchEffect, teamResultOf, type EarningLine, type PlayerMatchInput } from "@/rules";
 
 export type MatchRow = {
   day: number;
@@ -118,7 +118,7 @@ export async function getPlayerProfile(playerId: string, userId?: string): Promi
     };
     // Defensive: a stat line with no minutes cannot carry match facts (the rules module rejects it), so ignore them.
     if (input.minutesPlayed === 0) Object.assign(input, { started: false, goals: 0, assists: 0, ownGoals: 0, yellowCards: 0, redCards: 0, penaltiesScored: 0, penaltiesMissed: 0, penaltiesSaved: 0, saves: 0, substitutionsOut: 0 });
-    const explained = explainPlayerMatchEffect(player.position, input, teamResultEffects[teamResultOf(isHome, goalsFor, goalsAgainst)]);
+    const explained = explainPlayerMatchEffect(player.position, input, teamResultOf(isHome, goalsFor, goalsAgainst));
     return {
       day: one(match.matchdays)!.number, kickoff: match.kickoff_at, homeId: match.home_club_id, awayId: match.away_club_id, matchHref: `/ligue-1?${new URLSearchParams({ season: one(match.matchdays)!.season_id, day: one(match.matchdays)!.id, view: "results", match: match.id })}`, home: shorts.get(match.home_club_id) ?? "—", away: shorts.get(match.away_club_id) ?? "—", homeScore: match.home_score!, awayScore: match.away_score!,
       result: (goalsFor > goalsAgainst ? "win" : goalsFor < goalsAgainst ? "loss" : "draw") as MatchRow["result"], minutes: input.minutesPlayed, started: input.started, substitutedOut: (input.substitutionsOut ?? 0) > 0, played: input.minutesPlayed > 0,

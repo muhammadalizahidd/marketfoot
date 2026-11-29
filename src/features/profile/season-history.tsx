@@ -23,7 +23,7 @@ export function SeasonHistory({ seasons }: { seasons: SeasonHonours[] }) {
             {expanded && (
               <ul>{season.lines.length ? season.lines.map((line) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <li key={line.label}><img src={`/images/trophies/${line.icon}.png`} alt="" /><span>{line.label}</span></li>
+                <li key={line.label}><img src={line.icon} alt="" /><span>{line.label}</span></li>
               )) : <li><span>Aucun trophée cette saison.</span></li>}</ul>
             )}
           </div>

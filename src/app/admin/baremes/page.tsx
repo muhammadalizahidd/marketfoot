@@ -8,6 +8,8 @@ import { restoreBaremes, saveBaremes } from "@/features/admin/baremes-actions";
 import { ensureRulesSettings, listRulesVersions } from "@/services/rules-settings";
 import { honoursBandKeys, honoursCategories, positionKeys, type RulesSettings } from "@/rules/settings";
 import { marketfootRulesConfig } from "@/rules/config";
+import { trophyImage, trophySections } from "@/rules/honours";
+import { TrophyImageEditor } from "@/features/admin/trophy-image-editor";
 
 const tabs = [
   { id: "general", label: "Général", href: "/admin/baremes?tab=general" },
@@ -29,10 +31,9 @@ function GeneralTab({ s }: { s: RulesSettings }) {
       <div className="ad-grid-3">
         <Card title="Budget">
           <div className="ad-form">
-            <NumberField name="budget.coefficientInitial" label="Coefficient initial (COEFF_INI)" defaultValue={s.budget.coefficientInitial} hint="Budget initial = valeur moyenne × 19 × COEFF_INI + journées jouées × COEFF_STEP (PRD §5.1, formule provisoire)" />
-            <NumberField name="budget.coefficientMatchday" label="Coefficient par journée (COEFF_STEP)" defaultValue={s.budget.coefficientMatchday} />
+            <NumberField name="budget.initial" label="Budget de départ (€)" defaultValue={euro(s.budget.initial)} step="100000" hint="Budget d’un nouveau manager (montant fixe, Figma)" />
             <NumberField name="budget.positiveShareToBudgetPct" label="Part des primes au budget" suffix="%" defaultValue={s.budget.positiveShareToBudgetPct} step="1" />
-            <p className="ad-muted">Part du compte bloqué : <b>{100 - s.budget.positiveShareToBudgetPct} %</b> (le reste des primes positives).</p>
+            <NumberField name="lockedShare" label="Part du compte bloqué" suffix="%" defaultValue={100 - s.budget.positiveShareToBudgetPct} disabled hint="Calculée : 100 % − part des primes au budget" />
           </div>
         </Card>
         <Card title="Transferts">
@@ -80,21 +81,11 @@ function GeneralTab({ s }: { s: RulesSettings }) {
             <NumberField name="captainMax" label="Maximum par joueur" defaultValue={marketfootRulesConfig.captain.maxUsesPerChampionship} disabled hint="Règle structurelle (PRD §6.3)" />
           </div>
         </Card>
-        <Card title="Pronostics — G = ((a·x³) + (b·x) + c) · d">
+        <Card title="Pronostics">
           <div className="ad-form">
-            <div className="ad-pair">
-              <NumberField name="predictions.cubic" label="a (x³)" defaultValue={s.predictions.cubic} />
-              <NumberField name="predictions.linear" label="b (x)" defaultValue={s.predictions.linear} />
-            </div>
-            <div className="ad-pair">
-              <NumberField name="predictions.base" label="c (base)" defaultValue={s.predictions.base} />
-              <NumberField name="predictions.scale" label="d (échelle)" defaultValue={s.predictions.scale} />
-            </div>
-            <div className="ad-pair">
-              <NumberField name="predictions.min" label="Plancher (€)" defaultValue={s.predictions.min} step="1000" />
-              <NumberField name="predictions.max" label="Plafond (€)" defaultValue={s.predictions.max} step="1000" />
-            </div>
-            <label className="ad-field--check"><input type="hidden" name="bool:predictions.negativePayoutDeducted" value="false" /><input type="checkbox" name="bool:predictions.negativePayoutDeducted" value="true" defaultChecked={s.predictions.negativePayoutDeducted} /> Déduire un gain négatif (PRD §24.9)</label>
+            <NumberField name="predictions.rewardPerCorrect" label="Gain par bon pronostic (€)" defaultValue={euro(s.predictions.rewardPerCorrect)} step="1000" hint="Versé une fois pour chaque bon pronostic, jamais négatif" />
+            <NumberField name="predictions.shareToBudgetPct" label="Part des pronostics au budget" suffix="%" defaultValue={s.predictions.shareToBudgetPct} step="1" />
+            <p className="ad-muted">Part du compte bloqué : <b>{100 - s.predictions.shareToBudgetPct} %</b>.</p>
           </div>
         </Card>
         <Card title="Bonus">
@@ -129,85 +120,118 @@ function GeneralTab({ s }: { s: RulesSettings }) {
   );
 }
 
-function PositionRows({ title, path, s }: { title: string; path: "goal" | "assist" | "cleanSheet" | "yellow" | "red" | "base"; s: RulesSettings }) {
-  const data = s.primes[path];
+type PrimeKey = "appearance" | "goal" | "penaltyScored" | "assist" | "cleanSheet" | "hatTrick" | "save" | "eightSaves" | "yellow" | "red" | "penaltyMissed" | "ownGoal" | "conceded";
+const minuteBands = ["0′ – < 10′", "10′ – < 20′", "20′ – < 30′", "30′ – < 40′", "40′ – < 50′", "50′ – < 60′", "60′ – < 70′", "70′ – < 80′", "80′ – < 90′", "≥ 90′"];
+
+function Tag({ kind }: { kind?: "PH" | "PB" }) {
+  if (!kind) return null;
+  return <span className={`ad-weight-tag ad-weight-tag--${kind}`} title={kind === "PH" ? "Soumis à la pondération haute" : "Soumis à la pondération basse"}>{kind}</span>;
+}
+function PrimeRow({ title, path, kind, s }: { title: string; path: PrimeKey; kind?: "PH" | "PB"; s: RulesSettings }) {
   return (
     <tr>
-      <td>{title}</td>
-      {positionKeys.map((pos) => (
-        <td key={pos}><div className="ad-pair">
-          <NumberField name={`primes.${path}.starter.${pos}`} defaultValue={euro(data.starter[pos])} step="1000" hideLabel label={`${title} titulaire ${positionLabels[pos]}`} />
-          <NumberField name={`primes.${path}.substitute.${pos}`} defaultValue={euro(data.substitute[pos])} step="1000" hideLabel label={`${title} remplaçant ${positionLabels[pos]}`} />
-        </div></td>
-      ))}
+      <td><span className="ad-prime-name"><Tag kind={kind} />{title}</span></td>
+      {positionKeys.map((pos) => <td key={pos}><NumberField name={`primes.${path}.${pos}`} defaultValue={euro(s.primes[path][pos])} step="1000" hideLabel label={`${title} ${positionLabels[pos]}`} /></td>)}
     </tr>
   );
-}
-function SingleRow({ title, path, s }: { title: string; path: "penaltyScored" | "ownGoal" | "substituted" | "missedPenalty"; s: RulesSettings }) {
-  return (
-    <tr>
-      <td>{title}</td>
-      <td colSpan={4}><div className="ad-pair" style={{ maxWidth: 420 }}>
-        <NumberField name={`primes.${path}.starter`} defaultValue={euro(s.primes[path].starter)} step="1000" hideLabel label={`${title} titulaire`} />
-        <NumberField name={`primes.${path}.substitute`} defaultValue={euro(s.primes[path].substitute)} step="1000" hideLabel label={`${title} remplaçant`} />
-      </div></td>
-    </tr>
-  );
-}
-function FlatRow({ title, name, value }: { title: string; name: string; value: number }) {
-  return <tr><td>{title}</td><td colSpan={4} style={{ maxWidth: 220 }}><div style={{ maxWidth: 200 }}><NumberField name={name} defaultValue={euro(value)} step="1000" hideLabel label={title} /></div></td></tr>;
 }
 
 function PrimesTab({ s }: { s: RulesSettings }) {
-  const head = <thead><tr><th>Événement</th>{positionKeys.map((pos) => <th key={pos}>{positionLabels[pos]} <small>(titulaire / remplaçant)</small></th>)}</tr></thead>;
+  const head = <thead><tr><th>Événement</th>{positionKeys.map((pos) => <th key={pos}>{positionLabels[pos]}</th>)}</tr></thead>;
   return (
     <ActionForm action={saveBaremes} className="ad-stack" submitLabel="Enregistrer les barèmes">
       <Hidden tab="primes" />
-      <p className="ad-note ad-note--info">Montants en euros : chaque cellule contient la valeur <b>titulaire</b> puis la valeur <b>remplaçant</b> (PRD §11.1). Les montants restent provisoires tant que le client ne les a pas confirmés (PRD §24.28). La pondération par tranche de minutes n’existe pas dans les règles confirmées (PRD §11.7) et n’est donc pas proposée.</p>
-      <Card title="Résultat d’équipe (PRD §11.4)">
+      <Card title="Pondération (temps de jeu)" flush>
+        <div className="ad-table-scroll"><table className="ad-table ad-weights">
+          <thead><tr><th />{minuteBands.map((band) => <th key={band}>{band}</th>)}</tr></thead>
+          <tbody>
+            {([["high", "Pondération haute", "PH"], ["low", "Pondération basse", "PB"]] as const).map(([key, label, kind]) => (
+              <tr key={key}>
+                <td><span className="ad-prime-name">{label} <Tag kind={kind} /></span></td>
+                {s.primes.weighting[key].map((value, i) => <td key={i}><NumberField name={`primes.weighting.${key}.${i}`} defaultValue={value} step="0.05" hideLabel label={`${label} ${minuteBands[i]}`} /></td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+        <p className="ad-muted ad-card-body" style={{ fontSize: 12 }}>Exemple : un attaquant titulaire joue 62′, marque, son équipe gagne 1–0 à domicile → 80 000 × 0,7 + 150 000 × 1,3 + 80 000 × 0,7 + 20 000 × 0,7 = 321 000 €.</p>
+      </Card>
+      <Card title={<span className="ad-prime-name"><Tag kind="PB" />Performance d’équipes – soumises à la pondération basse</span>}>
         <div className="ad-grid-3" style={{ gridTemplateColumns: "repeat(6, minmax(0, 1fr))" }}>
           {([["away_win", "Victoire à l’extérieur"], ["home_win", "Victoire à domicile"], ["away_draw", "Nul à l’extérieur"], ["home_draw", "Nul à domicile"], ["away_loss", "Défaite à l’extérieur"], ["home_loss", "Défaite à domicile"]] as const).map(([key, label]) => (
             <NumberField key={key} name={`teamResult.${key}`} label={label} defaultValue={euro(s.teamResult[key])} step="1000" />
           ))}
         </div>
       </Card>
-      <div className="ad-stack">
-        <Card title="Primes positives (PRD §11.2)" flush>
-          <div className="ad-table-scroll"><table className="ad-table">{head}<tbody>
-            <PositionRows title="Titulaire / Remplaçant" path="base" s={s} />
-            <PositionRows title="But" path="goal" s={s} />
-            <SingleRow title="Pénalty réussi" path="penaltyScored" s={s} />
-            <PositionRows title="Passe décisive" path="assist" s={s} />
-            <PositionRows title="Clean sheet" path="cleanSheet" s={s} />
-            <FlatRow title="Arrêt du gardien" name="primes.save" value={s.primes.save} />
+      <div className="ad-grid-2" style={{ alignItems: "start" }}>
+        <Card title="Primes positives" flush>
+          <div className="ad-table-scroll"><table className="ad-table ad-primes">{head}<tbody>
+            <PrimeRow title="Titulaire" path="appearance" kind="PB" s={s} />
+            <PrimeRow title="But" path="goal" kind="PH" s={s} />
+            <PrimeRow title="Pénalty réussi" path="penaltyScored" kind="PH" s={s} />
+            <PrimeRow title="Passe décisive" path="assist" kind="PH" s={s} />
+            <PrimeRow title="Clean Sheet" path="cleanSheet" kind="PB" s={s} />
+            <PrimeRow title="Bonus 3 buts" path="hatTrick" s={s} />
+            <PrimeRow title="Arrêts du gardien" path="save" s={s} />
+            <PrimeRow title="Bonus 8 arrêts" path="eightSaves" s={s} />
           </tbody></table></div>
         </Card>
-        <Card title="Primes négatives (PRD §11.3)" flush>
-          <div className="ad-table-scroll"><table className="ad-table">{head}<tbody>
-            <PositionRows title="Carton jaune" path="yellow" s={s} />
-            <PositionRows title="Carton rouge" path="red" s={s} />
-            <SingleRow title="Pénalty raté" path="missedPenalty" s={s} />
-            <SingleRow title="But contre son camp" path="ownGoal" s={s} />
-            <SingleRow title="Remplacé en cours de match" path="substituted" s={s} />
-            <FlatRow title="Match non joué" name="primes.notPlayed" value={s.primes.notPlayed} />
-            <FlatRow title="Buts encaissés — à partir du 2e" name="primes.concededSecond" value={s.primes.concededSecond} />
-            <FlatRow title="Buts encaissés — par but supplémentaire" name="primes.concededExtra" value={s.primes.concededExtra} />
+        <Card title="Primes négatives" flush>
+          <div className="ad-table-scroll"><table className="ad-table ad-primes">{head}<tbody>
+            <PrimeRow title="Carton jaune" path="yellow" kind="PH" s={s} />
+            <PrimeRow title="Carton rouge" path="red" kind="PH" s={s} />
+            <PrimeRow title="Pénalty raté" path="penaltyMissed" kind="PH" s={s} />
+            <PrimeRow title="CSC" path="ownGoal" kind="PH" s={s} />
+            <PrimeRow title="Par but encaissé" path="conceded" kind="PB" s={s} />
+            <tr><td><span className="ad-prime-name">Match non joué</span></td><td colSpan={4}><div style={{ maxWidth: 200 }}><NumberField name="primes.notPlayed" defaultValue={euro(s.primes.notPlayed)} step="1000" hideLabel label="Match non joué" /></div></td></tr>
           </tbody></table></div>
         </Card>
       </div>
-      <p className="ad-muted">« Triplé » et « 8 arrêts et plus » (astérisques du PRD §24.7) ne sont pas appliqués tant que leur sens n’est pas confirmé.</p>
+      <p className="ad-muted">Bonus 3 buts : au moins 3 buts dans le match. Bonus 8 arrêts : au moins 8 arrêts dans le match. Les primes sans étiquette ne sont pas pondérées.</p>
     </ActionForm>
+  );
+}
+
+/** Category header of the points table, with its trophy (client, 29 Nov: "trophy image next to the corresponding category"). */
+function TrophyHead({ category }: { category: string }) {
+  return (
+    <span className="ad-trophy-head">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={trophyImage(`${category}:1`) ?? ""} alt="" width={26} height={26} />
+      {categoryLabels[category]}
+    </span>
+  );
+}
+
+function TrophyImages({ s }: { s: RulesSettings }) {
+  return (
+    <Card title="Images des trophées" flush>
+      <p className="ad-muted ad-card-body" style={{ paddingBottom: 0 }}>Cliquez sur une image pour la remplacer (PNG, JPG, WebP ou SVG, 1,5 Mo max). Elle change partout : Palmarès, carte du manager, classements.</p>
+      <div className="ad-trophy-grid">
+        {trophySections.flatMap((section) => section.rows).map((row) => (
+          <div key={row.key} className="ad-trophy-row">
+            <b>{categoryLabels[row.category]}</b>
+            <div className="ad-trophy-list">
+              {row.bands.map((band) => {
+                const key = `${row.category}:${band}`;
+                return <div key={key}><TrophyImageEditor trophyKey={key} src={trophyImage(key) ?? ""} label={`${categoryLabels[row.category]} – ${bandLabels[String(band)]}`} custom={Boolean(s.trophyImages[key])} /><small>{bandLabels[String(band)]}</small></div>;
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
 
 function PalmaresTab({ s }: { s: RulesSettings }) {
   return (
+    <>
     <ActionForm action={saveBaremes} className="ad-stack" submitLabel="Enregistrer les barèmes">
       <Hidden tab="palmares" />
       <Card title="Points palmarès (PRD §16.1)" flush>
         <div className="ad-table-scroll">
           <table className="ad-table">
-            <thead><tr><th>Rang</th>{honoursCategories.map((category) => <th key={category}>{categoryLabels[category]}</th>)}</tr></thead>
+            <thead><tr><th>Rang</th>{honoursCategories.map((category) => <th key={category}><TrophyHead category={category} /></th>)}</tr></thead>
             <tbody>
               {honoursBandKeys.map((band) => (
                 <tr key={band}>
@@ -220,6 +244,8 @@ function PalmaresTab({ s }: { s: RulesSettings }) {
         </div>
       </Card>
     </ActionForm>
+    <div className="ad-section"><TrophyImages s={s} /></div>
+    </>
   );
 }
 
@@ -229,7 +255,7 @@ export default async function BaremesPage({ searchParams }: { searchParams: Prom
   const [{ settings, version }, versions] = await Promise.all([ensureRulesSettings(), listRulesVersions(6)]);
   return (
     <main>
-      <PageHeader title="Barèmes" actions={<span className="ad-chip ad-chip--info">{version ? `Version ${version}` : "Valeurs de référence du PRD"}</span>} />
+      <PageHeader title="Barèmes" actions={<span className="ad-chip ad-chip--info">{version ? `Version ${version}` : "Valeurs par défaut"}</span>} />
       <PillTabs tabs={tabs} active={tab} />
       {tab === "general" && <GeneralTab s={settings} />}
       {tab === "primes" && <PrimesTab s={settings} />}

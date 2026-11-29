@@ -1,4 +1,4 @@
-import { applyCaptainMultiplier, calculatePlayerMatchEffect, distributeEarnings, type PlayerMatchInput } from "./earnings";
+import { applyCaptainMultiplier, distributeEarnings, explainPlayerMatchEffect, type PlayerMatchInput } from "./earnings";
 import { getRulesSettings } from "./settings";
 import type { PlayerPosition } from "./types";
 
@@ -23,10 +23,12 @@ export const teamResultEffects = {
 export function calculateSettlementEffect(snapshot: SettlementSnapshot, input: PlayerMatchInput | null, match: OfficialMatchContext): PlayerSettlementResult | null {
   if (match.isPostponed) return null;
   const source: PlayerMatchInput = input ?? { started: false, minutesPlayed: 0, goals: 0, assists: 0, ownGoals: 0, yellowCards: 0, redCards: 0, penaltiesScored: 0, penaltiesMissed: 0, penaltiesSaved: 0, saves: 0, substitutionsOut: 0, goalsConceded: match.goalsConceded };
-  // The selection state, not the football line-up, determines the source table's starter/substitute column.
-  const normalEffect = calculatePlayerMatchEffect(snapshot.position, { ...source, started: snapshot.isStarter, goalsConceded: match.goalsConceded });
-  const teamEffect = match.teamResult ? teamResultEffects[match.teamResult] : 0;
-  const effectWithTeam = normalEffect + teamEffect;
+  // Client, 29 Nov: one scale for everybody, weighted by minutes played (the old starter / substitute columns are gone).
+  // Starters feed the Budget; substitutes' primes stay "Bench primes" (that split happens downstream, unchanged).
+  const explained = explainPlayerMatchEffect(snapshot.position, { ...source, goalsConceded: match.goalsConceded }, match.teamResult);
+  const teamEffect = explained.lines.find((line) => line.key === "team")?.amount ?? 0;
+  const normalEffect = explained.total - teamEffect;
+  const effectWithTeam = explained.total;
   const gamerEffect = snapshot.isCaptain ? applyCaptainMultiplier(effectWithTeam) : effectWithTeam;
   const captainAdjustment = gamerEffect - effectWithTeam;
   const distribution = distributeEarnings(gamerEffect);

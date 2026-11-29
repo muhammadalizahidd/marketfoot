@@ -7,6 +7,10 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { audit } from "@/lib/admin/audit";
 import { ensureRulesSettings, restoreRulesVersion, saveRulesSettings } from "@/services/rules-settings";
 import { rulesSettingsSchema, type RulesSettings } from "@/rules/settings";
+import { trophySections } from "@/rules/honours";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+const trophyImageExists = (key: string) => { const [category, band] = key.split(":"); return trophySections.some((section) => section.rows.some((row) => row.category === category && row.bands.some((b) => String(b) === band))); };
 import type { AdminActionState } from "./actions";
 
 /** Which settings roots each Barèmes tab is allowed to change. */
@@ -78,5 +82,50 @@ export async function restoreBaremes(_: AdminActionState, formData: FormData): P
     return { success: `Version ${parsed.data.version} restaurée (nouvelle version ${version}).` };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Restauration impossible." };
+  }
+}
+
+const trophyKey = z.string().regex(/^[a-z_]+:\d+$/);
+const imageTypes: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/svg+xml": "svg" };
+
+/**
+ * Barèmes → Palmarès: change the image of one trophy ("category:band"), client 29 Nov. The file goes to the public `crests`
+ * bucket (folder trophies/) and its URL is stored as a new Barèmes version, so it is audited and can be restored.
+ */
+export async function uploadTrophyImage(_: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const actor = await requireAdmin();
+  const key = trophyKey.safeParse(formData.get("key"));
+  if (!key.success || !trophyImageExists(key.data)) return { error: "Trophée inconnu." };
+  const file = formData.get("image");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choisissez une image." };
+  const extension = imageTypes[file.type];
+  if (!extension || file.size > 1_500_000) return { error: "Image PNG, JPG, WebP ou SVG de 1,5 Mo maximum." };
+  const db = createSupabaseAdminClient();
+  const path = `trophies/${key.data.replace(":", "-")}-${Date.now()}.${extension}`;
+  const { error: uploadError } = await db.storage.from("crests").upload(path, Buffer.from(await file.arrayBuffer()), { contentType: file.type, upsert: true });
+  if (uploadError) return { error: "Téléversement impossible." };
+  const url = db.storage.from("crests").getPublicUrl(path).data.publicUrl;
+  return storeTrophyImages(actor.id, key.data, url);
+}
+
+/** Puts a trophy back to its built-in image. */
+export async function resetTrophyImage(_: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const actor = await requireAdmin();
+  const key = trophyKey.safeParse(formData.get("key"));
+  if (!key.success) return { error: "Trophée inconnu." };
+  return storeTrophyImages(actor.id, key.data, null);
+}
+
+async function storeTrophyImages(actorId: string, key: string, url: string | null): Promise<AdminActionState> {
+  const { settings } = await ensureRulesSettings();
+  const images = { ...settings.trophyImages };
+  if (url) images[key] = url; else delete images[key];
+  try {
+    const version = await saveRulesSettings({ ...settings, trophyImages: images }, actorId, url ? `Image du trophée ${key}` : `Image d’origine du trophée ${key}`);
+    await audit(actorId, url ? "rules.trophy_image" : "rules.trophy_image_reset", "rules_settings", null, { key, url, version });
+    revalidatePath("/admin/baremes"); revalidatePath("/", "layout");
+    return { success: url ? "Image du trophée enregistrée." : "Image d’origine rétablie." };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Enregistrement impossible." };
   }
 }

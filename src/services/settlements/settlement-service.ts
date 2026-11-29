@@ -27,7 +27,7 @@ export function buildPredictionEffects(matches: { id: string; home_score: number
   const results = gamers.map((gamer) => ({ ...gamer, correct: correctByGamer.get(gamer.gamerId) ?? 0 }));
   const percents = results.map((result) => calculateGamerResultPct(result.correct, eligible.length));
   const average = calculateMatchdayAveragePct(percents);
-  return results.map((result, index) => ({ gamerId: result.gamerId, squadName: result.squadName, eligible: eligible.length, correct: result.correct, ...calculatePredictionEarnings(percents[index], average) }));
+  return results.map((result, index) => ({ gamerId: result.gamerId, squadName: result.squadName, eligible: eligible.length, correct: result.correct, ...calculatePredictionEarnings(percents[index], average, result.correct) }));
 }
 
 export async function buildSettlementReview(settlementId: string): Promise<Review> {

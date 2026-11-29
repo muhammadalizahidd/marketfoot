@@ -316,3 +316,30 @@ img.ad-event-ico { object-fit: contain; mix-blend-mode: multiply; }
 .ad-team-card .ad-card-head .ad-pager { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; }
 .ad-xfer-top { display: flex; align-items: center; gap: 10px; }
 .ad-xfer-top .ad-xfer-amount { margin-left: auto; }
+
+/* Barèmes (client, 29 Nov: Figma values, PH / PB weighting, trophy images). */
+.ad-weight-tag { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 5px; border-radius: 6px; font-size: 11px; font-weight: 500; }
+.ad-weight-tag--PH { background: #e7f6e9; color: #2a8a3a; } .ad-weight-tag--PB { background: #fdeede; color: #b45309; }
+.ad-prime-name { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.ad-weights td, .ad-weights th { min-width: 72px; } .ad-weights td:first-child { min-width: 170px; }
+.ad-primes td { min-width: 110px; } .ad-primes td:first-child { min-width: 160px; }
+.ad-trophy-head { display: inline-flex; align-items: center; gap: 8px; }
+.ad-trophy-head img { object-fit: contain; }
+.ad-trophy-grid { display: grid; gap: 4px; padding: 12px 20px 20px; }
+.ad-trophy-row { display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #efefef; }
+.ad-trophy-list { display: flex; flex-wrap: wrap; gap: 14px; }
+.ad-trophy-list > div { display: grid; justify-items: center; gap: 4px; font-size: 11px; color: var(--ad-muted); }
+.ad-trophy-edit { display: grid; justify-items: center; gap: 2px; }
+.ad-trophy-pick { display: grid; justify-items: center; gap: 2px; padding: 6px; border: 1px dashed #d6d6d6; border-radius: 10px; cursor: pointer; font-size: 11px; color: var(--ad-blue); }
+.ad-trophy-pick:hover { border-color: var(--ad-blue); background: var(--ad-blue-soft); }
+.ad-trophy-pick img { width: 44px; height: 44px; object-fit: contain; }
+.ad-link-btn { border: 0; background: transparent; padding: 0; font: inherit; font-size: 11px; color: var(--ad-muted); text-decoration: underline; cursor: pointer; }
+/* Barèmes tables must fit without horizontal scroll at the admin width (10 weighting bands; two 4-position tables side by side). */
+.ad-weights th, .ad-weights td, .ad-primes th, .ad-primes td { padding: 0 6px; min-width: 0; }
+.ad-weights td:first-child, .ad-weights th:first-child { padding-left: 16px; min-width: 0; width: 150px; }
+.ad-weights th { font-size: 12px; white-space: nowrap; }
+.ad-primes td:first-child, .ad-primes th:first-child { padding-left: 16px; width: 150px; min-width: 0; }
+.ad-weights .ad-num input, .ad-primes .ad-num input { width: 100%; min-width: 0; padding: 0 8px; }
+.ad-weights td .ad-field, .ad-primes td .ad-field { min-width: 0; }
+.ad-weights { table-layout: fixed; width: 100%; } .ad-primes { table-layout: fixed; width: 100%; }
+.ad-weights td:first-child, .ad-weights th:first-child { width: 200px; } .ad-primes td:first-child, .ad-primes th:first-child { width: 170px; }

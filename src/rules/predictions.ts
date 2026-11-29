@@ -21,17 +21,15 @@ export function calculateMatchdayAveragePct(results: number[]): number {
   return results.reduce((sum, value) => sum + value, 0) / results.length;
 }
 
-/** PRD §12.3–12.4. Whole-euro rounding keeps the 70/30 split cent-exact; the rounding policy is provisional. */
-export function calculatePredictionEarnings(resultPct: number, averagePct: number): PredictionEarnings {
-  const { cubic, linear, base, scale, min, max, negativePayoutDeducted } = getRulesSettings().predictions;
-  const formula = { cubic, linear, base, scale };
-  const limits = { min, max };
-  const x = resultPct - averagePct;
-  const rawG = (formula.cubic * x ** 3 + formula.linear * x + formula.base) * formula.scale;
-  let earnings = Math.round(Math.min(limits.max, Math.max(limits.min, rawG)));
-  if (resultPct === 0 && earnings > 0) earnings = 0;
-  if (earnings < 0 && !negativePayoutDeducted) earnings = 0;
-  earnings += 0; // normalise -0
-  const { budget, lockedAccount } = distributeEarnings(earnings);
-  return { resultPct, averagePct, x, rawG, earnings, budgetDelta: budget, lockedAccountDelta: lockedAccount };
+/**
+ * Client, 29 Nov (Figma "Barèmes – Général"): a flat reward for each correct prediction, never negative, split with its own
+ * Budget share. Result % and the matchday average are still returned (rankings and the player side show them); `x` is kept
+ * for display and `rawG` equals the earnings. The PRD §12.4 curve is no longer used.
+ */
+export function calculatePredictionEarnings(resultPct: number, averagePct: number, correct: number): PredictionEarnings {
+  if (!Number.isInteger(correct) || correct < 0) throw new Error("Nombre de bons pronostics invalide.");
+  const { rewardPerCorrect, shareToBudgetPct } = getRulesSettings().predictions;
+  const earnings = Math.round(correct * rewardPerCorrect) + 0;
+  const { budget, lockedAccount } = distributeEarnings(earnings, shareToBudgetPct);
+  return { resultPct, averagePct, x: resultPct - averagePct, rawG: earnings, earnings, budgetDelta: budget, lockedAccountDelta: lockedAccount };
 }
