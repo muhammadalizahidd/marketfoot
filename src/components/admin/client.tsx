@@ -126,8 +126,9 @@ export function SearchPicker({ action, name, options, placeholder, hidden = {}, 
         onFocus={() => setOpen(true)} onChange={(event) => { setQuery(event.target.value); setOpen(true); }} onBlur={() => setTimeout(() => setOpen(false), 120)} />
       {open && (
         <div className="ad-menu-list" id={id} role="listbox">
+          {/* "Ajouter une nouvelle équipe" first (client, 29 Nov). Without a typed name it asks for one instead of failing silently. */}
+          {createLabel && <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { if (query.trim().length >= 2) pick("__new__"); else { flash("Tapez d’abord le nom de la nouvelle équipe.", "err"); } }}><span>{createLabel}{query.trim() ? ` « ${query.trim()} »` : ""}</span><em>+</em></button>}
           {matches.map((option) => <button type="button" key={option.id} role="option" aria-selected="false" onMouseDown={(event) => event.preventDefault()} onClick={() => pick(option.id)}>{option.icon && /* eslint-disable-next-line @next/next/no-img-element */ <img className="ad-crest" src={option.icon} alt="" />}<span>{option.label}</span><em>+</em></button>)}
-          {createLabel && <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => pick("__new__")}><span>{createLabel}{query.trim() ? ` « ${query.trim()} »` : ""}</span><em>+</em></button>}
           {!matches.length && !createLabel && <p className="ad-empty">Aucun résultat</p>}
         </div>
       )}

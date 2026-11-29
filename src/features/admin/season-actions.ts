@@ -244,11 +244,20 @@ export async function addSeasonPlayer(_: AdminActionState, form: FormData): Prom
   let playerId: string;
   let value = 500000;
   if (raw === "__new__") {
+    // New-player form (first name, last name, position, value); the older single "newName" field is still accepted.
     const full = String(form.get("newName") ?? "").trim().replace(/\s+/g, " ");
-    if (full.length < 2) return { error: "Saisissez le nom du nouveau joueur." };
-    const [first, ...rest] = full.split(" ");
-    const lastName = rest.join(" ") || first;
-    const { data, error } = await db.from("players").insert({ club_id: ids.data.clubId, first_name: rest.length ? first : "", last_name: lastName, position: "MF", vm_value: value, marketfoot_value: value, is_active: season.status === "active" }).select("id").single();
+    const [typedFirst, ...typedRest] = full.split(" ");
+    const created = z.object({
+      first: z.string().trim().max(60), last: z.string().trim().min(1).max(60), position: positionEnum, value: z.coerce.number().min(500000).max(1_000_000_000),
+    }).safeParse({
+      first: form.has("newLastName") ? String(form.get("newFirstName") ?? "") : typedRest.length ? typedFirst : "",
+      last: form.has("newLastName") ? String(form.get("newLastName") ?? "") : typedRest.join(" ") || typedFirst,
+      position: String(form.get("newPosition") ?? "MF"),
+      value: form.get("newValue") ?? 500000,
+    });
+    if (!created.success) return { error: "Nouveau joueur : nom, poste et valeur d’au moins 500 000 € requis." };
+    value = created.data.value;
+    const { data, error } = await db.from("players").insert({ club_id: ids.data.clubId, first_name: created.data.first, last_name: created.data.last, position: created.data.position, vm_value: value, marketfoot_value: value, is_active: season.status === "active" }).select("id").single();
     if (error) return { error: "Création du joueur impossible." };
     playerId = data.id;
   } else {

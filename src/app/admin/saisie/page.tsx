@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { X } from "lucide-react";
 
-import { ActionForm, ConfirmAction, Modal } from "@/components/admin/client";
-import { Card, Chip, PageHeader } from "@/components/admin/ui";
+import { ActionForm, AutoSubmitForm, ConfirmAction, Modal } from "@/components/admin/client";
+import { Card, PageHeader } from "@/components/admin/ui";
+import { clubShortName } from "@/lib/names";
 import { formatDateTime, toDateInput, toTimeInput } from "@/lib/admin/format";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { deleteResource } from "@/features/admin/resource-actions";
@@ -36,6 +37,12 @@ export default async function SaisiePage({ searchParams }: { searchParams: Promi
   const dayIds = (days ?? []).map((d) => d.id);
   const { data: matches } = dayIds.length ? await db.from("matches").select("id,matchday_id,home_club_id,away_club_id,kickoff_at,home_score,away_score,is_postponed,sheet_status").in("matchday_id", dayIds).order("kickoff_at") : { data: [] };
   const now = Date.now();
+  // "Erreur" (client, 29 Nov): a saved sheet whose goals (+ own goals) do not add up to the final score. Club-independent on purpose.
+  const sheetIds = (matches ?? []).filter((m) => m.sheet_status !== "none" && m.home_score !== null && m.away_score !== null).map((m) => m.id);
+  const { data: sheetGoals } = sheetIds.length ? await db.from("player_match_stats").select("match_id,goals,own_goals").in("match_id", sheetIds) : { data: [] };
+  const scored = new Map<string, number>();
+  for (const row of sheetGoals ?? []) scored.set(row.match_id, (scored.get(row.match_id) ?? 0) + Number(row.goals) + Number(row.own_goals));
+  const sheetError = new Set((matches ?? []).filter((m) => sheetIds.includes(m.id) && (scored.get(m.id) ?? 0) !== Number(m.home_score) + Number(m.away_score)).map((m) => m.id));
   const dayState = (dayId?: string): "todo" | "done" | "idle" => {
     const list = (matches ?? []).filter((m) => m.matchday_id === dayId && !m.is_postponed);
     if (!list.length) return "idle";
@@ -59,14 +66,15 @@ export default async function SaisiePage({ searchParams }: { searchParams: Promi
   const hrefDay = (n: number) => `/admin/saisie?season=${season.id}&day=${n}`;
   const publishLabel = !day || day.status === "draft" ? "Publier" : day.status === "closed" ? "Publier (règlement)" : day.status === "settled" ? "Publiée" : "Publier";
   const publishable = !day ? false : day.status === "draft" || day.status === "closed";
-  const clubOptions = <>{clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</>;
+  const clubOptions = <>{[...clubs].sort((a, b) => clubShortName(a.name).localeCompare(clubShortName(b.name), "fr")).map((c) => <option key={c.id} value={c.id}>{clubShortName(c.name)}</option>)}</>;
 
   return (
     <main>
       <PageHeader title={<>Saisie <span className="ad-muted" style={{ fontSize: 15, fontWeight: 400 }}>{season.name}{day ? ` · J${number}` : ""}</span></>}
         actions={<>
-          {(seasons?.length ?? 0) > 1 && <form method="get"><select className="ad-select" name="season" defaultValue={season.id} aria-label="Saison" style={{ minWidth: 200 }}>{seasons!.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select><button className="ad-btn ad-btn--ghost" style={{ marginLeft: 8 }} type="submit">Afficher</button></form>}
-          <Link className="ad-btn ad-btn--ghost" href="/admin/saisie/publication">Règlements</Link>
+          {(seasons?.length ?? 0) > 1 && <AutoSubmitForm className="ad-inline-form"><select className="ad-select" name="season" defaultValue={season.id} aria-label="Saison" style={{ minWidth: 200 }}>{seasons!.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select><noscript><button className="ad-btn ad-btn--ghost" style={{ marginLeft: 8 }} type="submit">Afficher</button></noscript></AutoSubmitForm>}
+          {/* Review, book and roll back the earnings of closed matchdays (client asked what this button is for, 29 Nov). */}
+          <Link className="ad-btn ad-btn--ghost" href="/admin/saisie/publication" title="Relire, comptabiliser ou annuler les gains des journées clôturées">Règlements des journées</Link>
         </>} />
 
       <div className="ad-saisie">
@@ -74,12 +82,12 @@ export default async function SaisiePage({ searchParams }: { searchParams: Promi
           <div className="ad-days">
             {Array.from({ length: 34 }, (_, i) => i + 1).map((n) => {
               const state = dayState(byNumber.get(n)?.id);
-              return <Link key={n} href={hrefDay(n)} className={`ad-day${state === "todo" ? " ad-day--todo" : state === "done" ? " ad-day--done" : ""}${n === number ? " ad-day--active" : ""}`} aria-current={n === number ? "page" : undefined}>J{n}</Link>;
+              return <Link key={n} href={hrefDay(n)} className={`ad-day${state === "todo" ? " ad-day--past" : state === "done" ? " ad-day--done" : ""}${n === number ? " ad-day--active" : ""}`} aria-current={n === number ? "page" : undefined}>J{n}</Link>;
             })}
           </div>
         </Card>
 
-        <Card title={<>Matchs {day && <Chip tone={day.status === "settled" ? "ok" : day.status === "draft" ? "off" : "info"}>{day.status}</Chip>}</>} flush>
+        <Card title="Matchs" flush>
           <div className="ad-stack" style={{ gap: 10, padding: "12px 0" }}>
             {Array.from({ length: rowCount }, (_, i) => {
               const match = dayMatches[i];
@@ -88,16 +96,16 @@ export default async function SaisiePage({ searchParams }: { searchParams: Promi
               return (
                 <div className="ad-match" key={match?.id ?? `new-${i}`}>
                   <span className="ad-match-n">{i + 1}</span>
-                  <span className={`ad-dot${match && state === "finished" ? " ad-dot--todo" : match && state === "live" ? " ad-dot--done" : ""}`} title={state === "finished" ? "Terminé" : state === "live" ? "En cours" : "À venir"} />
                   <input type="hidden" form="saisie-form" name={f("id")} value={match?.id ?? ""} />
                   <input className="ad-input" form="saisie-form" type="date" name={f("date")} defaultValue={match ? toDateInput(match.kickoff_at) : ""} aria-label={`Date du match ${i + 1}`} />
                   <input className="ad-input" form="saisie-form" type="time" name={f("time")} defaultValue={match ? toTimeInput(match.kickoff_at) : ""} aria-label={`Heure du match ${i + 1}`} />
                   <select className="ad-select" form="saisie-form" name={f("home")} defaultValue={match?.home_club_id ?? ""} aria-label={`Équipe domicile ${i + 1}`}><option value="">Équipe domicile</option>{clubOptions}</select>
                   <select className="ad-select" form="saisie-form" name={f("away")} defaultValue={match?.away_club_id ?? ""} aria-label={`Équipe extérieure ${i + 1}`}><option value="">Équipe extérieure</option>{clubOptions}</select>
                   <div className="ad-match-actions">
-                    {match?.sheet_status === "validated" ? <Link className="ad-btn ad-btn--sm" style={{ background: "#1fc050", borderColor: "#1fc050" }} href={`/admin/saisie/${number}/${match.id}`}>Validé</Link>
-                      : match && state !== "upcoming" ? <Link className="ad-btn ad-btn--sm" href={`/admin/saisie/${number}/${match.id}`}>Saisir</Link>
-                      : <span className="ad-btn ad-btn--sm" aria-disabled="true" style={{ opacity: .35 }}>Saisir</span>}
+                    {match && sheetError.has(match.id) ? <Link className="ad-btn ad-btn--sm ad-sheet-btn ad-sheet-btn--error" href={`/admin/saisie/${number}/${match.id}`} title="Les buts saisis ne correspondent pas au score">Erreur</Link>
+                      : match?.sheet_status === "validated" ? <Link className="ad-btn ad-btn--sm ad-sheet-btn ad-sheet-btn--ok" href={`/admin/saisie/${number}/${match.id}`}>Validé</Link>
+                      : match && state !== "upcoming" ? <Link className="ad-btn ad-btn--sm ad-sheet-btn ad-sheet-btn--todo" href={`/admin/saisie/${number}/${match.id}`}>Saisir</Link>
+                      : <span className="ad-btn ad-btn--sm ad-sheet-btn ad-sheet-btn--todo" aria-disabled="true" style={{ opacity: .35 }}>Saisir</span>}
                     {match ? (
                       <>
                         <Modal size="sm" triggerClassName="ad-btn ad-btn--sm" trigger="Reporter" title="Reporter le match">

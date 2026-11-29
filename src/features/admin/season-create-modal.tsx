@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 
 import { Feedback, Modal, useKeepValuesAction } from "@/components/admin/client";
 import { createSeason } from "./season-actions";
+import { clubShortName } from "@/lib/names";
 
 type Club = { id: string; name: string; icon: string };
 type SeasonOption = { id: string; name: string; clubIds: string[] };
@@ -38,7 +39,7 @@ function CreateForm({ seasons, clubs, defaultStart, defaultEnd }: { seasons: Sea
   const toggle = (id: string) => setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} className="ad-form">
+    <form ref={formRef} onSubmit={onSubmit} className="ad-form ad-season-create">
       <h3 className="ad-section-title">1. Informations</h3>
       <div className="ad-form-row">
         <label className="ad-field"><span>Nom</span><input className="ad-input" name="name" placeholder="Nom" required minLength={3} maxLength={60} /></label>
@@ -47,7 +48,7 @@ function CreateForm({ seasons, clubs, defaultStart, defaultEnd }: { seasons: Sea
       </div>
 
       <h3 className="ad-section-title">2. Partir d’une saison existante</h3>
-      <div className="ad-form-row" style={{ alignItems: "start" }}>
+      <div className="ad-season-clone">
         <select className="ad-select" name="cloneFrom" value={cloneFrom} aria-label="Saison existante" onChange={(event) => { const id = event.target.value; setCloneFrom(id); if (takeTeams) toggleTeams(true, seasons.find((season) => season.id === id)); if (!id) setTakeSquads(false); }}>
           <option value="">Aucune</option>
           {seasons.map((season) => <option key={season.id} value={season.id}>{season.name}</option>)}
@@ -55,10 +56,10 @@ function CreateForm({ seasons, clubs, defaultStart, defaultEnd }: { seasons: Sea
         <div className="ad-form" style={{ gap: 10 }}>
           <label className="ad-field--check"><input type="checkbox" disabled={!cloneFrom} checked={takeTeams} onChange={(event) => toggleTeams(event.target.checked)} /> Reprendre les équipes</label>
           <label className="ad-field--check"><input type="checkbox" name="takeSquads" disabled={!cloneFrom} checked={takeSquads} onChange={(event) => setTakeSquads(event.target.checked)} /> Reprendre les effectifs</label>
-          <select className="ad-select" name="valueMode" disabled={!takeSquads} defaultValue="end" aria-label="Valeur des joueurs">
+          {takeSquads && <select className="ad-select" name="valueMode" defaultValue="end" aria-label="Valeur des joueurs">
             <option value="end">Valeur de fin de saison</option>
             <option value="start">Valeur des joueurs de début de saison</option>
-          </select>
+          </select>}
         </div>
       </div>
 
@@ -67,12 +68,12 @@ function CreateForm({ seasons, clubs, defaultStart, defaultEnd }: { seasons: Sea
         <span className="ad-count-ok">{count} équipe{count > 1 ? "s" : ""} sélectionnée{count > 1 ? "s" : ""}</span>
       </div>
       <div className="ad-team-grid">
-        {clubs.map((club) => (
+        {[...clubs].sort((a, b) => clubShortName(a.name).localeCompare(clubShortName(b.name), "fr")).map((club) => (
           <label key={club.id} className="ad-team-pick">
             <input type="checkbox" name="club" value={club.id} checked={selected.has(club.id)} onChange={() => toggle(club.id)} />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={club.icon} alt="" />
-            <span>{club.name}</span>
+            <span title={club.name}>{clubShortName(club.name)}</span>
           </label>
         ))}
         {added.map((name) => (

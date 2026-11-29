@@ -20,6 +20,7 @@ export const jerseyMap: Record<string, string> = {
   "pfc": "paris-fc 1.png",
   "paris saint": "paris-saint-germain 1.png",
   "psg": "paris-saint-germain 1.png",
+  "paris sg": "paris-saint-germain 1.png",
   "lens": "rc-lens 1.png",
   "strasbourg": "rc-strasbourg 1.png",
   "brest": "stade-brestois 1.png",

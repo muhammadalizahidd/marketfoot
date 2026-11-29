@@ -4,7 +4,7 @@ import { Pencil } from "lucide-react";
 import { z } from "zod";
 
 import { ActionForm, ConfirmAction, SearchPicker } from "@/components/admin/client";
-import { Card, Chip, Crumbs, PageHeader, PhaseStepper } from "@/components/admin/ui";
+import { Card, Chip, Crumbs, PageHeader } from "@/components/admin/ui";
 import { toDateInput } from "@/lib/admin/format";
 import { getJerseyImage } from "@/lib/jersey-map";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -12,29 +12,27 @@ import { addSeasonClub, finishSeason, removeSeasonClub, saveClub, saveRoster, sa
 import { RosterAdder, type PlayerOption } from "@/features/admin/roster-adder";
 import { SeasonCreateModal } from "@/features/admin/season-create-modal";
 import { statusLabels } from "@/lib/admin/season-status";
+import { clubShortName } from "@/lib/names";
 
 const positions = [["GK", "G"], ["DF", "D"], ["MF", "M"], ["FW", "A"]] as const;
-const lifecycle = [
-  { id: "draft", label: "Création saison" }, { id: "pending_validation", label: "En attente de validation" },
-  { id: "active", label: "Saison en cours" }, { id: "finished", label: "Terminer la saison" },
-];
 
 export default async function SeasonDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ club?: string }> }) {
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) notFound();
   const { club: clubParam } = await searchParams;
   const db = createSupabaseAdminClient();
-  const [{ data: season }, { data: links }, { data: allClubs }, { data: allSeasons }, { data: roster }, { data: everyone }] = await Promise.all([
+  const [{ data: season }, { data: links }, { data: allClubs }, { data: allSeasons }, { data: roster }, { data: everyone }, { data: owned }] = await Promise.all([
     db.from("seasons").select("*").eq("id", id).maybeSingle(),
     db.from("season_clubs").select("club_id").eq("season_id", id),
     db.from("clubs").select("id,name,short_name,crest_url").order("name"),
     db.from("seasons").select("id,name").order("starts_on", { ascending: false }),
     db.from("season_players").select("player_id,club_id,start_value").eq("season_id", id),
     db.from("players").select("id,first_name,last_name,position").order("last_name"),
+    db.from("squad_members").select("player_id"),
   ]);
   if (!season) notFound();
   const inSeason = new Set((links ?? []).map((link) => link.club_id));
-  const clubs = (allClubs ?? []).filter((club) => inSeason.has(club.id));
+  const clubs = (allClubs ?? []).filter((club) => inSeason.has(club.id)).sort((a, b) => clubShortName(a.name).localeCompare(clubShortName(b.name), "fr"));
   const addable = (allClubs ?? []).filter((club) => !inSeason.has(club.id));
   const selected = clubs.find((club) => club.id === clubParam) ?? clubs[0];
   const editable = season.status !== "finished";
@@ -43,10 +41,12 @@ export default async function SeasonDetailPage({ params, searchParams }: { param
   const playerById = new Map((everyone ?? []).map((player) => [player.id, player]));
   const rosterRows = (roster ?? []).filter((row) => row.club_id === selected?.id).map((row) => ({ ...row, player: playerById.get(row.player_id) })).filter((row) => row.player)
     .sort((a, b) => positions.findIndex(([p]) => p === a.player!.position) - positions.findIndex(([p]) => p === b.player!.position) || a.player!.last_name.localeCompare(b.player!.last_name));
+  const ownersOf = new Map<string, number>();
+  for (const row of owned ?? []) ownersOf.set(row.player_id, (ownersOf.get(row.player_id) ?? 0) + 1);
   const seasonClubOfPlayer = new Map((roster ?? []).map((row) => [row.player_id, row.club_id]));
   const pickerOptions: PlayerOption[] = (everyone ?? []).filter((player) => seasonClubOfPlayer.get(player.id) !== selected?.id).slice(0, 800).map((player) => {
     const owner = clubById.get(seasonClubOfPlayer.get(player.id) ?? "");
-    return { id: player.id, label: `${player.first_name} ${player.last_name}`.trim(), clubId: owner?.id ?? null, clubName: owner?.name ?? null, icon: owner ? icon(owner) : "/images/jerseys/default.svg" };
+    return { id: player.id, label: `${player.first_name} ${player.last_name}`.trim(), clubId: owner?.id ?? null, clubName: owner?.name ?? null, icon: owner ? icon(owner) : "/images/jerseys/default.svg", owners: ownersOf.get(player.id) ?? 0 };
   });
   const status = statusLabels[season.status] ?? statusLabels.draft;
   const year = new Date().getFullYear();
@@ -56,7 +56,6 @@ export default async function SeasonDetailPage({ params, searchParams }: { param
       <Crumbs items={[{ label: "⌂", href: "/admin" }, { label: "Saison", href: "/admin/saison" }, { label: season.name }]} />
       <PageHeader title={<span style={{ display: "inline-flex", gap: 12, alignItems: "center" }}>{season.name} <Chip tone={status.tone}>{status.label}</Chip></span>}
         actions={<SeasonCreateModal seasons={(allSeasons ?? []).map((s) => ({ id: s.id, name: s.name, clubIds: s.id === id ? [...inSeason] : [] }))} clubs={(allClubs ?? []).map((c) => ({ id: c.id, name: c.name, icon: icon(c) }))} defaultStart={`${year}-08-01`} defaultEnd={`${year + 1}-06-01`} />} />
-      <div className="ad-stack" style={{ marginBottom: 20 }}><PhaseStepper steps={lifecycle} active={season.status} /></div>
 
       <div className="ad-grid-2" style={{ gridTemplateColumns: "minmax(0, 5fr) minmax(0, 6fr)" }}>
         <Card>
@@ -76,7 +75,7 @@ export default async function SeasonDetailPage({ params, searchParams }: { param
                 <div key={club.id} className={`ad-team-row${club.id === selected?.id ? " is-selected" : ""}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img className="ad-crest" src={icon(club)} alt="" />
-                  <Link href={`/admin/saison/${id}?club=${club.id}`} style={{ flex: 1, textDecoration: "none" }}>{club.name}</Link>
+                  <Link href={`/admin/saison/${id}?club=${club.id}`} style={{ flex: 1, textDecoration: "none" }} title={club.name}>{clubShortName(club.name)}</Link>
                   <Link className="ad-icon-btn" href={`/admin/saison/${id}?club=${club.id}`} aria-label={`Modifier ${club.name}`}><Pencil /></Link>
                   {editable && <ConfirmAction action={removeSeasonClub} fields={{ seasonId: id, clubId: club.id }} label="×" message={`Retirer ${club.name} de la saison ? Son effectif de la saison sera retiré.`} confirmLabel="Retirer" />}
                 </div>
@@ -93,8 +92,8 @@ export default async function SeasonDetailPage({ params, searchParams }: { param
 
         <Card>
           {selected ? (
-            <div className="ad-stack">
-              <ActionForm action={saveClub} submitLabel="Enregistrer l’équipe" disabled={!editable}>
+            <div className="ad-stack" key={selected.id}>
+              <ActionForm key={`club-${selected.id}`} action={saveClub} submitLabel="Enregistrer l’équipe" disabled={!editable}>
                 <input type="hidden" name="clubId" value={selected.id} />
                 <input type="hidden" name="seasonId" value={id} />
                 <div className="ad-form-row" style={{ alignItems: "end" }}>
@@ -111,7 +110,7 @@ export default async function SeasonDetailPage({ params, searchParams }: { param
 
               <div>
                 <div className="ad-roster-head"><span>Poste</span><span>Prénom</span><span>Nom</span><span>Valeur</span><span /></div>
-                {editable && <div style={{ display: "flex", justifyContent: "flex-end", padding: "12px 0" }}><RosterAdder seasonId={id} clubId={selected.id} clubName={selected.name} options={pickerOptions} /></div>}
+                {editable && <div style={{ display: "flex", justifyContent: "flex-end", padding: "12px 0" }}><RosterAdder key={selected.id} seasonId={id} clubId={selected.id} clubName={selected.name} options={pickerOptions} /></div>}
                 {rosterRows.map((row) => (
                   <div className="ad-roster-row" key={row.player_id}>
                     <select className="ad-select" style={{ padding: "0 4px", minHeight: 36, width: 56 }} form="roster-form" name={`p.${row.player_id}.position`} defaultValue={row.player!.position} aria-label="Poste" disabled={!editable}>

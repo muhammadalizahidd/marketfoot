@@ -9,6 +9,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { prefillMatchSheet } from "@/features/admin/saisie-actions";
 import { MatchSheet, type SheetCandidate, type SheetRow } from "@/features/admin/match-sheet";
 import { ensureRulesSettings } from "@/services/rules-settings";
+import { clubShortName } from "@/lib/names";
 
 export default async function MatchSheetPage({ params }: { params: Promise<{ day: string; match: string }> }) {
   const { day, match: matchId } = await params;
@@ -24,9 +25,11 @@ export default async function MatchSheetPage({ params }: { params: Promise<{ day
     db.from("players").select("id,first_name,last_name,position,club_id").eq("is_active", true).in("club_id", [match.home_club_id, match.away_club_id]),
   ]);
   if (!matchday) notFound();
-  const name = new Map((clubs ?? []).map((club) => [club.id, club.name]));
-  const home = { id: match.home_club_id, name: name.get(match.home_club_id) ?? "Domicile" };
-  const away = { id: match.away_club_id, name: name.get(match.away_club_id) ?? "Extérieur" };
+  const fullName = new Map((clubs ?? []).map((club) => [club.id, club.name]));
+  /** Short names as on the Ligue 1 ranking page (client, 29 Nov): "Toulouse", "Paris SG". */
+  const name = new Map((clubs ?? []).map((club) => [club.id, clubShortName(club.name)]));
+  const home = { id: match.home_club_id, name: fullName.get(match.home_club_id) ?? "Domicile" };
+  const away = { id: match.away_club_id, name: fullName.get(match.away_club_id) ?? "Extérieur" };
   const one = <T,>(value: T | T[] | null): T | null => (Array.isArray(value) ? value[0] ?? null : value);
   const rows: SheetRow[] = (stats ?? []).flatMap((row) => {
     const player = one(row.players);
@@ -38,7 +41,7 @@ export default async function MatchSheetPage({ params }: { params: Promise<{ day
 
   return (
     <main>
-      <Crumbs items={[{ label: "⌂", href: "/admin" }, { label: "Saisie", href: "/admin/saisie" }, { label: `J${matchday.number}`, href: `/admin/saisie?day=${matchday.number}` }, { label: `${home.name}-${away.name}` }]} />
+      <Crumbs items={[{ label: "⌂", href: "/admin" }, { label: "Saisie", href: "/admin/saisie" }, { label: `J${matchday.number}`, href: `/admin/saisie?day=${matchday.number}` }, { label: `${clubShortName(home.name)}-${clubShortName(away.name)}` }]} />
       <div className="ad-section"><Card flush>
         <div className="ad-match-strip">
           {(strip ?? []).map((item) => (

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Eye, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 
 import { AutoSubmitForm, ConfirmAction } from "@/components/admin/client";
 import { Chip, PageHeader, TableFooter, href, pageParam } from "@/components/admin/ui";
@@ -61,7 +61,6 @@ export default async function SeasonsPage({ searchParams }: { searchParams: Prom
                     <td>{stat?.teams ?? 0}</td>
                     <td>{stat?.users ?? 0}</td>
                     <td className="ad-actions">
-                      <Link className="ad-icon-btn" href={`/admin/saison/${season.id}`} aria-label={`Voir ${season.name}`}><Eye /></Link>
                       <ConfirmAction action={deleteSeason} fields={{ seasonId: season.id }} label="Supprimer" message={`Supprimer la saison « ${season.name} » ? Cette action est définitive.`} confirmLabel="Supprimer" disabled={season.status === "active"} />
                     </td>
                   </tr>
