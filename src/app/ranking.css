@@ -56,3 +56,7 @@
 .rk-stepper b { font-size: 12px; }
 .rk-periods { display: flex; width: max-content; max-width: 100%; }
 .rk-periods { box-shadow: none; } .rk-periods + .rk-table, .rk-periods + .rk-table .rk-head { margin-top: 0; }
+
+/* Trophy picked on the Palmarès page (or the best one won), left of the avatar (client, 29 Nov). Fixed slot so names stay aligned. */
+.rk-name .rk-trophy { flex-shrink: 0; width: 20px; height: 20px; display: inline-grid; place-items: center; }
+.rk-name .rk-trophy img { width: 20px; height: 20px; border-radius: 0; object-fit: contain; background: transparent; }

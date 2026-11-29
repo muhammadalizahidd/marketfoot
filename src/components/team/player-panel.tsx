@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { getJerseyImage } from "@/lib/jersey-map";
+import { getJerseyTrimImage } from "@/lib/jersey-map";
+import { clubCode } from "@/lib/club-codes";
 import { getPlayerQuick, type PlayerQuick } from "@/features/players/quick-actions";
 
 export type PlayerPanelData = { id: string; name: string; clubName?: string; clubId?: string; position: string; value: number; acquiredValue?: number; owners?: number; starters?: number };
 
+const posLabel: Record<string, string> = { GK: "GAR", DF: "DEF", MF: "MIL", FW: "ATT" };
+const closeIcon = <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff" /><path d="m8 8 8 8M16 8l-8 8" stroke="#085eff" strokeWidth="2.6" strokeLinecap="round" /></svg>;
 const mEuro = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} M€`;
 const kilo = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(Math.round(value / 1000)).toLocaleString("fr-FR")} k€`;
 
@@ -26,15 +29,24 @@ export function PlayerPanel({ player, onClose, closeHref, quick: initial }: { pl
     return () => { live = false; };
   }, [player.id, initial]);
   const quick = initial !== undefined ? initial : fetched?.id === player.id ? fetched.data : undefined;
+  const space = player.name.indexOf(" ");
+  const firstName = space > 0 ? player.name.slice(0, space) : "";
+  const lastName = space > 0 ? player.name.slice(space + 1) : player.name;
   return (
     <aside className="tm-player-panel" aria-label={`Fiche de ${player.name}`}>
-      <header>
-        <h2>{player.name}</h2>
-        {closeHref ? <Link href={closeHref} aria-label="Fermer" className="tm-player-close">×</Link> : <button type="button" onClick={onClose} aria-label="Fermer">×</button>}
+      {/* Same banner as the Players page profile header (client, 29 Nov; Figma "Panel Player in / out"). */}
+      <header className="tm-player-banner" style={{ backgroundImage: "url(/images/player/banner.jpg)" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="tm-player-shirt" src={getJerseyTrimImage(player.clubName)} alt="" />
+        <p className="tm-player-tags">{player.clubName && <span>{clubCode(player.clubName)}</span>}<span>{posLabel[player.position] ?? player.position}</span></p>
+        {closeHref ? <Link href={closeHref} aria-label="Fermer" className="tm-player-close">{closeIcon}</Link> : <button type="button" className="tm-player-close" onClick={onClose} aria-label="Fermer">{closeIcon}</button>}
+        <div className="tm-player-id">
+          {firstName && <span>{firstName}</span>}
+          <h2>{lastName.toUpperCase()}</h2>
+          <strong>{mEuro(player.value)}</strong>
+        </div>
       </header>
       <div className="tm-player-body">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={getJerseyImage(player.clubName)} alt="" />
         <dl>
           <dt>Poste</dt><dd>{player.position}</dd>
           <dt>Club</dt><dd>{player.clubId ? <Link href={`/ligue-1/clubs/${player.clubId}`} title={`Voir le profil de ${player.clubName}`}>{player.clubName}</Link> : player.clubName || "—"}</dd>

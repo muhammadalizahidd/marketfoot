@@ -133,7 +133,7 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
             <Link key={id} href={toggleOpen(id)} className={`pl-chip${params.open === id || filtersActive[id] ? " is-active" : ""}`}>{label}{caret}</Link>
           ))}
         </div>
-        <span className="pl-season">{seasonName}<svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg></span>
+        <span className="pl-season"><span className="pl-season-name">{seasonName}</span><svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg></span>
       </div>
 
       {params.open === "prix" && <PriceFilter min={params.min} max={params.max} />}

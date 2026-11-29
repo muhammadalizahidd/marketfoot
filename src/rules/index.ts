@@ -22,7 +22,7 @@ export type { PredictionChoice, PredictionEarnings } from "./predictions";
 export { marketfootRulesConfig } from "./config";
 
 export type { PlayerPosition, RuleResult } from "./types";
-export { bandPoints, honoursBand, honoursBands, honoursPoints, trophySections, trophySlotCount } from "./honours";
+export { bandPoints, bestTrophyKey, honoursBand, honoursBands, honoursPoints, trophyImage, trophySections, trophySlotCount } from "./honours";
 export type { HonoursBand, HonoursCategory } from "./honours";
 export { defaultRulesSettings, getRulesSettings, setRulesSettings, rulesSettingsSchema, mergeWithDefaults } from "./settings";
 export type { RulesSettings } from "./settings";

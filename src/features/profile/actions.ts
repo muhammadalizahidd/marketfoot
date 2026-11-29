@@ -55,7 +55,8 @@ export async function selectTrophy(formData: FormData): Promise<void> {
   ]);
   if (!(rows ?? []).some((row) => honoursBand(row.rank) === Number(band))) return; // only unlocked trophies can be displayed
   await admin.from("profiles").update({ displayed_trophy: profile?.displayed_trophy === key.data ? null : key.data }).eq("id", user.id);
-  revalidatePath(`/profil/${user.id}`);
+  // The trophy shows on the sidebar card (app layout) and in the standings, so refresh every page, not only the profile.
+  revalidatePath("/", "layout");
 }
 
 /* ---------- My Space ---------- */

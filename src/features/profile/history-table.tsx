@@ -21,12 +21,40 @@ const chevron = (open: boolean) => <svg width="12" height="12" viewBox="0 0 12 1
 const ordinal = (rank: number) => `${rank}${rank === 1 ? "er" : "ème"}`;
 const letter = { GK: "G", DF: "D", MF: "M", FW: "A" } as const;
 
-function PrimeList({ title, list }: { title: string; list: PlayerPrime[] }) {
+/**
+ * Per-player primes of one matchday as a table (client, 29 Nov: "the table was better than the list"):
+ * starters first, then the bench, each block ordered GK → DF → MF → FW, with a total per block.
+ */
+function PrimeTable({ starters, bench }: { starters: PlayerPrime[]; bench: PlayerPrime[] }) {
   const order = { GK: 0, DF: 1, MF: 2, FW: 3 } as const;
+  const sorted = (list: PlayerPrime[]) => [...list].sort((x, y) => order[x.position] - order[y.position] || y.amount - x.amount);
+  const tone = (value: number) => (value > 0 ? "is-up" : value < 0 ? "is-down" : "");
+  const block = (label: string, list: PlayerPrime[]) => {
+    const total = list.reduce((sum, item) => sum + item.amount, 0);
+    return (
+      <tbody key={label}>
+        {sorted(list).map((p, i) => (
+          <tr key={`${label}-${p.id ?? p.name}-${i}`}>
+            <td><b className={`cp-pos cp-pos--${letter[p.position]}`}>{letter[p.position]}</b></td>
+            <td>{p.id ? <Link href={`/joueurs?player=${p.id}`} title={`Voir le profil de ${p.name}`}>{p.name}</Link> : p.name}</td>
+            <td>{label}</td>
+            <td className={tone(p.amount)}>{signed(p.amount)}</td>
+          </tr>
+        ))}
+        <tr className="gp-ptotal"><td /><td>Total {label === "Titulaire" ? "titulaires" : "banc de touche"}</td><td /><td className={tone(total)}>{signed(total)}</td></tr>
+      </tbody>
+    );
+  };
   return (
-    <section className="gp-sub">
-      <h3>{title}</h3>
-      {list.length ? <ul>{[...list].sort((a, b) => order[a.position] - order[b.position]).map((p, i) => <li key={`${p.name}-${i}`}><b className={`cp-pos cp-pos--${letter[p.position]}`}>{letter[p.position]}</b><span>{p.id ? <Link href={`/joueurs?player=${p.id}`} title={`Voir le profil de ${p.name}`}>{p.name}</Link> : p.name}</span><em>{signed(p.amount)}</em></li>)}</ul> : <p className="gp-none">Aucune prime enregistrée.</p>}
+    <section className="gp-sub gp-primes" aria-label="Primes par joueur">
+      <h3>Primes par joueur</h3>
+      {starters.length || bench.length ? (
+        <table className="gp-ptable">
+          <thead><tr><th>Poste</th><th>Joueur</th><th>Statut</th><th>Prime</th></tr></thead>
+          {starters.length > 0 && block("Titulaire", starters)}
+          {bench.length > 0 && block("Banc", bench)}
+        </table>
+      ) : <p className="gp-none">Aucune prime enregistrée.</p>}
     </section>
   );
 }
@@ -159,10 +187,7 @@ export function HistoryTable({ rows, defaultOpen, seasonId, gamerId, owner }: { 
                       <LineupPitch lineup={row.lineup} incoming={incoming} />
                     </section>
                   )}
-                  <div className="gp-two">
-                    <PrimeList title="Primes titulaires" list={row.startersDetail} />
-                    <PrimeList title="Primes banc de touche" list={row.benchDetail} />
-                  </div>
+                  {owner && <PrimeTable starters={row.startersDetail} bench={row.benchDetail} />}
                 </div>
               )}
             </div>

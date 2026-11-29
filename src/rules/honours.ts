@@ -33,3 +33,21 @@ export function trophyImage(key: string | null | undefined): string | null {
   return row ? `/images/trophies/${row.key}-${band}.png` : null;
 }
 export const trophySlotCount = trophySections.reduce((sum, section) => sum + section.rows.reduce((inner, row) => inner + row.bands.length, 0), 0);
+
+const trophyPriority: HonoursCategory[] = ["overall", "first_half", "primes", "predictions", "matchday_primes", "matchday_predictions"];
+/**
+ * Trophy shown on a manager's card when none was picked on the Palmarès page (client, 29 Nov: "the trophy no longer appears"):
+ * the best band won, ties broken by the order of the Palmarès sections. Only bands that have an image qualify.
+ */
+export function bestTrophyKey(rows: { category: string; rank: number }[]): string | null {
+  let best: { band: number; order: number; key: string } | null = null;
+  for (const row of rows) {
+    const band = honoursBand(Number(row.rank));
+    const order = trophyPriority.indexOf(row.category as HonoursCategory);
+    if (!band || order < 0) continue;
+    const key = `${row.category}:${band}`;
+    if (!trophyImage(key)) continue;
+    if (!best || band < best.band || (band === best.band && order < best.order)) best = { band, order, key };
+  }
+  return best?.key ?? null;
+}

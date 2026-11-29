@@ -210,3 +210,6 @@ a.nm:hover { color: #0b5fff; text-decoration: underline; }
 .ms-row .vl, .ms-row--mover .vl { margin-left: 8px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .ms-row--mover .ms-jersey { margin: 0 4px 0 0; }
 .ms-row.is-me a.nm { color: inherit; }
+
+/* Sidebar standings (client, 29 Nov): gap row between the top 5 and the signed-in manager's window. */
+.ms-row.ms-row--gap { height: 16px; justify-content: center; color: #9aa3b2; font-size: 12px; letter-spacing: 2px; line-height: 1; }

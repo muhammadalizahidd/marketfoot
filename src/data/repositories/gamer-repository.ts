@@ -2,7 +2,7 @@ import { ensureRulesSettings } from "@/services/rules-settings";
 import "server-only";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { one } from "@/lib/supabase/relation";
-import { honoursBand, honoursPoints, trophySlotCount, type HonoursCategory } from "@/rules";
+import { bestTrophyKey, honoursBand, honoursPoints, trophyImage, trophySlotCount, type HonoursCategory } from "@/rules";
 
 type Rel<T> = T | T[] | null;
 
@@ -71,7 +71,7 @@ export async function getHonours(gamerId: string): Promise<Honours> {
   return {
     totalPoints: mine, palmaresRank: mine > 0 ? 1 + [...totals.values()].filter((points) => points > mine).length : null,
     trophies: list.length, distinct: Object.keys(tiles).length, slots: trophySlotCount,
-    best: overall ? { rank: overall.rank, season: one(overall.seasons)?.name ?? "" } : null, tiles, selected: profile?.displayed_trophy ?? null, seasons: history,
+    best: overall ? { rank: overall.rank, season: one(overall.seasons)?.name ?? "" } : null, tiles, selected: profile?.displayed_trophy ?? bestTrophyKey(list), seasons: history,
   };
 }
 
@@ -135,3 +135,26 @@ export async function getSettings(userId: string, email: string, emailConfirmed:
 }
 
 export { honoursPoints };
+
+/**
+ * Trophy image shown next to each manager (sidebar card, standings): the one picked on the Palmarès page,
+ * otherwise their best trophy. Managers without any trophy are absent from the map.
+ */
+export async function getDisplayedTrophies(gamerIds: string[]): Promise<Map<string, string>> {
+  const ids = [...new Set(gamerIds)];
+  if (!ids.length) return new Map();
+  const admin = createSupabaseAdminClient();
+  const [{ data: profiles }, { data: honours }] = await Promise.all([
+    admin.from("profiles").select("id,displayed_trophy").in("id", ids),
+    admin.from("gamer_honours").select("gamer_id,category,rank").in("gamer_id", ids),
+  ]);
+  const won = new Map<string, { category: string; rank: number }[]>();
+  for (const row of honours ?? []) won.set(row.gamer_id, [...(won.get(row.gamer_id) ?? []), { category: row.category, rank: Number(row.rank) }]);
+  const picked = new Map((profiles ?? []).map((row) => [row.id, row.displayed_trophy as string | null]));
+  const result = new Map<string, string>();
+  for (const id of ids) {
+    const image = trophyImage(picked.get(id) ?? bestTrophyKey(won.get(id) ?? []));
+    if (image) result.set(id, image);
+  }
+  return result;
+}

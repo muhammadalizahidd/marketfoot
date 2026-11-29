@@ -67,7 +67,7 @@ export async function getMatchdayCards(seasonId: string, day: number, gamerId: s
   return ((data ?? []) as Ranked[]).map((row) => ({ metric: String(row.metric) as MatchdayCard["metric"], value: Number(row.value), rank: Number(row.rank), tied: Boolean(row.tied), total: Number(row.total), bonusId: (row.bonus_id as string | null) ?? null }));
 }
 
-/** `owner`: the viewer is this gamer. Transfers and past line-ups are only returned to him (client, 28 Nov). */
+/** `owner`: the viewer is this gamer. Transfers, past line-ups and per-player primes are only returned to them (client, 28 + 29 Nov: never show another manager's pitch or players). */
 export async function getPerformance(gamerId: string, seasonId?: string, selectedDay?: number, owner = true): Promise<Performance | null> {
   const admin = createSupabaseAdminClient();
   const { data: profile } = await admin.from("profiles").select("username").eq("id", gamerId).maybeSingle();
@@ -169,7 +169,7 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
     return {
       day: d, bonus: bonusByDay.get(d) ?? null, rank: snap ? snap.general_rank : null, rankDelta: snap && before ? before.general_rank - snap.general_rank : null, dayRank: dayRank(d),
       starters: myEffect.get(d) ?? 0, predictions: predByDay.get(d) ?? 0, total: (myEffect.get(d) ?? 0) + (predByDay.get(d) ?? 0), trophies: [],
-      transfers: owner ? (transfersByDay.get(d) ?? []).sort((a, b) => a.at.localeCompare(b.at)) : [], startersDetail: det?.starters ?? [], benchDetail: det?.bench ?? [], lineup: owner ? lineupByDay.get(d) ?? [] : [],
+      transfers: owner ? (transfersByDay.get(d) ?? []).sort((a, b) => a.at.localeCompare(b.at)) : [], startersDetail: owner ? det?.starters ?? [] : [], benchDetail: owner ? det?.bench ?? [] : [], lineup: owner ? lineupByDay.get(d) ?? [] : [],
     };
   });
 

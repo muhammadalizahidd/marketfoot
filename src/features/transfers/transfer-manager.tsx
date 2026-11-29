@@ -4,7 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import { Bench, DisplayModeSwitch, Pitch, PlayerCard, type DisplayMode, type PitchPlayer } from "@/components/team/pitch";
 import { TeamTabs } from "@/components/team/team-tabs";
 import { HelpTip } from "@/components/team/help-tip";
-import { initialSurname } from "@/lib/names";
+import { clubShortName, initialSurname } from "@/lib/names";
 import { PlayerPanel } from "@/components/team/player-panel";
 import { submitDirectTransfer, submitMercadoTransfer, cancelMercadoTransfer, type TransferActionState } from "./actions";
 import { clubCode } from "@/lib/club-codes";
@@ -68,6 +68,14 @@ export type MercadoOrderView = {
 
 const formation: Record<string, number> = { FW: 3, MF: 3, DF: 4, GK: 1 };
 const positionOrder = ["FW", "MF", "DF", "GK"];
+const positionLabel: Record<string, string> = { GK: "Gardien", DF: "Défenseur", MF: "Milieu", FW: "Attaquant" };
+const pillClass = (set: boolean) => (set ? "filter-pill-btn is-set" : "filter-pill-btn");
+const priceBands = [
+  { key: "lt5", label: "Moins de 5 M€", min: 0, max: 5_000_000 },
+  { key: "5-10", label: "5 à 10 M€", min: 5_000_000, max: 10_000_000 },
+  { key: "10-15", label: "10 à 15 M€", min: 10_000_000, max: 15_000_000 },
+  { key: "gt15", label: "Plus de 15 M€", min: 15_000_000, max: Infinity },
+];
 
 export function TransferManager({
   members = [],
@@ -96,6 +104,8 @@ export function TransferManager({
   const [searchQuery, setSearchQuery] = useState("");
   const [positionFilter, setPositionFilter] = useState<string>("ALL");
   const [inBudgetOnly, setInBudgetOnly] = useState(false);
+  const [priceFilter, setPriceFilter] = useState<string>("ALL");
+  const [clubFilter, setClubFilter] = useState<string>("ALL");
   const [selectedPlayerForModal, setSelectedPlayerForModal] = useState<CataloguePlayer | null>(null);
   const [displayMode, setDisplayMode] = useState<DisplayMode>("value");
 
@@ -162,12 +172,16 @@ export function TransferManager({
       const q = searchQuery.toLowerCase().trim();
       list = list.filter((p) => p.name.toLowerCase().includes(q) || p.club.toLowerCase().includes(q));
     }
+    const band = priceBands.find((item) => item.key === priceFilter);
+    if (band) list = list.filter((p) => p.value >= band.min && p.value < band.max);
+    if (clubFilter !== "ALL") list = list.filter((p) => p.club === clubFilter);
     if (inBudgetOnly) {
       const availableMax = currentBudget + soldValue;
       list = list.filter((p) => p.value * (1 + taxRate) <= availableMax);
     }
     return list;
-  }, [catalogue, positionFilter, requiredPosition, searchQuery, inBudgetOnly, currentBudget, soldValue, taxRate]);
+  }, [catalogue, positionFilter, priceFilter, clubFilter, requiredPosition, searchQuery, inBudgetOnly, currentBudget, soldValue, taxRate]);
+  const clubs = useMemo(() => [...new Set(catalogue.map((p) => p.club).filter(Boolean))].sort((a, b) => clubShortName(a).localeCompare(clubShortName(b), "fr")), [catalogue]);
 
   // Click on pitch / bench slot sets sold player
   const handleSlotClick = (member?: TransferMember) => {
@@ -346,28 +360,29 @@ export function TransferManager({
               />
             </div>
 
-            {/* Filter pills: Poste, Prix, Club */}
+            {/* Filters: Poste, Prix, Club (real dropdowns, client 29 Nov) */}
             <div className="transfer-filters-row">
-              <button
-                type="button"
-                className="filter-pill-btn"
-                disabled={Boolean(requiredPosition)}
-                onClick={() =>
-                  setPositionFilter((p) => (p === "ALL" ? "FW" : p === "FW" ? "MF" : p === "MF" ? "DF" : p === "DF" ? "GK" : "ALL"))
-                }
-              >
-                Poste{requiredPosition ? ` (${requiredPosition})` : positionFilter !== "ALL" ? ` (${positionFilter})` : ""} <Chevron />
-              </button>
-              <button
-                type="button"
-                className="filter-pill-btn"
-                onClick={() => setInBudgetOnly((prev) => !prev)}
-              >
-                Prix <Chevron />
-              </button>
-              <button type="button" className="filter-pill-btn" onClick={() => setSearchQuery("")}>
-                Club <Chevron />
-              </button>
+              <label className={pillClass((requiredPosition ?? positionFilter) !== "ALL")}>
+                <select aria-label="Poste" value={requiredPosition ?? positionFilter} disabled={Boolean(requiredPosition)} onChange={(e) => setPositionFilter(e.target.value)}>
+                  <option value="ALL">Poste</option>
+                  {positionOrder.slice().reverse().map((code) => <option key={code} value={code}>{positionLabel[code]}</option>)}
+                </select>
+                <Chevron />
+              </label>
+              <label className={pillClass(priceFilter !== "ALL")}>
+                <select aria-label="Prix" value={priceFilter} onChange={(e) => setPriceFilter(e.target.value)}>
+                  <option value="ALL">Prix</option>
+                  {priceBands.map((band) => <option key={band.key} value={band.key}>{band.label}</option>)}
+                </select>
+                <Chevron />
+              </label>
+              <label className={pillClass(clubFilter !== "ALL")}>
+                <select aria-label="Club" value={clubFilter} onChange={(e) => setClubFilter(e.target.value)}>
+                  <option value="ALL">Club</option>
+                  {clubs.map((club) => <option key={club} value={club}>{clubShortName(club)}</option>)}
+                </select>
+                <Chevron />
+              </label>
             </div>
 
             {/* Checkbox: Dans mon budget */}

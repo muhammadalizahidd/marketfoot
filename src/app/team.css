@@ -45,7 +45,8 @@
 .tm-slot { width: 100px; border: 0; padding: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--color-ink); font-family: inherit; cursor: pointer; }
 .tm-slot:disabled, .tm-slot[aria-disabled="true"] { cursor: not-allowed; }
 .tm-jersey { position: relative; width: 40px; height: 37px; display: block; }
-.tm-jersey img { width: 56px; height: 52px; margin: -7.5px -8px; object-fit: contain; display: block; }
+/* Resting size = the old 56x52 / 1.12, so the 1.12 hover zoom lands exactly on the previous size (client, 29 Nov). */
+.tm-jersey img { width: 50px; height: 46px; margin: -4.5px -5px; object-fit: contain; display: block; }
 .tm-captain { position: absolute; left: calc(50% + 15.5px); top: calc(50% - 1.5px); width: 18px; height: 18px; border-radius: 50%; background: #fff; color: var(--tm-pitch); font-size: 12px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
 .tm-card { width: 100px; height: 76px; box-sizing: border-box; padding: 7px 0 7px; gap: 7px; justify-content: flex-start; border-radius: 8px; background: #fff; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.28); display: flex; flex-direction: column; align-items: center; }
 .tm-card-name { max-width: 94px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 16px; }
@@ -163,7 +164,7 @@
 .prediction-drawer .prediction-choice button[data-result="correct"] { border-color: var(--tm-up); background: var(--tm-up); color: #fff; opacity: 1; }
 .prediction-drawer .prediction-choice button[data-result="wrong"] { border-color: var(--tm-down); background: var(--tm-down); color: #fff; opacity: 1; }
 .prediction-drawer .prediction-choice button:disabled { color: var(--color-ink); opacity: 1; }
-.prediction-drawer .prediction-choice button[aria-pressed=true]:disabled:not([data-result]) { background: #121212; border-color: #121212; color: #fff; }
+.prediction-drawer .prediction-choice button[aria-pressed=true]:disabled:not([data-result]) { background: var(--tm-blue); border-color: var(--tm-blue); color: #fff; }
 
 /* Quick player profile: stats and last scores (PRD §20.9) */
 .tm-player-close { color: #fff; font-size: 22px; line-height: 1; text-decoration: none; }
@@ -223,3 +224,35 @@
 .prediction-drawer .prediction-choice button[aria-pressed=true]:not([data-result]) { border-color: var(--tm-blue); background: var(--tm-blue); color: #fff; }
 .prediction-drawer .prediction-choice button[data-actual="true"] { border-color: var(--color-ink); background: var(--color-ink); color: #fff; opacity: 1; }
 .prediction-drawer-row:last-child { border-bottom: 0; }
+
+/* Transfer filters (client, 29 Nov: "the Poste / Prix / Club filters don't work"): each pill wraps a real <select>.
+   The select covers the whole pill so the native menu opens anywhere on it; the chevron sits on top, click-through. */
+.tm-panel .transfer-filters-row .filter-pill-btn { position: relative; padding: 0; }
+.tm-panel .filter-pill-btn select { appearance: none; -webkit-appearance: none; width: 100%; height: 100%; min-width: 0; border: 0; padding: 0 20px 0 8px; background: transparent; font: inherit; color: inherit; cursor: pointer; text-overflow: ellipsis; }
+.tm-panel .filter-pill-btn select:disabled { cursor: not-allowed; }
+.tm-panel .filter-pill-btn .chev { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.tm-panel .filter-pill-btn:focus-within { border-color: var(--color-primary); }
+
+/* Panel insets (client, 29 Nov, as on the Transfer panel): the white content never touches the panel edge —
+   8px left and right, 16px from the panel header. Applies to the Bonus, Captain and Predictions panels. */
+.tm-panel .tm-bonus-list,
+.tm-panel .tm-cap-list,
+.prediction-drawer .prediction-drawer-list,
+.prediction-drawer .prediction-summary + .prediction-drawer-list { margin: 16px 8px 0; border-radius: 8px; }
+.prediction-drawer .prediction-summary { margin: 16px 8px 0; border-radius: 8px; }
+.prediction-drawer .prediction-drawer-list { margin-bottom: 8px; }
+.prediction-drawer .prediction-summary + .prediction-drawer-list { margin-top: 8px; }
+.tm-panel .tm-cap-list { overflow: hidden; }
+
+/* Player panel header = the Players page banner (client, 29 Nov; Figma "Panel Player in / out"):
+   striped blue banner, trimmed shirt top-left with club / position chips, close button top-right, first name light, SURNAME bold, value. */
+.tm-player-panel .tm-player-banner { position: relative; height: 140px; padding: 0; display: block; background: #2e5ec2 center / cover no-repeat; color: #fff; overflow: hidden; }
+.tm-player-shirt { position: absolute; left: -28px; top: -14px; width: 150px; height: auto; pointer-events: none; }
+.tm-player-tags { position: absolute; left: 8px; top: 100px; margin: 0; display: flex; gap: 4px; }
+.tm-player-tags span { height: 19px; padding: 0 6px; display: grid; place-items: center; border-radius: 8px; background: #fff; color: var(--color-ink); font-size: 11px; font-weight: 500; }
+.tm-player-panel .tm-player-close { position: absolute; right: 12px; top: 12px; width: 22px; height: 22px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; line-height: 0; }
+.tm-player-id { position: absolute; right: 16px; top: 40px; text-align: right; max-width: 150px; }
+.tm-player-id span { display: block; font-size: 17px; line-height: 21px; font-weight: 300; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-player-panel .tm-player-id h2 { margin: 0; font-size: 17px; line-height: 21px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-player-id strong { display: block; margin-top: 14px; font-size: 22px; line-height: 26px; font-weight: 700; }
+.tm-player-panel .tm-player-banner + .tm-player-body { margin: 16px 8px 8px; border-radius: 8px; }

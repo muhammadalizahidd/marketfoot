@@ -47,6 +47,7 @@ export function RankingTable({ metric, rows, meId, sort, dir, sortHref }: { metr
         <div key={row.gamerId} className={`rk-row rk-body${row.gamerId === meId ? " is-me" : ""}`} style={{ gridTemplateColumns: template }}>
           <span className="rk-rank">{row.rank}{row.delta ? <i className={row.delta > 0 ? "is-up" : "is-down"}>{row.delta > 0 ? "▲" : "▼"} {Math.abs(row.delta)}</i> : null}</span>
           <Link href={`/profil/${row.gamerId}`} className="rk-name" title={row.username}>
+            <i className="rk-trophy" aria-hidden="true">{row.trophyImage ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={row.trophyImage} alt="" width={20} height={20} /> : null}</i>
             {row.avatarUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={row.avatarUrl} alt="" width={22} height={22} /> : <b aria-hidden="true">{row.username.slice(0, 1).toUpperCase()}</b>}
             <span>{row.username}</span>
           </Link>

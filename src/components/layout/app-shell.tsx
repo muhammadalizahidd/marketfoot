@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { signOut } from "@/features/auth/actions";
 import { AppHeader } from "./app-header";
@@ -7,7 +7,7 @@ import { clubCode } from "@/lib/club-codes";
 import { getJerseyImage } from "@/lib/jersey-map";
 import type { TopMover } from "@/data/repositories/players-repository";
 
-export type SidebarRankingRow = { gamerId: string; rank: number; delta: number | null; username: string; wealth: number; isMe: boolean };
+export type SidebarRankingRow = { gamerId: string; rank: number; delta: number | null; username: string; wealth: number; isMe: boolean; gapBefore?: boolean };
 
 /** Rank change: 10px figure with a 5px-wide arrow (client, 28 Nov). */
 function Delta({ value }: { value: number | null }) {
@@ -92,12 +92,15 @@ export function AppShell({ children, username, budget, wealth, leaderboard = [],
             {leaderboard.length ? (
               <ol className="ms-rows">
                 {leaderboard.map((row) => (
-                  <li key={row.gamerId} className={`ms-row${row.isMe ? " is-me" : ""}`}>
-                    <span className="rk">{row.rank}</span>
-                    <Delta value={row.delta} />
-                    <Link className="nm" href={`/profil/${row.gamerId}`} title={`Voir le profil de ${row.username}`}>{row.username}</Link>
-                    <span className="vl">{millions(row.wealth)}</span>
-                  </li>
+                  <Fragment key={row.gamerId}>
+                    {row.gapBefore && <li className="ms-row ms-row--gap" aria-hidden="true">···</li>}
+                    <li className={`ms-row${row.isMe ? " is-me" : ""}`} aria-current={row.isMe ? "true" : undefined}>
+                      <span className="rk">{row.rank}</span>
+                      <Delta value={row.delta} />
+                      <Link className="nm" href={`/profil/${row.gamerId}`} title={`Voir le profil de ${row.username}`}>{row.username}</Link>
+                      <span className="vl">{millions(row.wealth)}</span>
+                    </li>
+                  </Fragment>
                 ))}
               </ol>
             ) : <p className="ms-empty">Le classement apparaîtra après le premier règlement.</p>}

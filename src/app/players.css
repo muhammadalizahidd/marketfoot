@@ -81,3 +81,11 @@
 /* Period / position menu sits flush on the table header ("Valeur" row): block-level flex, no inline baseline gap (client, 28 Nov). */
 .pl-sub { display: flex; width: max-content; max-width: 100%; vertical-align: bottom; margin-bottom: 0; }
 .pl-sub { box-shadow: none; } .pl-sub + .pl-head, .pl-sub + * .pl-head { margin-top: 0; }
+
+/* Client, 29 Nov. (1) The championship dropdown is the same size as on the Standings page (.rk-season: 230 x 31, 12px text, 10px chevron).
+   (2) The Général tab row sits at the same height as the manager card (no -7px pull-up), like the Standings page. */
+.pl .pl-season { width: 230px; min-width: 0; max-width: 230px; height: 31px; padding: 0 8px; font-size: 12px; }
+.pl .pl-season svg { width: 10px; height: 10px; flex-shrink: 0; margin-right: 0; }
+.pl--general .pl-top { margin-top: 0; }
+.pl--general .pl-filters { margin-top: 16px; }
+.pl .pl-season-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
