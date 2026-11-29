@@ -9,6 +9,7 @@ import { formatCompactEuro, formatDateTime } from "@/lib/admin/format";
 import { getJerseyImage } from "@/lib/jersey-map";
 import { one } from "@/lib/supabase/relation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { cancelFreeTransfer, cancelMercadoOrderAdmin } from "@/features/admin/mercato-actions";
 import { adjustFinance, banManager, deleteManager, resendVerification, resetBonusCounter, resetCaptainCounter, resetManager, sendPasswordReset, unbanManager, updateManagerProfile } from "@/features/admin/managers-actions";
 import { ensureRulesSettings } from "@/services/rules-settings";
 import { marketfootRulesConfig } from "@/rules/config";
@@ -86,9 +87,8 @@ export default async function ManagerDetailPage({ params, searchParams }: { para
     <main>
       <Crumbs items={[{ label: "⌂", href: "/admin" }, { label: "Managers", href: "/admin/managers" }, { label: profile.username }]} />
       <div className="ad-section"><PageHeader title={<span style={{ display: "inline-flex", gap: 12, alignItems: "center" }}>{profile.username}{banned && <Chip tone="bad">Banni</Chip>}</span>} /></div>
-      <div className="ad-grid-2" style={{ gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 1fr)" }}>
-        <div className="ad-stack">
-          <Card title="Profil">
+      <div className="ad-grid-2 ad-manager-top" style={{ gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 1fr)" }}>
+          <Card title="Profil" className="ad-fill">
             <ActionForm action={updateManagerProfile} submitLabel="Enregistrer" >
               <input type="hidden" name="managerId" value={id} />
               <div className="ad-form-row" style={{ alignItems: "start" }}>
@@ -117,23 +117,7 @@ export default async function ManagerDetailPage({ params, searchParams }: { para
               </>
             </div>
           </Card>
-
-          <div className="ad-grid-2">
-            <Card title="Budget"><div className="ad-counter-row"><b style={{ fontSize: 26, color: Number(finance?.budget ?? 0) < 0 ? "#c4161c" : undefined }}>{formatCompactEuro(Number(finance?.budget ?? 0))}</b>{finance && <Modal size="sm" triggerClassName="ad-btn ad-btn--ghost ad-btn--sm" trigger="Corriger" title="Corriger le budget"><ActionForm action={adjustFinance} submitLabel="Corriger" toast><input type="hidden" name="managerId" value={id} /><input type="hidden" name="kind" value="budget" /><label className="ad-field"><span>Nouveau montant (€)</span><input className="ad-input" type="number" name="value" step="0.01" min="0" defaultValue={Number(finance.budget)} required /></label><label className="ad-field"><span>Motif</span><input className="ad-input" name="reason" required minLength={5} maxLength={300} /></label></ActionForm></Modal>}</div></Card>
-            <Card title="Compte bloqué"><div className="ad-counter-row"><b style={{ fontSize: 26 }}>{formatCompactEuro(Number(finance?.blocked_account ?? 0))}</b>{finance && <Modal size="sm" triggerClassName="ad-btn ad-btn--ghost ad-btn--sm" trigger="Corriger" title="Corriger le compte bloqué"><ActionForm action={adjustFinance} submitLabel="Corriger" toast><input type="hidden" name="managerId" value={id} /><input type="hidden" name="kind" value="blocked" /><label className="ad-field"><span>Nouveau montant (€)</span><input className="ad-input" type="number" name="value" step="0.01" min="0" defaultValue={Number(finance.blocked_account)} required /></label><label className="ad-field"><span>Motif</span><input className="ad-input" name="reason" required minLength={5} maxLength={300} /></label></ActionForm></Modal>}</div></Card>
-          </div>
-
-          <Card title={<span style={{ display: "flex", justifyContent: "space-between", width: "100%" }}><span>Équipe {squad ? `· ${squad.name}` : ""}</span>{selected && <span className="ad-pager"><Link href={index > 0 ? `?day=${selectable[index - 1].id}` : "#"} aria-label="Journée précédente">‹</Link><b>J{selected.number}{selected.id === liveDay?.id ? " (en cours)" : ""}</b><Link href={index < selectable.length - 1 ? `?day=${selectable[index + 1].id}` : "#"} aria-label="Journée suivante">›</Link></span>}</span>}>
-            {squad && members.length ? (
-              <div className="ad-stack">
-                <div className="ad-grid-2"><div className="ad-field"><span>Capitaine</span><div className="ad-note ad-note--info">{captain ? `${captain.first[0]}. ${captain.last}` : "—"}</div></div><div className="ad-field"><span>Bonus</span><div className="ad-note ad-note--info">{bonusCatalogue.find((b) => b.id === play?.bonus_id)?.title ?? "Aucun"}</div></div></div>
-                <div className="ad-grid-2"><div><p className="ad-muted">Titulaires</p>{starters.map(row)}</div><div><p className="ad-muted">Remplaçants</p>{bench.map(row)}</div></div>
-              </div>
-            ) : <p className="ad-empty">{squad ? "Aucune composition pour cette journée." : "Ce manager n’a pas encore créé son équipe."}</p>}
-          </Card>
-        </div>
-
-        <div className="ad-stack">
+        <div className="ad-stack ad-manager-side">
           <Card title="Connexion & sécurité">
             <div className="ad-stack" style={{ gap: 14 }}>
               <div className="ad-counter-row"><div><small className="ad-muted">Adresse e-mail</small><div><b>{masked}</b> {auth.user?.email_confirmed_at && <span style={{ color: "#1b8a2a" }}>✓</span>}</div></div><ActionForm action={resendVerification} submitLabel="Renvoyer le mail de vérification" submitClassName="ad-btn ad-btn--outline ad-btn--sm" className="ad-inline-form"><input type="hidden" name="managerId" value={id} /></ActionForm></div>
@@ -144,10 +128,31 @@ export default async function ManagerDetailPage({ params, searchParams }: { para
           <Card title="Comptes liés">
             {(linked ?? []).length ? (linked ?? []).map((l) => <div key={l.id} className="ad-counter-row"><span style={{ display: "inline-flex", gap: 12, alignItems: "center" }}><Link href={`/admin/managers/${l.id}`}>{l.username}</Link><span className="ad-muted">Même IP</span><span className="ad-muted">créé le {formatDateTime(l.created_at).slice(0, 8)}</span>{l.banned_at && <Chip tone="bad">Banni</Chip>}</span></div>) : <p className="ad-muted">Aucun autre compte n’a utilisé la même adresse récemment.</p>}
           </Card>
+        </div>
+      </div>
+      <div className="ad-grid-2 ad-section" style={{ gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 1fr)", alignItems: "start" }}>
+        <div className="ad-stack">
+          <div className="ad-grid-2">
+            <Card title="Budget"><div className="ad-counter-row"><b style={{ fontSize: 26, color: Number(finance?.budget ?? 0) < 0 ? "#c4161c" : undefined }}>{formatCompactEuro(Number(finance?.budget ?? 0))}</b>{finance && <Modal size="sm" triggerClassName="ad-btn ad-btn--ghost ad-btn--sm" trigger="Corriger" title="Corriger le budget"><ActionForm action={adjustFinance} submitLabel="Corriger" toast><input type="hidden" name="managerId" value={id} /><input type="hidden" name="kind" value="budget" /><label className="ad-field"><span>Nouveau montant (€)</span><input className="ad-input" type="number" name="value" step="0.01" min="0" defaultValue={Number(finance.budget)} required /></label><label className="ad-field"><span>Motif</span><input className="ad-input" name="reason" required minLength={5} maxLength={300} /></label></ActionForm></Modal>}</div></Card>
+            <Card title="Compte bloqué"><div className="ad-counter-row"><b style={{ fontSize: 26 }}>{formatCompactEuro(Number(finance?.blocked_account ?? 0))}</b>{finance && <Modal size="sm" triggerClassName="ad-btn ad-btn--ghost ad-btn--sm" trigger="Corriger" title="Corriger le compte bloqué"><ActionForm action={adjustFinance} submitLabel="Corriger" toast><input type="hidden" name="managerId" value={id} /><input type="hidden" name="kind" value="blocked" /><label className="ad-field"><span>Nouveau montant (€)</span><input className="ad-input" type="number" name="value" step="0.01" min="0" defaultValue={Number(finance.blocked_account)} required /></label><label className="ad-field"><span>Motif</span><input className="ad-input" name="reason" required minLength={5} maxLength={300} /></label></ActionForm></Modal>}</div></Card>
+          </div>
+          <Card className="ad-team-card" title={<>Équipe {squad ? `· ${squad.name}` : ""}</>} actions={selected && <span className="ad-pager"><Link href={index > 0 ? `?day=${selectable[index - 1].id}` : "#"} aria-label="Journée précédente">‹</Link><b>J{selected.number}{selected.id === liveDay?.id ? " (en cours)" : ""}</b><Link href={index < selectable.length - 1 ? `?day=${selectable[index + 1].id}` : "#"} aria-label="Journée suivante">›</Link></span>}>
+            {squad && members.length ? (
+              <div className="ad-stack">
+                <div className="ad-grid-2"><div className="ad-field"><span>Capitaine</span><div className="ad-note ad-note--info">{captain ? `${captain.first[0]}. ${captain.last}` : "—"}</div></div><div className="ad-field"><span>Bonus</span><div className="ad-note ad-note--info">{bonusCatalogue.find((b) => b.id === play?.bonus_id)?.title ?? "Aucun"}</div></div></div>
+                <div className="ad-grid-2"><div><p className="ad-muted">Titulaires</p>{starters.map(row)}</div><div><p className="ad-muted">Remplaçants</p>{bench.map(row)}</div></div>
+              </div>
+            ) : <p className="ad-empty">{squad ? "Aucune composition pour cette journée." : "Ce manager n’a pas encore créé son équipe."}</p>}
+          </Card>
+        </div>
+        <div className="ad-stack">
           <Card title="Transferts" flush>
             {transfers.length ? transfers.map((t) => (
               <div key={t.id} className="ad-xfer">
-                <div className="ad-xfer-top"><Chip tone={t.kind === "Mercato" ? "info" : "off"}>{t.kind}</Chip><span className="ad-muted">{formatDateTime(t.at)}</span><b className="ad-xfer-amount" style={{ color: t.status === "cancelled" ? "#6b6f76" : t.delta < 0 ? "#c4161c" : "#1b8a2a" }}>{t.status === "cancelled" ? "annulé" : `${t.delta > 0 ? "+" : ""}${formatCompactEuro(t.delta)}`}</b></div>
+                <div className="ad-xfer-top"><Chip tone={t.kind === "Mercato" ? "info" : "off"}>{t.kind}</Chip><span className="ad-muted">{formatDateTime(t.at)}</span><b className="ad-xfer-amount" style={{ color: t.status === "cancelled" ? "#6b6f76" : t.delta < 0 ? "#c4161c" : "#1b8a2a" }}>{t.status === "cancelled" ? "annulé" : `${t.delta > 0 ? "+" : ""}${formatCompactEuro(t.delta)}`}</b>
+                  {t.kind === "Libre" && t.status === "completed" && <ConfirmAction action={cancelFreeTransfer} fields={{ transferId: t.id }} label="Annuler" message={`Annuler ce transfert libre (${name(t.from)} → ${name(t.to)}) ? L’équipe, le budget et les valeurs sont rétablis.`} confirmLabel="Annuler le transfert" />}
+                  {t.kind === "Mercato" && t.status === "pending" && <ConfirmAction action={cancelMercadoOrderAdmin} fields={{ orderId: t.id }} label="Annuler" message={`Annuler cet ordre Mercato (${name(t.from)} → ${name(t.to)}) ?`} confirmLabel="Annuler l’ordre" />}
+                  {t.kind === "Mercato" && t.status === "executed" && <span className="ad-muted" style={{ fontSize: 12 }} title="Un ordre exécuté s’annule avec le retour arrière du Mercato">exécuté</span>}</div>
                 <div className="ad-xfer-body">{name(t.from)} <span className="ad-muted">({formatCompactEuro(t.fromValue)})</span> → {name(t.to)} <span className="ad-muted">({formatCompactEuro(t.toValue)})</span></div>
               </div>
             )) : <p className="ad-empty">Aucun transfert.</p>}

@@ -306,3 +306,13 @@ img.ad-event-ico { object-fit: contain; mix-blend-mode: multiply; }
 .ad-season-create .ad-team-pick { min-height: 40px; font-size: 14px; }
 .ad-season-create .ad-form-actions { justify-content: space-between; }
 .ad-season-create .ad-form-actions .ad-btn { flex: 0 0 calc(50% - 8px); }
+
+/* Manager profile (client, 29 Nov): Profil as tall as "Connexion & sécurité" + "Comptes liés"; Équipe pager right-aligned, centred on the title. */
+.ad-manager-top { align-items: stretch; }
+.ad-manager-top > .ad-card.ad-fill { height: 100%; }
+.ad-manager-side { display: flex; flex-direction: column; }
+.ad-manager-side > .ad-card:last-child { flex: 1; }
+.ad-team-card .ad-card-head { align-items: center; }
+.ad-team-card .ad-card-head .ad-pager { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; }
+.ad-xfer-top { display: flex; align-items: center; gap: 10px; }
+.ad-xfer-top .ad-xfer-amount { margin-left: auto; }

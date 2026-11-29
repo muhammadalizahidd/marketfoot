@@ -10,7 +10,7 @@ import { executeMercado } from "@/services/transfers/mercado-execution-service";
 import type { AdminActionState } from "./actions";
 
 const uuid = z.string().uuid();
-const refresh = () => { for (const path of ["/admin/mercato", "/admin", "/transferts", "/mon-equipe", "/pronostics", "/joueurs"]) revalidatePath(path); };
+const refresh = () => { for (const path of ["/admin/mercato", "/admin", "/transferts", "/mon-equipe", "/pronostics", "/joueurs"]) revalidatePath(path); revalidatePath("/admin/managers", "layout"); };
 const code = (message: string) => message.match(/[A-Z][A-Z_]{5,}/)?.[0];
 const failures: Record<string, string> = {
   MERCADO_ORDERS_MUST_BE_EXECUTED: "Des ordres sont encore en attente : mettez à jour les valeurs avant de dégeler.",
