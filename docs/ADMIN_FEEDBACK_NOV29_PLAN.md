@@ -186,3 +186,30 @@ This **reverses decisions taken in `docs/ADMIN_BUILD_PLAN.md` §3** (conflicts #
 | 6 | Dashboard | Blocked on the frame | 0.5 day once received |
 
 Phases 1–4 can ship before the client answers. Phase 5 starts once questions 4–6 are answered, or with the defaults above if the client agrees.
+
+---
+
+## Status (29 Nov 2026)
+
+Implemented on branch `admin-feedback-nov29`, one commit per phase: 1–3 `6940e2b`, 4 `2a95160`, 5 `bf405a1`. Phase 6 (Dashboard) is still blocked on the Figma frame.
+
+| Check | Baseline | After |
+|---|---|---|
+| `tsc --noEmit` | OK | OK |
+| ESLint `src` + `tests` | 0 errors, 33 warnings | identical (same rules, same files) |
+| `test:rules` | 32/32 | 39/39 (new: golden 321 000 €, weighting, bonuses, flat budget / predictions) |
+| `test:database` | 13/13 | 13/13 |
+
+**Open questions 4–6 used these defaults:**
+- **Bench:** same scale; still counted as Bench primes only.
+- **Subs coming on:** they get the appearance prime × PB.
+- **"Non joué":** editable line, 0 € by default.
+
+**Found and fixed along the way:**
+- The create-season modal was squeezed by a page-header CSS rule.
+- The hosted `admin_edit_resource` lacked `marketfoot_value`: saving the roster of an active season failed. Migration 035 restores it.
+- Choosing "Ajouter un nouveau joueur" with an empty search did nothing.
+
+**Not clicked through:** the trophy image upload. The headless screenshots cannot attach a file, and the first upload creates the first stored Barèmes version.
+
+**Known limitation:** the player-profile per-match prime list recomputes past matches with the current barème. Settled totals (stored) do not change.
