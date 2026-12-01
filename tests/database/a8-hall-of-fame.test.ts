@@ -37,6 +37,15 @@ test.before(async () => {
     select st.id,s.id,s.player_id,s.gamer_id,((abs(hashtext(s.id::text))%60)-15)*5000,0,((abs(hashtext(s.id::text||'g'))%40)-10)*10000,'{}'::jsonb,
            case when abs(hashtext(s.id::text||'r'))%20=0 then now() end
     from matchday_squad_snapshots s join matchday_settlements st on st.matchday_id=s.matchday_id;
+    -- Player value history (decision 1 Dec: joueurs.perfs = each player's own match prime, once per matchday, owned or
+    -- not): one real-value row per player per settlement, plus noise that must not count (reversals, market values).
+    insert into player_value_history(player_id,matchday_id,settlement_id,value_kind,previous_value,next_value,reason)
+    select p.id,st.matchday_id,st.id,'real_value',1000000,1000000+((abs(hashtext(p.id::text||st.id::text))%60)-15)*5000,'matchday_settlement'
+    from players p cross join matchday_settlements st;
+    insert into player_value_history(player_id,matchday_id,settlement_id,value_kind,previous_value,next_value,reason)
+    select h.player_id,h.matchday_id,h.settlement_id,'real_value',h.next_value,h.previous_value,'settlement_reversal' from player_value_history h where abs(hashtext(h.player_id::text))%7=0;
+    insert into player_value_history(player_id,matchday_id,settlement_id,value_kind,previous_value,next_value,reason)
+    select h.player_id,h.matchday_id,h.settlement_id,'marketfoot_value',1000000,9000000,'matchday_settlement' from player_value_history h where h.reason='matchday_settlement' and abs(hashtext(h.player_id::text))%5=0;
     -- Mercato orders (executed / cancelled) and direct transfers (completed / cancelled) selling snapshot players.
     insert into mercado_orders(squad_id,matchday_id,sold_player_id,bought_player_id,submitted_sold_value,submitted_bought_value,submitted_tax,fixed_commission,status)
     select s.squad_id,s.matchday_id,s.player_id,(select id from players where id<>s.player_id order by md5(id::text||s.id::text) limit 1),
@@ -69,7 +78,13 @@ async function referenceEntries(category: Category, scope: Scope, seasonName?: s
   const totals = new Map<string, Entry>();
   const num = (n: number) => (scope === "day" ? n : null);
   const keep = (season: string) => !seasonName || season === seasonName;
-  if (category === "managers.perfs" || category === "managers.banc" || category === "joueurs.perfs") {
+  if (category === "joueurs.perfs") {
+    const rows = await w.q<{ player_id: string; delta: string; number: number; season: string }>(
+      `select h.player_id,h.next_value-h.previous_value delta,d.number,se.name season from player_value_history h
+       join matchday_settlements st on st.id=h.settlement_id join matchdays d on d.id=st.matchday_id join seasons se on se.id=d.season_id
+       where st.status='completed' and h.value_kind='real_value' and h.reason='matchday_settlement'`);
+    for (const row of rows) if (keep(row.season)) add(totals, row.player_id, row.season, num(row.number), Number(row.delta));
+  } else if (category === "managers.perfs" || category === "managers.banc") {
     const rows = await w.q<{ gamer_id: string; player_id: string; gamer_effect: string; normal_effect: string; is_starter: boolean; number: number; season: string }>(
       `select e.gamer_id,e.player_id,e.gamer_effect,e.normal_effect,s.is_starter,d.number,se.name season from settlement_player_effects e
        join matchday_squad_snapshots s on s.id=e.snapshot_id join matchday_settlements st on st.id=e.settlement_id
