@@ -99,3 +99,68 @@ test("A7: the Mercato closing price respects market.valueFloor", async () => {
     assert.equal(await budget(w), before + 995000 - 1010000 - 80800 - 100000);
   } finally { await db.close(); }
 });
+
+test("review: an admin cancel reverses the value effects recorded at transfer time, not the current Barèmes", async () => {
+  const db = await bootDb();
+  try {
+    const w = await seedWorld(db);
+    const { sold, bought } = gk(w);
+    const start = await budget(w);
+    await db.query("select complete_direct_transfer($1,$2,$3,$4,1000000,1000000,100000,$5)", [GAMER, w.day, sold, bought, start - 100000]);
+    const [t] = await w.q<{ id: string; applied_effects: Record<string, number> }>("select id,applied_effects from direct_transfers");
+    assert.deepEqual(Object.fromEntries(Object.entries(t.applied_effects).map(([k, v]) => [k, Number(v)])), { boughtValue: 20000, boughtReal: 10000, soldValue: 20000, soldReal: 10000 });
+    // The admin changes the impacts before cancelling.
+    await activate(db, { market: { directDemandReal: 30000 }, transfers: { impactBuy: 50000, impactSale: 50000 } }, 90);
+    await db.query("select public.admin_cancel_direct_transfer($1,$2)", [ADMIN, t.id]);
+    assert.equal(await value(w, bought), 1000000);
+    assert.equal(await realValue(w, bought), 1000000);
+    assert.equal(await value(w, sold), 1000000);
+    assert.equal(await realValue(w, sold), 1000000);
+    assert.equal(await budget(w), start);
+  } finally { await db.close(); }
+});
+
+test("review: a sale capped by the floor is reversed by the amount actually applied; legacy rows use the old literals", async () => {
+  const db = await bootDb();
+  try {
+    const w = await seedWorld(db);
+    const { sold, bought } = gk(w);
+    await activate(db, { market: { valueFloor: 990000 } }, 91);
+    const start = await budget(w);
+    await db.query("select complete_direct_transfer($1,$2,$3,$4,1000000,1000000,100000,$5)", [GAMER, w.day, sold, bought, start - 100000]);
+    assert.equal(await value(w, sold), 990000, "capped at the floor: only 10 000 applied");
+    const [t] = await w.q<{ id: string }>("select id from direct_transfers");
+    await db.query("select public.admin_cancel_direct_transfer($1,$2)", [ADMIN, t.id]);
+    assert.equal(await value(w, sold), 1000000, "the reversal adds back 10 000, not the full 20 000 impact");
+
+    // A row written before A7 has no applied_effects: reversed with the 20 000 / 10 000 literals.
+    await activate(db, {}, 92);
+    const now = await budget(w);
+    await db.query("select complete_direct_transfer($1,$2,$3,$4,1000000,1000000,100000,$5)", [GAMER, w.day, sold, bought, now - 100000]);
+    await db.query("update direct_transfers set applied_effects=null where status='completed'");
+    await activate(db, { transfers: { impactBuy: 70000, impactSale: 70000 } }, 93);
+    const [legacy] = await w.q<{ id: string }>("select id from direct_transfers where status='completed'");
+    await db.query("select public.admin_cancel_direct_transfer($1,$2)", [ADMIN, legacy.id]);
+    assert.equal(await value(w, bought), 1000000);
+    assert.equal(await value(w, sold), 1000000);
+  } finally { await db.close(); }
+});
+
+test("review: the database still refuses a MarketFoot value below market.valueFloor", async () => {
+  const db = await bootDb();
+  try {
+    const w = await seedWorld(db);
+    const { bought } = gk(w);
+    const [club] = await w.q<{ id: string }>("select club_id id from players where id=$1", [bought]);
+    const insert = (v: number) => db.query("insert into players(club_id,first_name,last_name,position,vm_value,marketfoot_value,real_value) values($1,'F','Floor','GK',$2,$2,$2)", [club.id, v]);
+    await assert.rejects(() => insert(499999), /VALUE_BELOW_FLOOR/);
+    await assert.rejects(() => db.query("update players set marketfoot_value=400000 where id=$1", [bought]), /VALUE_BELOW_FLOOR/);
+    await activate(db, { market: { valueFloor: 300000 } }, 94);
+    await insert(350000);
+    await db.query("update players set marketfoot_value=400000 where id=$1", [bought]);
+    await activate(db, { market: { valueFloor: 600000 } }, 95);
+    await db.query("update players set marketfoot_value=450000 where id=$1", [bought]);
+    assert.equal(await value(w, bought), 450000, "a value below a raised floor may still rise");
+    await assert.rejects(() => db.query("update players set marketfoot_value=420000 where id=$1", [bought]), /VALUE_BELOW_FLOOR/);
+  } finally { await db.close(); }
+});

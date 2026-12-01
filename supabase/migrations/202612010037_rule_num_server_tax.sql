@@ -11,7 +11,10 @@
 --  * New keys: market.valueFloor (500 000) and market.directDemandReal (10 000). The MarketFoot-value demand effect of a
 --    free transfer is transfers.impactBuy / transfers.impactSale (20 000, the Figma "Impacts" card), which already drives
 --    the Mercato step (impact × mercadoSharePct); it is now read here instead of the 20 000 literal.
---  * The starting budget is the flat budget.initial (client, 29 Nov: 100 M€) instead of the PRD §5.1 formula.
+--  * The starting budget of new and reset managers is the flat budget.initial (client, 29 Nov: 100 M€) instead of the
+--    PRD §5.1 formula. Existing gamer_finances rows are not changed (no data migration).
+--  * A trigger replaces the fixed 500 000 column check with market.valueFloor; direct_transfers.applied_effects records
+--    the value effects of a free transfer so an admin cancel reverses exactly what was applied.
 -- Every function below starts from its latest definition (noted per function) and only swaps literals / adds checks.
 
 -- ── Barèmes reader ────────────────────────────────────────────────────────────────────────────────
@@ -68,7 +71,9 @@ end; $$;
 revoke all on function public.rule_num(text), public.transfer_tax(numeric, boolean, integer) from public;
 grant execute on function public.rule_default(text), public.rule_num(text), public.transfer_tax(numeric, boolean, integer) to service_role;
 
--- The value floor is a Barèmes value now; the column keeps a non-negative guard and the functions apply the floor.
+-- The value floor is a Barèmes value now, so the fixed ">= 500 000" column check cannot stay (an admin may lower the floor).
+-- A trigger keeps a database-level floor instead: a new player, or a MarketFoot value that goes down, must stay at or above
+-- market.valueFloor. A value already below a raised floor may still rise. Schema change only; no row is modified.
 alter table public.players drop constraint if exists players_marketfoot_value_check;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'players_marketfoot_value_nonnegative' and conrelid = 'public.players'::regclass) then
@@ -76,11 +81,28 @@ do $$ begin
   end if;
 end $$;
 
+create or replace function public.enforce_player_value_floor()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (tg_op = 'INSERT' or new.marketfoot_value < old.marketfoot_value) and new.marketfoot_value < public.rule_num('market.valueFloor') then
+    raise exception 'VALUE_BELOW_FLOOR';
+  end if;
+  return new;
+end; $$;
+revoke all on function public.enforce_player_value_floor() from public;
+drop trigger if exists players_value_floor on public.players;
+create trigger players_value_floor before insert or update of marketfoot_value on public.players
+  for each row execute function public.enforce_player_value_floor();
+
+-- The value effects a free transfer actually applied (after the floor), so an admin cancel reverses exactly those amounts
+-- even if the Barèmes changed in between. Older rows have none and are reversed with the amounts in force before A7.
+alter table public.direct_transfers add column if not exists applied_effects jsonb;
+
 -- ── Free transfer (latest: 202611080025_admin_operations.sql) ─────────────────────────────────────
 create or replace function public.complete_direct_transfer(p_gamer_id uuid,p_matchday_id uuid,p_sold_player_id uuid,p_bought_player_id uuid,p_sold_value numeric,p_bought_value numeric,p_tax numeric,p_resulting_budget numeric)
 returns uuid language plpgsql security definer set search_path='' as $$
 declare v_squad uuid; v_id uuid; v_budget numeric; v_sold public.players%rowtype; v_bought public.players%rowtype; v_member public.squad_members%rowtype; v_next numeric;
-  v_number integer; v_tax numeric; v_floor numeric; v_buy numeric; v_sale numeric; v_real numeric;
+  v_number integer; v_tax numeric; v_floor numeric; v_buy numeric; v_sale numeric; v_real numeric; v_effects jsonb;
 begin
   select id into v_squad from public.squads where gamer_id=p_gamer_id for update;
   perform public.assert_transfer_allowed(v_squad,p_matchday_id,p_sold_player_id,p_bought_player_id,'open');
@@ -95,10 +117,14 @@ begin
   if v_next<0 and (v_budget>=0 or v_next<=v_budget) then raise exception 'INSUFFICIENT_BUDGET'; end if;
   v_floor:=public.rule_num('market.valueFloor'); v_buy:=public.rule_num('transfers.impactBuy'); v_sale:=public.rule_num('transfers.impactSale'); v_real:=public.rule_num('market.directDemandReal');
   select * into v_member from public.squad_members where squad_id=v_squad and player_id=p_sold_player_id;
+  -- Amounts actually applied (the sale is capped by the floor and by a zero real value); stored for an exact reversal.
+  v_effects:=jsonb_build_object('boughtValue',v_buy,'boughtReal',v_real,
+    'soldValue',case when v_member.is_initial then 0 else v_sold.marketfoot_value-greatest(v_floor,v_sold.marketfoot_value-v_sale) end,
+    'soldReal',case when v_member.is_initial then 0 else v_sold.real_value-greatest(0,v_sold.real_value-v_real) end);
   delete from public.squad_members where squad_id=v_squad and player_id=p_sold_player_id;
   insert into public.squad_members(squad_id,player_id,acquired_value,is_starter,is_captain,is_initial) values(v_squad,p_bought_player_id,p_bought_value,v_member.is_starter,false,false);
   update public.gamer_finances set budget=v_next,updated_at=now() where gamer_id=p_gamer_id;
-  insert into public.direct_transfers(squad_id,matchday_id,sold_player_id,bought_player_id,sold_value,bought_value,tax,before_member,sale_applied) values(v_squad,p_matchday_id,p_sold_player_id,p_bought_player_id,p_sold_value,p_bought_value,v_tax,to_jsonb(v_member),not v_member.is_initial) returning id into v_id;
+  insert into public.direct_transfers(squad_id,matchday_id,sold_player_id,bought_player_id,sold_value,bought_value,tax,before_member,sale_applied,applied_effects) values(v_squad,p_matchday_id,p_sold_player_id,p_bought_player_id,p_sold_value,p_bought_value,v_tax,to_jsonb(v_member),not v_member.is_initial,v_effects) returning id into v_id;
   update public.players set marketfoot_value=marketfoot_value+v_buy,real_value=real_value+v_real where id=p_bought_player_id;
   insert into public.player_value_history(player_id,matchday_id,value_kind,previous_value,next_value,reason) values(p_bought_player_id,p_matchday_id,'marketfoot_value',v_bought.marketfoot_value,v_bought.marketfoot_value+v_buy,'direct_purchase'),(p_bought_player_id,p_matchday_id,'real_value',v_bought.real_value,v_bought.real_value+v_real,'direct_purchase');
   if not v_member.is_initial then
@@ -176,11 +202,11 @@ revoke all on function public.commit_mercado_run(uuid,uuid,jsonb,jsonb) from pub
 grant execute on function public.commit_mercado_run(uuid,uuid,jsonb,jsonb) to service_role;
 
 -- ── Free-transfer cancel (latest: 202611080025_admin_operations.sql) ──────────────────────────────
--- Reverses with the current Barèmes amounts (same as the effect applied unless the Barèmes changed in between).
+-- Reverses the amounts recorded in applied_effects; rows written before A7 have none and used the 20 000 / 10 000 literals.
 create or replace function public.admin_cancel_direct_transfer(p_actor uuid, p_transfer uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 declare v_t public.direct_transfers%rowtype; v_gamer uuid; v_bought public.squad_members%rowtype; v_delta numeric; v_budget numeric; v_value public.players%rowtype;
-  v_floor numeric; v_buy numeric; v_sale numeric; v_real numeric;
+  v_floor numeric; v_buy numeric; v_buy_real numeric; v_sale numeric; v_sale_real numeric;
 begin
   if not exists (select 1 from public.profiles where id = p_actor and role = 'admin') then raise exception 'ADMIN_REQUIRED'; end if;
   select * into v_t from public.direct_transfers where id = p_transfer for update;
@@ -194,17 +220,21 @@ begin
   v_delta := v_t.sold_value - v_t.bought_value - v_t.tax;
   select budget into v_budget from public.gamer_finances where gamer_id = v_gamer for update;
   if v_budget - v_delta < 0 then raise exception 'INSUFFICIENT_BUDGET_TO_REVERSE'; end if;
-  v_floor := public.rule_num('market.valueFloor'); v_buy := public.rule_num('transfers.impactBuy'); v_sale := public.rule_num('transfers.impactSale'); v_real := public.rule_num('market.directDemandReal');
+  v_floor := public.rule_num('market.valueFloor');
+  v_buy := coalesce((v_t.applied_effects ->> 'boughtValue')::numeric, 20000);
+  v_buy_real := coalesce((v_t.applied_effects ->> 'boughtReal')::numeric, 10000);
+  v_sale := coalesce((v_t.applied_effects ->> 'soldValue')::numeric, 20000);
+  v_sale_real := coalesce((v_t.applied_effects ->> 'soldReal')::numeric, 10000);
   delete from public.squad_members where squad_id = v_t.squad_id and player_id = v_t.bought_player_id;
   insert into public.squad_members (squad_id, player_id, acquired_value, is_starter, is_captain, is_initial)
     values (v_t.squad_id, v_t.sold_player_id, coalesce((v_t.before_member ->> 'acquired_value')::numeric, v_t.sold_value), v_bought.is_starter, v_bought.is_captain, coalesce((v_t.before_member ->> 'is_initial')::boolean, false));
   update public.gamer_finances set budget = budget - v_delta, updated_at = now() where gamer_id = v_gamer;
   select * into v_value from public.players where id = v_t.bought_player_id for update;
-  update public.players set marketfoot_value = greatest(v_floor, marketfoot_value - v_buy), real_value = greatest(0, real_value - v_real) where id = v_t.bought_player_id;
+  update public.players set marketfoot_value = greatest(v_floor, marketfoot_value - v_buy), real_value = greatest(0, real_value - v_buy_real) where id = v_t.bought_player_id;
   insert into public.player_value_history (player_id, matchday_id, value_kind, previous_value, next_value, reason) values (v_t.bought_player_id, v_t.matchday_id, 'marketfoot_value', v_value.marketfoot_value, greatest(v_floor, v_value.marketfoot_value - v_buy), 'direct_purchase_reversal');
   if coalesce(v_t.sale_applied, false) then
     select * into v_value from public.players where id = v_t.sold_player_id for update;
-    update public.players set marketfoot_value = marketfoot_value + v_sale, real_value = real_value + v_real where id = v_t.sold_player_id;
+    update public.players set marketfoot_value = marketfoot_value + v_sale, real_value = real_value + v_sale_real where id = v_t.sold_player_id;
     insert into public.player_value_history (player_id, matchday_id, value_kind, previous_value, next_value, reason) values (v_t.sold_player_id, v_t.matchday_id, 'marketfoot_value', v_value.marketfoot_value, v_value.marketfoot_value + v_sale, 'direct_sale_reversal');
   end if;
   insert into public.financial_ledger (gamer_id, matchday_id, event_type, budget_delta, locked_account_delta, idempotency_key, metadata)
@@ -262,19 +292,6 @@ begin
 end; $$;
 revoke all on function public.provision_initial_finance(uuid) from public;
 
--- Managers provisioned with the old formula who never built a squad would be refused by create_initial_squad
--- (INITIAL_BUDGET_MISMATCH: the app sends the flat amount). Align them once, with a ledger entry; idempotent by key.
-with stale as (
-  select f.gamer_id, f.budget as old_budget, public.initial_budget_value() as new_budget
-    from public.gamer_finances f
-   where not exists (select 1 from public.squads s join public.squad_members sm on sm.squad_id = s.id where s.gamer_id = f.gamer_id)
-     and not exists (select 1 from public.financial_ledger l where l.gamer_id = f.gamer_id and l.event_type <> 'initial_allocation')
-     and f.budget <> public.initial_budget_value()
-), ledger as (
-  insert into public.financial_ledger (gamer_id, event_type, budget_delta, locked_account_delta, idempotency_key, metadata)
-  select gamer_id, 'initial_allocation_adjustment', new_budget - old_budget, 0, 'initial-allocation-flat:' || gamer_id, jsonb_build_object('previous', old_budget, 'rule', 'budget.initial')
-    from stale
-  on conflict (idempotency_key) do nothing
-  returning gamer_id, budget_delta
-)
-update public.gamer_finances f set budget = f.budget + ledger.budget_delta, updated_at = now() from ledger where ledger.gamer_id = f.gamer_id;
+-- No existing row is re-based: create_initial_squad checks the squad against the budget stored in gamer_finances and
+-- onboarding sends that stored amount, so managers provisioned (or reset) with the old formula keep their budget. Moving
+-- existing accounts to 100 M€ is a client decision that changes the rankings; it is deliberately not done here.

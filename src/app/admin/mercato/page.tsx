@@ -5,6 +5,8 @@ import { getJerseyImage } from "@/lib/jersey-map";
 import { one } from "@/lib/supabase/relation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { cancelFreeTransfer, cancelMercadoOrderAdmin, extendMercato, freezeMercato, openMercato, reopenMercato, rollbackMercato, thawSite, updateMercatoValues } from "@/features/admin/mercato-actions";
+import { applyMercadoClosingPrice } from "@/rules";
+import { ensureRulesSettings } from "@/services/rules-settings";
 import { buildMercadoReview } from "@/services/transfers/mercado-execution-service";
 
 const PER_PAGE = 10;
@@ -123,6 +125,7 @@ async function valueRows(db: Db, matchdayId: string, stage: string): Promise<{ e
     db.from("squad_members").select("squad_id,player_id,is_initial").in("squad_id", [...new Set((orders ?? []).map((o) => o.squad_id))]),
     db.from("player_value_history").select("player_id,previous_value,next_value,created_at").eq("matchday_id", matchdayId).eq("reason", "mercado_demand").order("created_at"),
   ]);
+  await ensureRulesSettings(); // market.valueFloor for the closing-value preview
   let preview: Awaited<ReturnType<typeof buildMercadoReview>>["values"] | null = null;
   if (stage === "frozen") { try { preview = (await buildMercadoReview(matchdayId)).values; } catch (error) { return { error: error instanceof Error ? error.message : "La revue est indisponible." }; } }
   const list = (players ?? []).map((p) => {
@@ -132,7 +135,7 @@ async function valueRows(db: Db, matchdayId: string, stage: string): Promise<{ e
     const hist = (history ?? []).find((h) => h.player_id === p.id);
     const view = preview?.find((v) => v.playerId === p.id);
     const before = view ? view.beforeValue : hist ? Number(hist.previous_value) : Number(p.marketfoot_value);
-    const after = hist ? Number(hist.next_value) : Math.max(500000, before + (view?.delta ?? 0));
+    const after = hist ? Number(hist.next_value) : applyMercadoClosingPrice(before, view?.delta ?? 0);
     return { id: p.id, name: `${p.first_name?.[0] ?? ""}. ${(p as unknown as { last_name: string }).last_name}`.trim(), club: one(p.clubs)?.name ?? "", before, purchases: view?.purchases ?? bought, sales: view?.sales ?? soldOrders.length - initialSales, initial: initialSales, delta: after - before, after };
   });
   return { list: list.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)) };
