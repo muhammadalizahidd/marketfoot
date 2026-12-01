@@ -13,7 +13,7 @@ type MercadoOrderInput = { squadId: string; matchdayId: string; matchdayNumber: 
 export async function submitMercadoOrder(input: MercadoOrderInput) {
   let result = await attempt(input, false);
   if (!result.ok && result.code === "STALE_ORDER") result = await attempt(input, true);
-  if (!result.ok && result.code === "STALE_ORDER") throw new Error("Impossible d’enregistrer l’ordre Mercado.");
+  if (!result.ok && result.code === "STALE_ORDER") throw new Error("Impossible d’enregistrer l’ordre Mercato.");
   return result;
 }
 
@@ -28,7 +28,7 @@ async function attempt(input: MercadoOrderInput, fresh: boolean) {
     p_gamer: squad.gamer_id, p_day: input.matchdayId, p_sold: input.soldPlayerId, p_bought: input.boughtPlayerId,
     p_sold_value: input.soldValue, p_bought_value: input.boughtValue, p_tax: decision.value.tax, p_commission: decision.value.fixedCommission,
   });
-  if (error?.message?.includes("STALE_ORDER")) return { ok: false as const, code: "STALE_ORDER" as const, message: "Impossible d’enregistrer l’ordre Mercado." };
-  if (error) throw new Error("Impossible d’enregistrer l’ordre Mercado.");
+  if (error?.message?.includes("STALE_ORDER")) return { ok: false as const, code: "STALE_ORDER" as const, message: "Impossible d’enregistrer l’ordre Mercato." };
+  if (error) throw new Error("Impossible d’enregistrer l’ordre Mercato.");
   return { ok: true as const, value: { orderId: data, ...decision.value } };
 }
