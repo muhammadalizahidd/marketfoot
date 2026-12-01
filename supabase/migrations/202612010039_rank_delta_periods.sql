@@ -11,6 +11,10 @@
 --                  which is what the "Journée" view shows today).
 --     - no anchor or no previous (first settled matchday of the season or of a half) -> prev_rank null (no arrow).
 --   Anchoring on settled matchdays also fixes the arrows vanishing when p_day is the open (unsettled) matchday.
+--   This anchoring applies to the settlement-driven metrics (general, primes, predictions, bench). The
+--   live metric 'speculation' (completed transfers of the open matchday count immediately) compares with
+--   p_day - 1 inside the same window instead ('day': matchday p_day - 1; 'first'/'second': through
+--   hi - 1, null on the first matchday of the half; 'all': null at matchday 1).
 -- * Palmarès (honours): ranking_honours_prev() gives the honours rank as of the latest completed settlement.
 -- Signatures, return types and grants are unchanged; ranking_honours_prev is internal (no grant).
 
@@ -171,8 +175,16 @@ with now_rows as (
   select case when p_period = 'day' then (select max(st.number) from settled st where st.number = p_day)
               else (select max(st.number) from settled st, win w where st.number between w.lo and w.hi) end n
 ), prev_day as (
-  select case when p_period = 'day' then (select max(st.number) from settled st where st.number < (select n from anchor))
-              else (select max(st.number) from settled st, win w where st.number >= w.lo and st.number < (select n from anchor)) end n
+  select case
+    -- Live metric: speculation counts completed transfers of every matchday up to p_day, settled or not,
+    -- so the "now" ranking already moves during the open matchday. Compare strictly with p_day - 1
+    -- inside the same window; anchoring on settled matchdays would shift the comparison point back.
+    when p_metric = 'speculation' and p_period = 'day' then nullif(greatest(p_day - 1, 0), 0)
+    when p_metric = 'speculation' then (select case when w.hi - 1 >= w.lo then w.hi - 1 end from win w)
+    -- Settlement-driven metrics only change when a matchday is settled: compare the latest settled state
+    -- with the previous settled state inside the window (equal to p_day - 1 when p_day is settled).
+    when p_period = 'day' then (select max(st.number) from settled st where st.number < (select n from anchor))
+    else (select max(st.number) from settled st, win w where st.number >= w.lo and st.number < (select n from anchor)) end n
 ), before_rows as (
   select b.gamer_id, b.rank from public.ranking_core(p_season, p_metric, p_period, (select n from prev_day)) b
   where p_metric <> 'honours' and (select n from prev_day) is not null

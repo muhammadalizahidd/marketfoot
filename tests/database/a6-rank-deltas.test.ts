@@ -81,6 +81,24 @@ test("rank deltas per period and for Palmarès", async () => {
     assert.deepEqual(deltas(await read("primes", "day", 1)), [null, null, null]);
     assert.deepEqual(deltas(await read("primes", "day", 19)), [null, null, null]); // unsettled day
 
+    // Spéculation is live: completed transfers of the open J19 count now, so the comparison point is p_day - 1
+    // (J18), not the settled matchday before the latest settled one. Net gains: C +10 on J2, A +100 and C +5 on
+    // J18, B +50 and C -20 on J19 (open).
+    let key = 0;
+    for (const [gamer, number, gain] of [[C, 2, 10], [A, 18, 100], [C, 18, 5], [B, 19, 50], [C, 19, -20]] as const) {
+      await db.query("insert into financial_ledger(gamer_id,matchday_id,event_type,budget_delta,locked_account_delta,idempotency_key,metadata) values($1,$2,'mercado_execution',0,0,$3,$4::jsonb)",
+        [gamer, days[number], `a6-spec-${++key}`, JSON.stringify({ soldValue: 1000 + gain, boughtValue: 1000 })]);
+    }
+    r = await read("speculation", "all", 19); // through J18 A100 C15 B0 (A1 C2 B3) -> through J19 A100 B50 C-5
+    assert.deepEqual(ranks(r), [1, 2, 3]);
+    assert.deepEqual(deltas(r), [0, 1, -1]);
+    r = await read("speculation", "day", 19); // J18 alone A100 C5 B0 (A1 C2 B3) -> J19 alone B50 A0 C-20
+    assert.deepEqual(ranks(r), [2, 1, 3]);
+    assert.deepEqual(deltas(r), [-1, 2, -1]);
+    assert.deepEqual(deltas(await read("speculation", "second", 19)), [0, 1, -1]); // J18 A100 C5 B0 -> A100 B50 C-15
+    assert.deepEqual(deltas(await read("speculation", "second", 18)), [null, null, null]);
+    assert.deepEqual(deltas(await read("speculation", "all", 1)), [null, null, null]);
+
     // Palmarès: previous rank = honours as they stood before the latest settlement (J18 at 12:40).
     await db.query("insert into gamer_honours(gamer_id,season_id,category,rank,points,awarded_at) values($1,$4,'matchday_primes',1,30,'2026-09-01T12:15Z'),($2,$4,'matchday_predictions',1,20,'2026-09-01T12:15Z'),($3,$4,'overall',1,100,'2026-09-01T13:00Z')", [C, A, B, season]);
     r = await read("honours", "all", 18); // now B100 C30 A20; before C30 A20 (B had none)
