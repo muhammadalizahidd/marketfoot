@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import Link from "next/link";
 import { Bench, DisplayModeSwitch, Pitch, PlayerCard, type DisplayMode, type PitchPlayer } from "@/components/team/pitch";
 import { SheetBackdrop, TeamTabs } from "@/components/team/team-tabs";
 import { HelpTip } from "@/components/team/help-tip";
@@ -64,7 +65,18 @@ export type MercadoOrderView = {
   status: string;
   sold: string;
   bought: string;
+  soldId?: string;
+  boughtId?: string;
 };
+
+/** Frozen-player hover (Figma "Hover player no transfert"). */
+const FROZEN_HINT = "Ton joueur est gelé, tu ne peux pas le transférer durant cette période.";
+
+/** PRD §26.1: player names outside selection rows open the full player profile. */
+function PlayerLink({ id, name, className }: { id?: string; name: string; className?: string }) {
+  if (!id) return <span className={className}>{name}</span>;
+  return <Link href={`/joueurs?player=${id}`} className={className ? `${className} tm-name-link` : "tm-name-link"} title={`Voir le profil de ${name}`}>{name}</Link>;
+}
 
 const formation: Record<string, number> = { FW: 3, MF: 3, DF: 4, GK: 1 };
 const positionOrder = ["FW", "MF", "DF", "GK"];
@@ -148,6 +160,7 @@ export function TransferManager({
   const isBudgetSufficient = budgetAfterTransfer >= 0 || (currentBudget < 0 && budgetAfterTransfer > currentBudget);
   const quotaLimit = marketfootRulesConfig.transfers.quotaPerMatchday; // 4
   const isQuotaReached = transfersAlreadyMade >= quotaLimit;
+  const quotaReachedText = `Tu as utilisé tes ${quotaLimit} transferts pour cette journée. Tu pourras de nouveau transférer après la prochaine journée.`;
 
   const canSubmit = Boolean(
     mode &&
@@ -223,7 +236,7 @@ export function TransferManager({
           isCaptain: member.isCaptain,
           frozen: member.frozen,
         };
-    return <PlayerCard key={key} player={shown} position={position} mode={displayMode} state={{ selected: isSelected }} disabled={member.frozen} onSelect={() => handleSlotClick(member)} onOpenPlayer={() => setSelectedPlayerForModal({ id: member.id, name: member.name, position: member.position, club: member.clubName ?? "", clubId: member.clubId, value: member.value, owned: true })} />;
+    return <PlayerCard key={key} player={shown} position={position} mode={displayMode} state={{ selected: isSelected }} disabled={member.frozen} frozenHint={FROZEN_HINT} onSelect={() => handleSlotClick(member)} onOpenPlayer={() => setSelectedPlayerForModal({ id: member.id, name: member.name, position: member.position, club: member.clubName ?? "", clubId: member.clubId, value: member.value, owned: true })} />;
   };
 
   const pitchRows = positionOrder.map((position) => {
@@ -266,13 +279,17 @@ export function TransferManager({
             Transferts
             <HelpTip text={mode === "mercado" ? "La période de mercato est ouverte : clique sur « Ajouter un transfert » pour placer un ordre (4 maximum) avant la fermeture." : "Choisis le joueur à remplacer puis sélectionne un joueur au même poste. Tu as droit à 4 transferts entre chaque journée, mercato compris."} />
           </h2>
-          <span className="tm-badge">{transfersAlreadyMade}/{quotaLimit}</span>
+          <HelpTip className="tm-help--end" text={isQuotaReached ? quotaReachedText : `${transfersAlreadyMade} transfert${transfersAlreadyMade > 1 ? "s" : ""} sur ${quotaLimit} utilisé${transfersAlreadyMade > 1 ? "s" : ""} pour cette journée, mercato compris.`}>
+            <span className="tm-badge">{transfersAlreadyMade}/{quotaLimit}</span>
+          </HelpTip>
         </header>
         <div className="tm-panel-quota" aria-hidden="true">
           {Array.from({ length: quotaLimit }).map((_, i) => (
             <div key={i} className={`transfer-segment ${i < transfersAlreadyMade ? "is-active" : ""}`} />
           ))}
         </div>
+        {/* PRD §26.1: transfer-limit message once the 4-transfer quota is spent. */}
+        {mode && isQuotaReached && <div className="tm-alert tm-alert--info tm-quota-note" role="status">{quotaReachedText}</div>}
 
         {/* Scrollable Form Body */}
         <div className="transfer-drawer-body">
@@ -290,7 +307,7 @@ export function TransferManager({
                     alt=""
                     className="transfer-slot-jersey"
                   />
-                  <span className="transfer-slot-name">{initialSurname(soldPlayer.name)}</span>
+                  <PlayerLink id={soldPlayer.id} name={initialSurname(soldPlayer.name)} className="transfer-slot-name" />
                 </div>
                 <div className="dashed-slot-right">
                   <span className="transfer-slot-price">{formatCompactEuro(soldPlayer.value)}</span>
@@ -327,7 +344,7 @@ export function TransferManager({
                     alt=""
                     className="transfer-slot-jersey"
                   />
-                  <span className="transfer-slot-name">{initialSurname(boughtPlayer.name)}</span>
+                  <PlayerLink id={boughtPlayer.id} name={initialSurname(boughtPlayer.name)} className="transfer-slot-name" />
                 </div>
                 <div className="dashed-slot-right">
                   <span className="transfer-slot-price">{formatCompactEuro(boughtPlayer.value)}</span>
@@ -482,18 +499,18 @@ export function TransferManager({
             </div>
           </div>
 
-          {/* Mercado Orders History (if applicable) */}
+          {/* Mercato orders history (if applicable) */}
           {orders.length > 0 && (
             <div className="transfer-step-card">
               <div className="step-card-header">
                 <span className="step-circle">📋</span>
-                <span className="step-title">Ordres Mercado en attente ({orders.length})</span>
+                <span className="step-title">Ordres Mercato en attente ({orders.length})</span>
               </div>
               <div className="orders-list-mini">
                 {orders.map((o) => (
                   <div key={o.id} className="order-row-mini">
                     <span className="order-text">
-                      <b>{o.sold}</b> → <b>{o.bought}</b>
+                      <b><PlayerLink id={o.soldId} name={o.sold} /></b> → <b><PlayerLink id={o.boughtId} name={o.bought} /></b>
                     </span>
                     {o.status === "pending" && (
                       <form action={cancelAction}>
@@ -544,7 +561,7 @@ export function TransferManager({
                 : !isBudgetSufficient
                 ? "Budget insuffisant"
                 : mode === "mercado"
-                ? "Ajouter un ordre Mercado"
+                ? "Ajouter un ordre Mercato"
                 : "Valider"}
             </button>
           </form>

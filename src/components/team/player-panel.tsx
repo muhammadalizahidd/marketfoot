@@ -42,7 +42,7 @@ export function PlayerPanel({ player, onClose, closeHref, quick: initial }: { pl
         {closeHref ? <Link href={closeHref} aria-label="Fermer" className="tm-player-close">{closeIcon}</Link> : <button type="button" className="tm-player-close" onClick={onClose} aria-label="Fermer">{closeIcon}</button>}
         <div className="tm-player-id">
           {firstName && <span>{firstName}</span>}
-          <h2>{lastName.toUpperCase()}</h2>
+          <h2><Link href={`/joueurs?player=${player.id}`} className="tm-name-link" title={`Voir le profil de ${player.name}`}>{lastName.toUpperCase()}</Link></h2>
           <strong>{mEuro(player.value)}</strong>
         </div>
       </header>
