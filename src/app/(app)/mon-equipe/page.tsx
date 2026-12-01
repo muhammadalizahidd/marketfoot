@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { isTeamFrozen } from "@/rules/freeze";
 import { one } from "@/lib/supabase/relation";
 import { getCurrentUserId } from "@/lib/auth/session";
-import { getMySquad } from "@/data/repositories/squad-repository";
+import { getMySquad, getPendingActivationNumber } from "@/data/repositories/squad-repository";
 import { getSquadCounts } from "@/data/repositories/squad-counts-repository";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { LineupManager, type SquadMemberView } from "@/features/squad/lineup-manager";
@@ -21,11 +21,12 @@ export default async function MyTeamPage({ searchParams }: { searchParams: Promi
   if (!squad) return <main className="app-page"><section className="empty-state"><h1>Votre équipe n’est pas encore créée</h1><p>Composez votre effectif de 19 joueurs pour commencer.</p><Link className="primary-action" href="/onboarding">Créer mon équipe</Link></section></main>;
   const db = createSupabaseAdminClient();
   const playerIds = (squad.squad_members ?? []).map((m) => m.player_id);
-  const [{ data: current }, counts, { data: lastRun }, { data: valueRows }] = await Promise.all([
+  const [{ data: current }, counts, { data: lastRun }, { data: valueRows }, pendingActivation] = await Promise.all([
     db.from("matchdays").select("id").in("status", ["open", "mercado"]).order("number").limit(1).maybeSingle(),
     getSquadCounts(playerIds),
     db.from("mercado_runs").select("executed_at").eq("status", "completed").not("executed_at", "is", null).order("executed_at", { ascending: false }).limit(1).maybeSingle(),
     playerIds.length ? db.from("player_value_history").select("player_id,previous_value,created_at").eq("value_kind", "marketfoot_value").in("player_id", playerIds).order("created_at") : Promise.resolve({ data: [] as { player_id: string; previous_value: number | string; created_at: string }[] }),
+    getPendingActivationNumber(squad.activation_matchday_id),
   ]);
   // Value changes per player: the value "since" a date is the value before the first change after that date.
   const valueHistory = new Map<string, { at: string; before: number }[]>();
@@ -46,5 +47,5 @@ export default async function MyTeamPage({ searchParams }: { searchParams: Promi
   };
   const frozen = new Set((fixtures ?? []).filter((m) => isTeamFrozen(new Date(m.kickoff_at), new Date())).flatMap((m) => [m.home_club_id, m.away_club_id]));
   const members: SquadMemberView[] = (squad.squad_members ?? []).map((m) => ({ id: m.player_id, name: `${one(m.players)?.first_name ?? ""} ${one(m.players)?.last_name ?? ""}`.trim(), position: one(m.players)?.position ?? "—", value: Number(one(m.players)?.marketfoot_value ?? m.acquired_value), isStarter: m.is_starter, isCaptain: m.is_captain, frozen: frozen.has(one(m.players)?.club_id ?? ""), clubName: one(one(m.players)?.clubs)?.name ?? "", clubId: one(m.players)?.club_id ?? undefined, acquiredValue: Number(m.acquired_value), owners: counts.get(m.player_id)?.squads, starters: counts.get(m.player_id)?.starters, valueHistory: valueHistory.get(m.player_id) ?? [] }));
-  return <main className="app-page" style={{ padding: 0 }}><LineupManager activeTab={active} members={members} matchdayId={current?.id ?? null} bonus={bonus} lastMercatoAt={lastRun?.executed_at ?? null}/></main>;
+  return <main className="app-page" style={{ padding: 0 }}>{pendingActivation !== null && <p className="tm-notice" role="status">Ton équipe jouera à partir de la journée {pendingActivation}</p>}<LineupManager activeTab={active} members={members} matchdayId={current?.id ?? null} bonus={bonus} lastMercatoAt={lastRun?.executed_at ?? null}/></main>;
 }
