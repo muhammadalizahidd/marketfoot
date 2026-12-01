@@ -11,7 +11,7 @@ import { ProfileTabs, type ProfileTab } from "@/features/profile/profile-tabs";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Profil" };
-type Search = { open?: string; tab?: string; season?: string; day?: string; period?: string; sort?: string; dir?: string };
+type Search = { open?: string; tab?: string; season?: string; day?: string; period?: string; sort?: string; dir?: string; q?: string };
 
 export default async function GamerProfilePage({ params, searchParams }: { params: Promise<{ gamerId: string }>; searchParams: Promise<Search> }) {
   const { gamerId } = await params;
@@ -26,10 +26,18 @@ export default async function GamerProfilePage({ params, searchParams }: { param
   const friendCount = owner ? await getFriendCount(gamerId) : undefined;
   // Mobile header (Figma "Manager form"): avatar, #rank, Effectif and Budget tiles. Hidden on desktop, where the sidebar shows them.
   const admin = createSupabaseAdminClient();
-  const [{ data: heroProfile }, { data: heroFinance }] = await Promise.all([
+  const [{ data: heroProfile }, { data: heroFinance }, { data: allSeasons }, { data: rankedDays }] = await Promise.all([
     admin.from("profiles").select("avatar_url").eq("id", gamerId).maybeSingle(),
     admin.from("gamer_finances").select("budget").eq("gamer_id", gamerId).maybeSingle(),
+    admin.from("seasons").select("id,name").order("is_current", { ascending: false }).order("starts_on", { ascending: false }),
+    // Season selector (C9): seasons in which this manager was ranked at least once.
+    admin.from("ranking_snapshots").select("matchdays!inner(season_id)").eq("gamer_id", gamerId),
   ]);
+  const playedSeasons = new Set<string>([performance.seasonId]);
+  for (const row of (rankedDays ?? []) as { matchdays: { season_id: string } | { season_id: string }[] | null }[]) {
+    for (const day of Array.isArray(row.matchdays) ? row.matchdays : row.matchdays ? [row.matchdays] : []) playedSeasons.add(day.season_id);
+  }
+  const seasons = (allSeasons ?? []).filter((season) => playedSeasons.has(season.id)).map((season) => ({ id: season.id as string, name: season.name as string }));
   const generalRank = performance.ranks.find((card) => card.metric === "general")?.rank;
   const millions = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} M€`;
 
@@ -39,8 +47,9 @@ export default async function GamerProfilePage({ params, searchParams }: { param
   } else if (tab === "amis") {
     const period = (["first", "second", "day"] as const).find((item) => item === query.period) ?? "all";
     const day = Number(query.day) || performance.currentDay || 1;
-    const friends = await getFriends(gamerId, query.season, period as FriendPeriod, day, query.sort, query.dir === "desc" ? "desc" : "asc");
-    body = <FriendsView rows={friends.rows} period={period} sort={query.sort} dir={query.dir === "desc" ? "desc" : "asc"} basePath={basePath} day={day} />;
+    const search = query.q?.trim().slice(0, 32) || undefined;
+    const friends = await getFriends(gamerId, performance.seasonId, period as FriendPeriod, day, query.sort, query.dir === "desc" ? "desc" : "asc", search);
+    body = <FriendsView rows={friends.rows} period={period} sort={query.sort} dir={query.dir === "desc" ? "desc" : "asc"} basePath={basePath} day={day} season={query.season ? performance.seasonId : undefined} search={search} />;
   } else {
     body = <PerformanceView data={performance} gamerId={gamerId} owner={owner} openDay={Number(query.open) || undefined} />;
   }
@@ -58,7 +67,7 @@ export default async function GamerProfilePage({ params, searchParams }: { param
             </dl>
           </div>
         </header>
-        <ProfileTabs active={tab} basePath={basePath} seasonName={tab === "palmares" ? undefined : performance.seasonName} owner={owner} friends={friendCount} />
+        <ProfileTabs active={tab} basePath={basePath} seasons={tab === "palmares" ? undefined : seasons} seasonId={performance.seasonId} owner={owner} friends={friendCount} />
         {body}
       </div>
     </main>

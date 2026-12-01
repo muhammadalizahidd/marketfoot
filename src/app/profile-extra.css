@@ -138,3 +138,29 @@ button.gp-srow { height: 30px; border: 0; background: transparent; font: inherit
 /* Header arrow: expands / collapses every row at once (client, 28 Nov). */
 .gp-shead button.chev, .gp-hhead button.chev { border: 0; background: transparent; padding: 0; font: inherit; color: #666; cursor: pointer; display: inline-flex; justify-content: flex-end; }
 .gp-shead button.chev:hover, .gp-hhead button.chev:hover, .pf-mhead .pf-chev:hover { color: var(--color-primary); }
+
+/* ---------- Season selector (C9): same look as the former "Championnat <season>" label, a transparent native select on top. ---------- */
+.gp-top-side { display: flex; align-items: center; gap: 8px; }
+.gp-season-pick { position: relative; cursor: pointer; }
+.gp-season-pick select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; font: inherit; cursor: pointer; }
+.gp-season-pick select:disabled { cursor: default; }
+.gp-season-pick:focus-within { border-color: var(--color-primary); }
+/* Owner only: link to the transaction history, icon-sized so the tab bar keeps its width. */
+.gp-season.gp-history-link { width: 31px; min-width: 0; padding: 0; justify-content: center; color: #0b5fff; }
+.gp-history-text { display: none; }
+
+/* ---------- Amis: filter by pseudo (B11), next to the add-friend form ---------- */
+.gp-friends-tools { display: flex; align-items: flex-start; gap: 8px; }
+.gp-fsearch input::-webkit-search-cancel-button { display: none; }
+.gp-fsearch-clear { box-sizing: border-box; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid #dedede; border-radius: 8px; background: #fff; color: #777; font-size: 18px; line-height: 1; }
+.gp-fsearch-clear:hover { border-color: var(--color-primary); color: var(--color-primary); }
+
+/* ---------- My Space: link to the transaction history (B7), styled like the sign-out button ---------- */
+.sp-menu .sp-history { box-sizing: border-box; display: flex; align-items: center; width: 100%; height: 34px; padding: 0 16px; border: 1px solid #e3e3e3; border-radius: 8px; background: #fff; color: var(--color-ink); font-size: 13px; text-decoration: none; }
+.sp-menu .sp-history:hover { border-color: var(--color-primary); color: var(--color-primary); }
+
+/* ---------- Transaction history filters (B7) ---------- */
+.history-filters { margin-top: 1.5rem; border: 0; border-radius: var(--radius); }
+.history-filter-actions { display: flex; align-items: center; gap: .75rem; align-self: end; }
+.history-filter-actions .primary-action { margin: 0; }
+.history-filter-actions .quiet-link { margin: 0; }

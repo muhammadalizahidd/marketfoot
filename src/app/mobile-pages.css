@@ -225,13 +225,27 @@
   .gp-fbody { height: 56px; font-size: 14px; }
   .gp-fbody .nm { min-width: 0; }
   .gp-fbody .nm img, .gp-fbody .nm b { width: 32px; height: 32px; }
+  /* Amis search (B11): filter field then add field, each full width. */
+  .gp-friends-tools { flex-direction: column; align-items: stretch; gap: 8px; width: 100%; }
+  .gp-fsearch-clear { width: 44px; height: 44px; border: 0; border-radius: 10px; }
+  .gp-friends-tools .gp-add label { border: 0; border-radius: 10px; }
+  /* Season selector + history link (C9, B7) under the blue tab bar. */
+  .gp-top-side { flex-wrap: wrap; gap: 8px; }
+  .gp-top-side .gp-season { align-self: auto; }
+  .gp-season.gp-history-link { width: auto; padding: 0 12px; gap: 8px; }
+  .gp-history-text { display: inline; }
+  /* Transaction history filters (B7). */
+  .history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px; border-radius: 12px; }
+  .history-filters select { min-height: 44px; font-size: 16px; }
+  .history-filter-actions { grid-column: 1 / -1; }
+  .history-filter-actions .primary-action { flex: 1; min-height: 44px; }
 
   /* ========================================== My Space ========================================== */
   .ms-body:has(> .sp-main) { display: flex; flex-direction: column; }
   .ms-body > .sp-main { order: 1; padding-top: 0; max-width: 720px; width: 100%; margin: 0 auto; gap: 16px; }
   .ms-body > .sp-menu { order: 2; width: 100%; max-width: 720px; margin: 16px auto 0; gap: 12px; }
   .sp-menu nav { display: none; }
-  .sp-menu form button, .sp-danger { height: 48px; font-size: 15px; border-radius: 12px; }
+  .sp-menu form button, .sp-danger, .sp-menu .sp-history { height: 48px; font-size: 15px; border-radius: 12px; }
   .sp-card { padding: 18px 16px; border: 0; border-radius: 16px; }
   .sp-card h2 { font-size: 18px; }
   /* Profile card = the blue header of the frame: photo left, Pseudo / Club de cœur right. */
