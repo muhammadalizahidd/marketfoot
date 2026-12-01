@@ -26,7 +26,7 @@ export default async function MyTeamPage({ searchParams }: { searchParams: Promi
     getSquadCounts(playerIds),
     db.from("mercado_runs").select("executed_at").eq("status", "completed").not("executed_at", "is", null).order("executed_at", { ascending: false }).limit(1).maybeSingle(),
     playerIds.length ? db.from("player_value_history").select("player_id,previous_value,created_at").eq("value_kind", "marketfoot_value").in("player_id", playerIds).order("created_at") : Promise.resolve({ data: [] as { player_id: string; previous_value: number | string; created_at: string }[] }),
-    getPendingActivationNumber(squad.activation_matchday_id),
+    getPendingActivationNumber(squad),
   ]);
   // Value changes per player: the value "since" a date is the value before the first change after that date.
   const valueHistory = new Map<string, { at: string; before: number }[]>();
