@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Bench, DisplayModeSwitch, Pitch, PlayerCard, type DisplayMode, type PitchPlayer } from "@/components/team/pitch";
 import { HelpTip } from "@/components/team/help-tip";
 import { PlayerPanel } from "@/components/team/player-panel";
-import { TeamTabs } from "@/components/team/team-tabs";
+import { SheetBackdrop, TeamTabs } from "@/components/team/team-tabs";
 import { PredictionChoice } from "./prediction-choice";
 
 type TacticalMember = {
@@ -104,7 +104,7 @@ export function PredictionWorkspace({
   });
 
   return (
-    <div className={`tm-workspace prediction-workspace${openPlayer ? " tm-workspace--with-player" : ""}`}>
+    <div className={`tm-workspace prediction-workspace tm-workspace--pronostics tm-workspace--sheet${openPlayer ? " tm-workspace--with-player" : ""}`}>
       <div className="tm-main tm-main--static">
         <TeamTabs active="pronostics" />
         <DisplayModeSwitch mode={displayMode} onChange={setDisplayMode} />
@@ -114,6 +114,7 @@ export function PredictionWorkspace({
         </div>
       </div>
 
+      <SheetBackdrop />
       <div className="tm-aside">
         {openPlayer && <PlayerPanel player={{ id: openPlayer.id, name: openPlayer.name, clubName: openPlayer.clubName, position: openPlayer.position, value: openPlayer.value, acquiredValue: openPlayer.acquiredValue, owners: openPlayer.owners }} onClose={() => setOpenPlayerId(null)} />}
       <aside className="tm-panel prediction-drawer" aria-label="Grille de pronostics">

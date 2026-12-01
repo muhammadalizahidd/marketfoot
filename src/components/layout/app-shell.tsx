@@ -60,7 +60,7 @@ function Movers({ items, tone }: { items: TopMover[]; tone: "up" | "down" }) {
 export function AppShell({ children, username, budget, wealth, leaderboard = [], topBuys = [], topSells = [], moversPeriod = "today", avatarUrl, trophyImage, userId }: AppShellProps) {
   return (
     <div className="ms-shell">
-      <AppHeader />
+      <AppHeader avatarUrl={avatarUrl} username={username} profileHref={userId ? `/profil/${userId}` : "/profil"} />
 
       <div className="ms-body">
         <aside className="ms-sidebar" aria-label="Mon espace">

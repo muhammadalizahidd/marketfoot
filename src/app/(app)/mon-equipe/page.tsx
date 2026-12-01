@@ -16,7 +16,7 @@ export default async function MyTeamPage({ searchParams }: { searchParams: Promi
   const userId = await getCurrentUserId(); if (!userId) redirect("/connexion");
   const requested = (await searchParams).tab;
   if (requested === "transfert") redirect("/transferts");
-  const active = requested === "capitaine" ? "capitaine" : "composition";
+  const active = requested === "capitaine" ? "capitaine" : requested === "bonus" ? "bonus" : "composition";
   const squad = await getMySquad(userId);
   if (!squad) return <main className="app-page"><section className="empty-state"><h1>Votre équipe n’est pas encore créée</h1><p>Composez votre effectif de 19 joueurs pour commencer.</p><Link className="primary-action" href="/onboarding">Créer mon équipe</Link></section></main>;
   const db = createSupabaseAdminClient();

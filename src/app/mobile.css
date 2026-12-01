@@ -1,0 +1,211 @@
+/* ==========================================================================================================
+   Responsive layout (Figma "Responsiveness", 393px frames). Everything below 1100px; the desktop (≥ 1100px) is untouched:
+   the only rules outside a media query hide the mobile-only elements.
+   ≤ 1099px: mobile shell (blue header + bottom bar, no sidebar / footer). 768–1099px: same shell, content centred (max 720px).
+   ========================================================================================================== */
+.mh, .mbn, .tm-sheet-backdrop, .tm-tab-short, .tm-tabs a.tm-tab--mobile, .mf-only-mobile { display: none; }
+
+@media (max-width: 1099px) {
+  :root {
+    --mb-gutter: 16px;
+    --mb-nav-h: 64px;
+    --mb-blue-top: #0b5fff;
+    --mb-blue-mid: #0750e6;
+    --mb-blue-bottom: #0440bd;
+    --mb-bg: #ececec;
+  }
+  html, body { overflow-x: hidden; }
+  .mf-only-desktop { display: none !important; }
+  .mf-only-mobile { display: revert; }
+
+  /* ---------- shell ---------- */
+  .ms-shell { min-height: 100dvh; background: var(--mb-bg); padding-bottom: calc(var(--mb-nav-h) + env(safe-area-inset-bottom)); box-sizing: border-box; }
+  .ms-top, .ms-sidebar, .ms-footer { display: none !important; }
+  .ms-body { display: block; max-width: none; padding: 0 var(--mb-gutter) 24px; gap: 0; }
+  .ms-body > .app-page, .ms-body > main { display: block; width: auto; max-width: 720px; margin: 0 auto; padding: 16px 0 0; }
+  .site-freeze-banner { margin: 12px 0 0; }
+
+  .mh {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: calc(20px + env(safe-area-inset-top)) 20px 12px;
+    background: var(--mb-blue-top); color: #fff; font-family: var(--mf-font);
+  }
+  .mh-logo { color: #fff; text-decoration: none; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.2px; }
+  .mh-avatar { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #fff; color: var(--mf-blue); font-weight: 700; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85); text-decoration: none; }
+  .mh-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* Header tabs: each page's own tab row is drawn as the bottom of the blue header (full bleed, white underline on the active tab). */
+  .mb-band {
+    margin: -16px calc(var(--mb-gutter) * -1) 16px !important;
+    padding: 0 var(--mb-gutter) !important;
+    background: linear-gradient(180deg, var(--mb-blue-mid), var(--mb-blue-bottom)) !important;
+    border-radius: 0 0 16px 16px !important;
+  }
+
+  .mbn {
+    position: fixed; z-index: 50; left: 0; right: 0; bottom: 0;
+    display: flex; height: calc(var(--mb-nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box;
+    background: #fff; border-radius: 16px 16px 0 0; box-shadow: 0 -2px 12px rgba(9, 9, 9, 0.08); font-family: var(--mf-font);
+  }
+  .mbn a { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #121212; text-decoration: none; font-size: 12px; line-height: 15px; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+  .mbn a svg { width: 20px; height: 20px; }
+  .mbn a.is-active { color: var(--mf-blue); }
+  .mbn a span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+  /* Shared mobile tab strip look (white text, active = bold + underline) */
+  .mb-tabs-strip { display: flex; overflow-x: auto; scrollbar-width: none; gap: 0; }
+  .mb-tabs-strip::-webkit-scrollbar { display: none; }
+}
+
+@media (max-width: 380px) {
+  .mbn a { font-size: 10.5px; }
+}
+
+/* ========================================== Team workspace ========================================== */
+@media (max-width: 1099px) {
+  .tm-workspace { display: block; margin-top: 0; }
+  .tm-main, .tm-aside { width: auto; }
+
+  /* Five header tiles: label above a 48px white rounded square with the icon. */
+  .tm-tabs {
+    height: auto; margin: -16px calc(var(--mb-gutter) * -1) 0; padding: 4px 12px 36px; border-radius: 0 0 16px 16px; box-shadow: none;
+    background: linear-gradient(180deg, var(--mb-blue-top), var(--mb-blue-bottom)); justify-content: center; gap: 4px;
+  }
+  .tm-tabs a, .tm-tabs a.tm-tab--mobile { flex: 0 1 64px; min-width: 0; display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; padding: 0; color: #fff; font-size: 13px; font-weight: 600; background: none !important; box-shadow: none !important; border-radius: 0; }
+  .tm-tabs .tm-tab-label { display: none; }
+  .tm-tabs .tm-tab-short { display: block; white-space: nowrap; }
+  .tm-tabs a svg { width: 48px; height: 48px; box-sizing: border-box; padding: 10px; border-radius: 10px; background: #fff; color: var(--mf-blue); border: 2px solid transparent; }
+  .tm-tabs a.is-active svg { border-color: #fff; background: #e8f0ff; box-shadow: 0 0 0 2px var(--mf-blue) inset; }
+  .tm-tabs a.is-active { font-weight: 700; color: #fff; }
+
+  /* Valeur / Marché / Effectif switch: compact segmented control under the pitch. */
+  #lineup-form, .tm-main { display: flex; flex-direction: column; }
+  .tm-main > .tm-tabs { order: -2; }
+  .tm-switchbar, .tm-main > .tm-switch { order: 2; margin: 12px 0 0; flex-wrap: wrap; justify-content: center; align-items: center; }
+  .tm-switch { margin: 12px auto 0; border-radius: 8px; height: 32px; }
+  .tm-switchbar .tm-switch { margin: 0; }
+  .tm-switch button { padding: 0 16px; font-size: 13px; }
+  .tm-switchbar .tm-spec { flex-wrap: wrap; justify-content: center; }
+
+  /* Pitch: full width, cards 80px; bench below as a 4 x 2 grid on a white card. */
+  .tm-field { display: block; overflow: visible; margin: -24px calc(var(--mb-gutter) * -1) 0; }
+  .tm-pitch { width: auto; height: auto; border-radius: 0; padding-bottom: 12px; }
+  .tm-pitch .tm-pitch-rows { padding-top: 32px; }
+  .tm-row { height: auto; min-height: 0; gap: 8px; padding: 0 8px; margin-bottom: 14px; }
+  .tm-row:last-child { margin-bottom: 0; }
+  .tm-slot { width: 80px; flex: 0 1 80px; min-width: 0; gap: 4px; }
+  .tm-card { width: 100%; height: auto; min-height: 64px; padding: 6px 2px; gap: 4px; }
+  .tm-card-name { max-width: 100%; font-size: 12.5px; line-height: 15px; }
+  .tm-card-value { font-size: 12px; }
+  .tm-jersey { width: 34px; height: 32px; }
+  .tm-jersey img { width: 42px; height: 40px; margin: -4px; }
+  .tm-captain { left: calc(50% + 12px); width: 16px; height: 16px; font-size: 10px; }
+  .tm-slot--empty { height: 88px; }
+  .tm-bench { width: auto; height: auto; border-radius: 0 0 16px 16px; background: #fff; padding: 16px 12px; }
+  .tm-bench .tm-pitch-rows { padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto; grid-auto-flow: column; gap: 14px 8px; justify-items: center; }
+  .tm-row--bench { display: contents; }
+  .tm-bench .tm-slot { width: 100%; max-width: 88px; }
+  .tm-bench .tm-slot--empty { border-color: #b9c4d6; color: var(--mf-blue); }
+
+  /* Composition: the right-hand panel (Bonus) is its own tile on mobile, so it is hidden here. */
+  .tm-workspace:not(.tm-workspace--sheet) .tm-aside > .tm-panel { display: none; }
+
+  /* Bottom sheet (Capitaine, Bonus, Transfert, Pronos): pitch stays behind, dimmed; the panel slides up and scrolls inside. */
+  .tm-workspace--sheet .tm-sheet-backdrop { display: block; position: fixed; inset: 0; z-index: 60; background: rgba(9, 9, 9, 0.45); }
+  .tm-workspace--sheet .tm-aside > .tm-panel {
+    position: fixed; z-index: 61; left: 0; right: 0; bottom: 0; width: auto; max-width: 720px; margin: 0 auto; min-height: 0; height: auto;
+    max-height: calc(100dvh - 120px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    border-radius: 20px 20px 0 0; background: #fff; box-shadow: 0 -8px 24px rgba(9, 9, 9, 0.18);
+    padding-top: 22px; padding-bottom: env(safe-area-inset-bottom); animation: mb-sheet-up 0.22s ease-out;
+  }
+  .tm-workspace--sheet .tm-aside > .tm-panel::before { content: ""; position: absolute; left: 50%; top: 8px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: #d4d4d4; }
+  .tm-workspace--sheet .tm-panel-head { height: auto; min-height: 44px; padding: 4px 16px 8px; background: transparent; color: var(--color-ink); }
+  .tm-workspace--sheet .tm-panel-head .tm-badge { border: 1.5px solid var(--mf-blue); }
+  .tm-workspace--sheet .tm-panel .tm-bonus-list, .tm-workspace--sheet .tm-panel .tm-cap-list { margin: 0; border-radius: 0; padding-top: 0; }
+
+  /* Captain sheet rows: 56px, bigger touch targets. */
+  .tm-cap-row { height: 56px; padding: 0 12px; }
+  .tm-check { width: 16px; height: 16px; }
+  .tm-cap-pick img { width: 40px; height: 38px; }
+  .tm-cap-name { font-size: 15px; line-height: 18px; }
+  .tm-cap-name em { font-size: 9px; }
+  .tm-cap-count { min-width: 40px; height: 30px; font-size: 13px; }
+  .tm-cap-eye { width: 40px; height: 40px; }
+  .tm-cap-eye svg { width: 22px; height: 22px; }
+
+  /* Bonus sheet rows */
+  .tm-bonus-item { height: auto; min-height: 72px; padding: 6px 12px; margin: 0 0 4px; gap: 12px; }
+  .tm-bonus-item img { width: 64px; height: 64px; }
+  .tm-bonus-text { font-size: 13px; line-height: 17px; padding-right: 48px; }
+  .tm-bonus-text strong { font-size: 14px; }
+  .tm-bonus-count { right: 12px; top: 6px; height: 26px; min-width: 34px; font-size: 12px; }
+  .tm-bonus-item.is-chosen { box-shadow: inset 0 0 0 1px var(--mf-blue); }
+
+  /* Transfer + predictions sheets: the whole panel is the sheet; its own footer sticks to the bottom. */
+  .tm-workspace--sheet .tm-panel--form, .tm-workspace--sheet .prediction-drawer { display: block; background: #edf3ff; }
+  .tm-workspace--sheet .tm-panel--form .transfer-drawer-body { padding: 8px 12px 12px; }
+  .tm-workspace--sheet .tm-panel--form .transfer-drawer-footer { position: sticky; bottom: 0; z-index: 2; }
+  .tm-workspace--sheet .tm-panel-quota { background: transparent; }
+  .tm-workspace--sheet .prediction-drawer .prediction-drawer-list { overflow: visible; margin: 8px 0 0; border-radius: 0; }
+  /* Pronos sheet: "‹ J32 ›" as two 48px outlined buttons around the matchday (Figma "Team Prono"). */
+  .tm-workspace--sheet .prediction-drawer .tm-panel-head { flex-wrap: wrap; row-gap: 10px; }
+  .tm-workspace--sheet .prediction-matchday { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; }
+  .tm-workspace--sheet .prediction-matchday > a, .tm-workspace--sheet .prediction-matchday > span { width: 48px; height: 48px; display: grid; place-items: center; border: 1.5px solid #c9cfd8; border-radius: 10px; font-size: 26px; line-height: 1; color: var(--mf-blue); text-decoration: none; }
+  .tm-workspace--sheet .prediction-matchday > span { color: #c9cfd8; }
+  .tm-workspace--sheet .prediction-matchday b { font-size: 17px; }
+  .tm-workspace--sheet .prediction-drawer-row h2 { font-size: 16px; }
+  .tm-workspace--sheet .prediction-choice button { min-width: 44px; min-height: 40px; font-size: 15px; }
+  .tm-panel input, .tm-panel select { font-size: 16px; } /* no iOS zoom on focus */
+  .tm-panel .filter-pill-btn select { font-size: 13px; }
+
+  /* Confirmation / error messages: a full-width bar fixed at the bottom of the screen (above the sheet). */
+  .tm-main > .tm-alert, .tm-bonus > .tm-alert {
+    position: fixed; z-index: 70; left: 0; right: 0; bottom: 0; margin: 0 !important; border-radius: 0;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); text-align: center; font-size: 14px; font-weight: 700; line-height: 1.3;
+  }
+  .tm-main > .tm-alert--success, .tm-bonus > .tm-alert--success { background: var(--mf-blue); color: #fff; }
+  .tm-main > .tm-alert--info { background: #e8f0ff; color: #1d3a8a; font-weight: 500; }
+  .tm-main > .tm-alert--error, .tm-bonus > .tm-alert--error { background: #b42318; color: #fff; }
+  .tm-workspace:not(.tm-workspace--sheet) .tm-main > .tm-alert { bottom: calc(var(--mb-nav-h) + env(safe-area-inset-bottom)); }
+  .tm-main > .tm-alert ~ .tm-alert { display: none; }
+  /* With a sheet open, a neutral notice goes above it (top of the screen) so it never hides the sheet's own buttons. */
+  .tm-workspace--sheet .tm-main > .tm-alert--info { top: calc(12px + env(safe-area-inset-top)); bottom: auto; left: 12px; right: 12px; padding: 10px 14px; border-radius: 10px; z-index: 62; box-shadow: 0 4px 16px rgba(9, 9, 9, 0.2); font-size: 13px; }
+
+  /* Quick player panel (Figma "Panel Player in / out"): a tall bottom sheet over everything. */
+  .tm-workspace--with-player::after { content: ""; position: fixed; inset: 0; z-index: 79; background: rgba(9, 9, 9, 0.5); }
+  .tm-player-panel, .tm-workspace--with-player .tm-player-panel {
+    position: fixed; z-index: 80; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: 720px; margin: 0 auto;
+    max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; border-radius: 20px 20px 0 0; animation: mb-sheet-up 0.22s ease-out;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tm-player-panel .tm-player-banner { height: 156px; }
+  .tm-player-shirt { width: 150px; left: -20px; top: -10px; }
+  .tm-player-tags { top: 120px; left: 16px; }
+  .tm-player-tags span { height: 24px; padding: 0 9px; font-size: 13px; }
+  .tm-player-id { right: 20px; top: 34px; max-width: 60%; }
+  .tm-player-id span, .tm-player-panel .tm-player-id h2 { font-size: 20px; line-height: 25px; }
+  .tm-player-id strong { font-size: 24px; }
+  .tm-player-panel .tm-player-close { right: 14px; top: 12px; width: 32px; height: 32px; }
+  .tm-player-body dl { font-size: 15px; }
+  .tm-player-last li { font-size: 13px; height: 32px; }
+  .cp-drawer { top: auto; right: 0; }
+}
+@keyframes mb-sheet-up { from { transform: translateY(40px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tm-workspace--sheet .tm-aside > .tm-panel, .tm-player-panel { animation: none !important; } }
+
+/* ========================================== Sign-in, onboarding ========================================== */
+@media (max-width: 1099px) {
+  .auth-page { padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); place-items: start center; padding-top: max(10vh, 24px); }
+  .auth-form input { min-height: 48px; font-size: 16px; }
+  .auth-form button, .secondary-button { min-height: 48px; }
+  /* First squad: header and filters stack, the create button stays reachable above the bottom bar. */
+  .team-builder .builder-head { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .team-builder .builder-head h1 { font-size: 22px; }
+  .builder-position-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .builder-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .builder-filters input, .builder-filters select { min-height: 44px; font-size: 16px; width: 100%; box-sizing: border-box; }
+  .builder-list { max-height: none; }
+  .player-choice { min-height: 56px; }
+  .builder-footer { position: sticky; bottom: calc(var(--mb-nav-h) + env(safe-area-inset-bottom)); z-index: 5; padding: 10px 0; background: var(--mb-bg); }
+  .builder-footer .primary-action { width: 100%; min-height: 48px; }
+}

@@ -1,0 +1,120 @@
+/* Responsive: Joueurs catalogue + Classements (Figma "Players", "Filters", "Ranking Manager"). Desktop untouched (see mobile.css). */
+
+/* ========================================== Joueurs (catalogue) ========================================== */
+.pl-filterbtn, .pl-active, .pl-sheet, .pl-l-short { display: none; }
+@media (max-width: 1099px) {
+  .pl, .pl--general, .pl--speculation, .pl--performance { width: auto; padding-top: 0; }
+  .pl .pl-top, .pl--general .pl-top { display: flex; flex-direction: row; flex-wrap: wrap; height: auto; gap: 12px; margin-top: 0; }
+  .pl-tabs { order: -1; flex: 0 0 calc(100% + var(--mb-gutter) * 2); width: auto; height: 52px; padding: 0 var(--mb-gutter); border: 0; border-radius: 0 0 16px 16px; margin: -16px calc(var(--mb-gutter) * -1) 4px; background: linear-gradient(180deg, var(--mb-blue-mid), var(--mb-blue-bottom)); }
+  .pl-tabs a, .pl-tabs a:nth-child(n) { flex: 1 1 0; height: 100%; border-radius: 0; color: #fff; font-size: 15px; background: none; box-shadow: inset 0 -3px 0 transparent; box-sizing: border-box; }
+  .pl-tabs a.is-active { background: none; color: #fff; font-weight: 700; box-shadow: inset 0 -3px 0 #fff; }
+  .pl-search { flex: 1 1 0; width: auto; height: 44px; border: 0; border-radius: 10px; padding: 0 12px; }
+  .pl-search input { font-size: 16px; }
+  .pl-filterbtn { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 10px; background: #fff; color: #5b6475; }
+  .pl-filterbtn.is-active { color: var(--mf-blue); box-shadow: inset 0 0 0 1.5px var(--mf-blue); }
+  .pl-filters, .pl > .pl-price, .pl > .pl-clubs, .pl-table > .pl-sub { display: none !important; }
+
+  .pl-active { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .pl-active-chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 12px; border: 1.5px solid var(--mf-blue); border-radius: 10px; background: #fff; color: var(--mf-blue) !important; font-size: 15px; }
+  .pl-active-chip img { width: 18px; height: 18px; object-fit: contain; margin-right: -2px; }
+
+  /* Filter sheet (Figma "Filters"): season, period, price, position, club chips. */
+  .pl-sheet { display: block; position: fixed; inset: 0; z-index: 90; }
+  .pl-sheet-backdrop { position: absolute; inset: 0; background: rgba(9, 9, 9, 0.45); }
+  .pl-sheet-panel { position: absolute; left: 0; right: 0; bottom: 0; max-width: 720px; margin: 0 auto; max-height: calc(100dvh - 56px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 28px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: #fff; animation: mb-sheet-up 0.22s ease-out; }
+  .pl-sheet-panel::before { content: ""; position: absolute; left: 50%; top: 10px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: #d4d4d4; }
+  .pl-sheet-season { display: flex; align-items: center; height: 44px; padding: 0 12px; border: 1px solid #e3e3e3; border-radius: 10px; font-size: 15px; }
+  .pl-sheet fieldset { margin: 20px 0 0; padding: 0; border: 0; min-width: 0; }
+  .pl-sheet legend { padding: 0; margin-bottom: 10px; font-size: 15px; font-weight: 700; }
+  .pl-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pl-opts a { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border: 1px solid #e3e3e3; border-radius: 10px; font-size: 15px; color: var(--color-ink); }
+  .pl-opts a.is-active { border-color: var(--mf-blue); color: var(--mf-blue); box-shadow: inset 0 0 0 0.5px var(--mf-blue); }
+  .pl-opts img { width: 18px; height: 18px; object-fit: contain; }
+  .pl-sheet .pl-price { position: static; width: auto; height: auto; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pl-sheet .pl-price label { position: static; height: 44px; border-radius: 10px; background: #f3f3f3; border: 0; }
+  .pl-sheet .pl-price input[type="number"] { width: 100%; font-size: 16px; font-weight: 600; color: var(--color-ink); }
+  .pl-sheet .pl-track { display: none; }
+  .pl-sheet-done { display: grid; place-items: center; height: 48px; margin-top: 24px; border-radius: 10px; background: var(--mf-blue); color: #fff !important; font-size: 15px; font-weight: 700; }
+
+  /* Table: fewer columns per tab (Figma "Players" / "-1" / "-3"), white rows on grey. */
+  .pl-table { margin-top: 16px; overflow: visible; }
+  .pl .pl-grid { min-width: 0; padding-left: 8px; padding-right: 8px; column-gap: 6px; }
+  .pl--general .pl-grid { grid-template-columns: 18px minmax(0, 1fr) 64px 26px 62px 42px; column-gap: 5px; }
+  .pl--speculation .pl-grid { grid-template-columns: 18px minmax(0, 1fr) 64px 42px 38px 48px; column-gap: 5px; }
+  .pl--performance .pl-grid { grid-template-columns: 18px minmax(0, 1fr) 64px repeat(6, 18px); column-gap: 4px; }
+  .pl--general [data-col="initialValue"], .pl--general [data-col="lastEarning"],
+  .pl--speculation [data-col="initialValue"], .pl--speculation [data-col="earnings"], .pl--speculation [data-col="lastMercato"],
+  .pl--performance [data-col="saves"], .pl--performance [data-col="ownGoals"], .pl--performance [data-col="penalties"] { display: none !important; }
+  .pl--general [data-col="holders"] { order: 1; } /* Valeur, Effectifs, Primes, Mercato as in the frame */
+  .pl--general [data-col="earnings"] { order: 2; }
+  .pl--general [data-col="lastMercato"] { order: 3; }
+  .pl-head { height: 40px; border-radius: 10px 10px 0 0; font-size: 10.5px; }
+  .pl-head .pl-c { overflow: hidden; }
+  .pl .pl-grid > [data-col] { justify-content: flex-end; text-align: right; }
+  .pl-head .pl-c .pl-arrow { flex-shrink: 0; }
+  .pl-head .pl-c-rank { visibility: hidden; }
+  .pl-head .pl-c .pl-arrow { display: none; }
+  .pl-head .pl-c-name { font-size: 0; }
+  .pl-head .pl-c-name svg { display: none; }
+  .pl-l-long { display: none; }
+  .pl-l-short { display: inline; }
+  .pl-row { height: 52px; font-size: 12px; border-bottom: 2px solid var(--mb-bg); }
+  .pl-row .pl-c { overflow: hidden; text-overflow: ellipsis; }
+  .pl-row .pl-c-name { min-width: 0; gap: 3px; }
+  .pl-row .pl-c-name b { font-size: 7px; height: 13px; }
+  .pl--performance .pl-row .pl-c, .pl--performance .pl-head .pl-c { justify-content: center; text-align: center; }
+  .pl--performance .pl-head .pl-c .pl-arrow { display: none; }
+  .pl-icon { height: 12px; }
+  .pl-foot { height: auto; min-height: 48px; padding: 8px 4px; flex-wrap: wrap; gap: 8px; font-size: 12px; border: 0; }
+  .pl-foot .pl-muted { display: none; }
+  .pl-sizechip { height: 30px; font-size: 13px; }
+  .pl-step { width: 36px; height: 36px; }
+  .pl-step svg { width: 18px; height: 18px; color: var(--mf-blue); }
+}
+@media (max-width: 380px) {
+  .pl-row .pl-c-name img, .pl-row .pl-c-name b { display: none; }
+}
+
+/* ========================================== Classements ========================================== */
+@media (max-width: 1099px) {
+  .rk-page { width: auto; padding-top: 0; }
+  .rk-top { flex-direction: column; flex-wrap: nowrap; gap: 12px; }
+  .rk-search, .rk-selectors { width: 100%; box-sizing: border-box; }
+  .rk-selectors { flex-wrap: nowrap; }
+  .rk-season { min-width: 0; width: auto; }
+  .rk-stepper { flex-shrink: 0; }
+  .rk-tabs { flex: 0 0 auto; max-width: none; min-height: 52px; padding: 0 var(--mb-gutter); margin: -16px calc(var(--mb-gutter) * -1) 4px; border: 0; border-radius: 0 0 16px 16px; background: linear-gradient(180deg, var(--mb-blue-mid), var(--mb-blue-bottom)); scrollbar-width: none; gap: 4px; }
+  .rk-tabs::-webkit-scrollbar { display: none; }
+  .rk-tabs a { flex: 0 0 auto; min-height: 52px; padding: 0 10px; border-radius: 0; color: #fff; font-size: 15px; background: none; box-shadow: inset 0 -3px 0 transparent; box-sizing: border-box; }
+  .rk-tabs a.is-active { background: none; color: #fff; box-shadow: inset 0 -3px 0 #fff; }
+  .rk-search { flex: 0 0 auto; max-width: none; height: 44px; border: 0; border-radius: 10px; }
+  .rk-search input { font-size: 16px; }
+  .rk-filters { flex-direction: column-reverse; align-items: stretch; gap: 12px; margin-top: 12px; }
+  .rk-friends { font-size: 15px; color: var(--color-ink); }
+  .rk-friends input { width: 22px; height: 22px; }
+  .rk-selectors { flex-wrap: wrap; gap: 8px; }
+  .rk-season { flex: 1 1 160px; max-width: none; height: 44px; border: 0; border-radius: 10px; font-size: 15px; }
+  .rk-stepper { height: 44px; border: 0; border-radius: 10px; gap: 16px; padding: 0 12px; font-size: 15px; }
+  .rk-stepper b { font-size: 15px; }
+  .rk-stepper a, .rk-stepper > span { font-size: 22px; padding: 0 4px; }
+  .rk-periods { margin-top: 12px; height: 40px; width: auto; max-width: none; overflow-x: auto; border-radius: 10px; background: #fff; scrollbar-width: none; }
+  .rk-periods a { flex: 0 0 auto; padding: 0 14px; font-size: 14px; white-space: nowrap; }
+
+  .rk-table { margin-top: 12px; border-radius: 10px; overflow: hidden; }
+  .rk-row { min-width: 0; padding: 0 12px; column-gap: 8px; grid-template-columns: 44px minmax(0, 1fr) auto !important; }
+  .rk-row > :nth-child(3), .rk-row > :nth-child(n + 5) { display: none !important; }
+  /* Primes / Pronos / Marché / Banc: show the ranking's own amount instead of the squad value. */
+  .rk-table:not(.rk-table--general):not(.rk-table--honours) .rk-row > :nth-child(4) { display: none !important; }
+  .rk-table:not(.rk-table--general):not(.rk-table--honours) .rk-row > :nth-child(5) { display: inline-flex !important; }
+  .rk-head { height: 40px; font-size: 12px; }
+  .rk-body { height: 60px; font-size: 15px; border-bottom: 1px solid #e8e8e8; }
+  .rk-body > :last-child, .rk-body > :nth-child(4), .rk-body > :nth-child(5) { justify-content: flex-end; text-align: right; }
+  .rk-rank { gap: 2px; flex-direction: column; align-items: flex-start; }
+  .rk-name { gap: 10px; }
+  .rk-name img, .rk-name b { width: 36px; height: 36px; font-size: 14px; }
+  .rk-name .rk-trophy, .rk-name .rk-trophy img { width: 22px; height: 22px; }
+  .rk-foot { margin-top: 0; padding: 10px 12px; border-radius: 0 0 10px 10px; background: #fff; font-size: 13px; justify-content: flex-end; }
+  .rk-size { display: none; }
+  .rk-pick { height: 34px; font-size: 14px; }
+  .rk-pager a, .rk-pager > span[aria-hidden] { font-size: 24px; padding: 0 8px; color: var(--mf-blue); }
+}

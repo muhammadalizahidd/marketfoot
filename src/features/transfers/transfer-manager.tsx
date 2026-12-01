@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { Bench, DisplayModeSwitch, Pitch, PlayerCard, type DisplayMode, type PitchPlayer } from "@/components/team/pitch";
-import { TeamTabs } from "@/components/team/team-tabs";
+import { SheetBackdrop, TeamTabs } from "@/components/team/team-tabs";
 import { HelpTip } from "@/components/team/help-tip";
 import { clubShortName, initialSurname } from "@/lib/names";
 import { PlayerPanel } from "@/components/team/player-panel";
@@ -236,7 +236,7 @@ export function TransferManager({
   });
 
   return (
-    <div className={`tm-workspace${selectedPlayerForModal ? " tm-workspace--with-player" : ""}`}>
+    <div className={`tm-workspace tm-workspace--transfert tm-workspace--sheet${selectedPlayerForModal ? " tm-workspace--with-player" : ""}`}>
       <div className="tm-main">
         <TeamTabs active="transfert" />
         <DisplayModeSwitch mode={displayMode} onChange={setDisplayMode} />
@@ -252,6 +252,7 @@ export function TransferManager({
         {cancelState.success && <div className="tm-alert tm-alert--success">{cancelState.success}</div>}
       </div>
 
+      <SheetBackdrop />
       <div className="tm-aside">
       {selectedPlayerForModal && (
         <PlayerPanel

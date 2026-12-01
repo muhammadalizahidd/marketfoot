@@ -14,6 +14,9 @@ import "./ranking.css";
 import "./player-profile.css";
 import "./profile.css";
 import "./profile-extra.css";
+import "./mobile.css";
+import "./mobile-lists.css";
+import "./mobile-pages.css";
 
 const dmSans = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-dm-sans" });
 
