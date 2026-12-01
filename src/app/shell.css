@@ -86,6 +86,25 @@ html { overflow-x: hidden; }
   white-space: nowrap;
 }
 .ms-fame svg { width: 16px; height: 16px; }
+/* Countdown (PRD §1.3): two right-aligned lines in the free stretch between JOUEURS and HALL OF FAME. */
+.ms-countdown {
+  position: relative;
+  margin-left: auto;
+  margin-right: 12px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+}
+.ms-countdown span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ms-countdown b { color: #fff; font-weight: 700; }
+.ms-countdown + .ms-fame { margin-left: 0; }
 .ms-fame:hover { filter: brightness(1.06); }
 
 /* ---------- Body: sidebar 268 + content, 24px gutter ---------- */
