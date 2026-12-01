@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { applyMercadoClosingPrice, calculateInitialBudget, calculateMercadoOrderCost, getValueFloor, validateDirectTransfer } from "../../src/rules";
+import { taxPercent } from "../../src/rules/transfers";
 import { defaultRulesSettings, mergeWithDefaults, rulesSettingsSchema, setRulesSettings } from "../../src/rules/settings";
 
 const migration = readFileSync("supabase/migrations/202612010037_rule_num_server_tax.sql", "utf8");
@@ -48,4 +49,17 @@ test("TypeScript tax matches the SQL transfer_tax bands (10/9/8 % free, 8/7/6 % 
   const mercado = (matchday: number) => calculateMercadoOrderCost({ soldValue: 1_000_000, boughtValue: 1_000_000, matchday }).tax;
   assert.deepEqual([1, 17, 18, 26, 27, 34, 38].map(direct), [100_000, 100_000, 90_000, 90_000, 80_000, 80_000, 80_000]);
   assert.deepEqual([1, 17, 18, 26, 27, 34, 38].map(mercado), [80_000, 80_000, 70_000, 70_000, 60_000, 60_000, 60_000]);
+});
+
+test("half-percent rates round like SQL round(numeric), not like the binary rate * 100", () => {
+  assert.equal(0.145 * 100 < 14.5, true, "the binary product lands just below .5");
+  assert.deepEqual([0.145, 0.285, 0.565, 0.575, 0.08, 0.1].map(taxPercent), [15, 29, 57, 58, 8, 10]);
+  try {
+    setRulesSettings({ ...defaultRulesSettings, transfers: { ...defaultRulesSettings.transfers, tax: { ...defaultRulesSettings.transfers.tax, direct: [{ throughMatchday: 17, rate: 0.145 }, { throughMatchday: 26, rate: 0.09 }, { throughMatchday: 34, rate: 0.08 }] } } });
+    const r = validateDirectTransfer({ budget: 10_000_000, soldValue: 1_000_000, boughtValue: 1_000_000, matchday: 1, transfersAlreadyMade: 0 });
+    assert.ok(r.ok);
+    assert.equal(r.value.tax, 150_000, "same as public.transfer_tax(1000000,false,1) = 1000000 * round(14.5) / 100");
+  } finally {
+    setRulesSettings(defaultRulesSettings);
+  }
 });
