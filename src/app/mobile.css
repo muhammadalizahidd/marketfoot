@@ -132,6 +132,10 @@
   .tm-cap-count { min-width: 40px; height: 30px; font-size: 13px; }
   .tm-cap-eye { width: 40px; height: 40px; }
   .tm-cap-eye svg { width: 22px; height: 22px; }
+  /* B14 tooltips on touch: the +/− pill bubble would open on every card tap, so only the frozen-player and counter bubbles stay. */
+  .tm-help--pill .tm-help-pop { display: none; }
+  .tm-slot-hint { top: 34px; width: 120px; font-size: 11px; line-height: 14px; padding: 6px 8px; }
+  .tm-help--cap .tm-help-pop { width: 180px; }
 
   /* Bonus sheet rows */
   .tm-bonus-item { height: auto; min-height: 72px; padding: 6px 12px; margin: 0 0 4px; gap: 12px; }

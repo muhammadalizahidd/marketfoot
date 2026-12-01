@@ -3,6 +3,7 @@ import type { ReactNode, KeyboardEvent, MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { getJerseyImage } from "@/lib/jersey-map";
+import { HelpTip } from "@/components/team/help-tip";
 
 /** Internal ids stay "speculation"/"owners"; the labels shown are "Marché" and "Effectif" (number of squads owning the player). "primes" is the history view. */
 export type DisplayMode = "value" | "speculation" | "owners" | "primes";
@@ -36,10 +37,15 @@ function Arrow({ up }: { up: boolean }) {
   return <svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d={up ? "M4.5 0 9 7H0z" : "M4.5 7 0 0h9z"} fill="currentColor" /></svg>;
 }
 
+/** PRD §26.1 "meaning of the +/− indicator": hover on the card pill. */
+function PillTip({ text, children }: { text: string; children: ReactNode }) {
+  return <HelpTip className="tm-help--pill" text={text}>{children}</HelpTip>;
+}
+
 function Metric({ player, mode }: { player: PitchPlayer; mode: DisplayMode }) {
   if (mode === "owners") {
-    if (player.owners === undefined) return <span className="tm-pill tm-pill--owners" title="Visible après la fin du premier Mercato">—</span>;
-    return <span className="tm-pill tm-pill--owners" title={`Dans ${player.owners} effectif${player.owners > 1 ? "s" : ""}`}>{player.owners}</span>;
+    if (player.owners === undefined) return <PillTip text="Visible après la fin du premier Mercato."><span className="tm-pill tm-pill--owners">—</span></PillTip>;
+    return <PillTip text={`Dans ${player.owners} effectif${player.owners > 1 ? "s" : ""}.`}><span className="tm-pill tm-pill--owners">{player.owners}</span></PillTip>;
   }
   if (mode === "primes") {
     const amount = player.primes ?? 0;
@@ -47,13 +53,17 @@ function Metric({ player, mode }: { player: PitchPlayer; mode: DisplayMode }) {
   }
   if (mode === "speculation") {
     const amount = player.speculation ?? 0;
-    return <span className={`tm-pill ${amount < 0 ? "is-down" : amount > 0 ? "is-up" : "is-flat"}`}>{kEuro(amount)}</span>;
+    const text = amount > 0 ? `+ : plus-value de ${kEuro(amount)} sur la période.` : amount < 0 ? `− : moins-value de ${kEuro(-amount)} sur la période.` : "Valeur stable sur la période.";
+    return <PillTip text={text}><span className={`tm-pill ${amount < 0 ? "is-down" : amount > 0 ? "is-up" : "is-flat"}`}>{kEuro(amount)}</span></PillTip>;
   }
   const pct = Math.round(player.changePct ?? 0);
+  const text = pct > 0 ? `+${pct} % : valeur en hausse depuis ton achat.` : pct < 0 ? `−${-pct} % : valeur en baisse depuis ton achat.` : "Valeur stable depuis ton achat.";
   return (
-    <span className={`tm-pill ${pct < 0 ? "is-down" : pct > 0 ? "is-up" : "is-flat"}`}>
-      {Math.abs(pct)}%{pct !== 0 && <Arrow up={pct > 0} />}
-    </span>
+    <PillTip text={text}>
+      <span className={`tm-pill ${pct < 0 ? "is-down" : pct > 0 ? "is-up" : "is-flat"}`}>
+        {Math.abs(pct)}%{pct !== 0 && <Arrow up={pct > 0} />}
+      </span>
+    </PillTip>
   );
 }
 
@@ -66,6 +76,8 @@ export type PlayerCardProps = {
   onSelect?: () => void;
   /** Opens the quick-reference player panel (click on the name). */
   onOpenPlayer?: (id: string) => void;
+  /** Hover bubble on a frozen player (Figma "Hover player no transfert"); falls back to the native "Équipe figée" title. */
+  frozenHint?: string;
 };
 
 /** Cards show the surname only: "Khvicha Kvaratskhelia" and "K. Kvaratskhelia" both become "Kvaratskhelia". */
@@ -77,7 +89,7 @@ export function surname(name: string): string {
 const activate = (event: KeyboardEvent, run: () => void) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); run(); } };
 
 /** Jersey + white info card (Figma 100 x 76 card, 40 x 37 jersey). */
-export function PlayerCard({ player, position, mode, state = {}, disabled, onSelect, onOpenPlayer }: PlayerCardProps) {
+export function PlayerCard({ player, position, mode, state = {}, disabled, onSelect, onOpenPlayer, frozenHint }: PlayerCardProps) {
   const router = useRouter();
   if (!player) {
     return (
@@ -87,9 +99,9 @@ export function PlayerCard({ player, position, mode, state = {}, disabled, onSel
       </button>
     );
   }
-  const cls = ["tm-slot", state.selected && "is-selected", state.eligible && "is-eligible", state.ineligible && "is-ineligible", player.frozen && "is-frozen"].filter(Boolean).join(" ");
+  const cls = ["tm-slot", state.selected && "is-selected", state.eligible && "is-eligible", state.ineligible && "is-ineligible", player.frozen && "is-frozen", player.frozen && frozenHint && "has-hint"].filter(Boolean).join(" ");
   return (
-    <button type="button" className={cls} onClick={disabled ? undefined : onSelect} aria-disabled={disabled || undefined} aria-pressed={state.selected} title={player.frozen ? "Équipe figée" : undefined}>
+    <button type="button" className={cls} onClick={disabled ? undefined : onSelect} aria-disabled={disabled || undefined} aria-pressed={state.selected} title={player.frozen && !frozenHint ? "Équipe figée" : undefined}>
       <span className="tm-jersey">
         <span
           className={player.clubId ? "tm-jersey-link" : undefined}
@@ -117,6 +129,7 @@ export function PlayerCard({ player, position, mode, state = {}, disabled, onSel
         <span className="tm-card-value">{mEuro(player.value)}</span>
         <Metric player={player} mode={mode} />
       </span>
+      {player.frozen && frozenHint && <span className="tm-help-pop tm-slot-hint" role="tooltip">{frozenHint}</span>}
     </button>
   );
 }
