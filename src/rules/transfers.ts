@@ -47,7 +47,7 @@ export function validateMercadoOrder(input: { availableMercadoBudget: number; so
 
 /** Source §13: the window-wide value movement is half the €20k buy/sell demand effect. */
 export function calculateMercadoDemandDelta(purchases: number, sales: number): number {
-  if (!Number.isInteger(purchases) || !Number.isInteger(sales) || purchases < 0 || sales < 0) throw new Error("Les volumes Mercado doivent être des entiers positifs.");
+  if (!Number.isInteger(purchases) || !Number.isInteger(sales) || purchases < 0 || sales < 0) throw new Error("Les volumes Mercato doivent être des entiers positifs.");
   const { impactBuy, impactSale, mercadoSharePct } = getRulesSettings().transfers;
   return ((purchases * impactBuy - sales * impactSale) * mercadoSharePct) / 100;
 }
