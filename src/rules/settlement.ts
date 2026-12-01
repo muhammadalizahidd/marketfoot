@@ -24,15 +24,18 @@ export function calculateSettlementEffect(snapshot: SettlementSnapshot, input: P
   if (match.isPostponed) return null;
   const source: PlayerMatchInput = input ?? { started: false, minutesPlayed: 0, goals: 0, assists: 0, ownGoals: 0, yellowCards: 0, redCards: 0, penaltiesScored: 0, penaltiesMissed: 0, penaltiesSaved: 0, saves: 0, substitutionsOut: 0, goalsConceded: match.goalsConceded };
   // Client, 29 Nov: one scale for everybody, weighted by minutes played (the old starter / substitute columns are gone).
-  // Starters feed the Budget; substitutes' primes stay "Bench primes" (that split happens downstream, unchanged).
+  // Starters feed the Budget; substitutes' primes stay "Bench primes" (no money, see below).
   const explained = explainPlayerMatchEffect(snapshot.position, { ...source, goalsConceded: match.goalsConceded }, match.teamResult);
   const teamEffect = explained.lines.find((line) => line.key === "team")?.amount ?? 0;
   const normalEffect = explained.total - teamEffect;
   const effectWithTeam = explained.total;
   const gamerEffect = snapshot.isCaptain ? applyCaptainMultiplier(effectWithTeam) : effectWithTeam;
   const captainAdjustment = gamerEffect - effectWithTeam;
-  const distribution = distributeEarnings(gamerEffect);
-  return { normalEffect: effectWithTeam, captainAdjustment, gamerEffect, budgetDelta: distribution.budget, lockedAccountDelta: distribution.lockedAccount, calculation: { isStarter: snapshot.isStarter, isCaptain: snapshot.isCaptain, playerEffect: normalEffect, teamEffect, goalsConceded: match.goalsConceded ?? null, postponed: false } };
+  // PRD §11.1 / §6: only starters feed the Budget. A bench player's prime is kept as gamerEffect
+  // (Bench ranking, squad value tally) but moves no money: budget and blocked account stay at 0.
+  const bench = !snapshot.isStarter;
+  const distribution = bench ? { budget: 0, lockedAccount: 0 } : distributeEarnings(gamerEffect);
+  return { normalEffect: effectWithTeam, captainAdjustment, gamerEffect, budgetDelta: distribution.budget, lockedAccountDelta: distribution.lockedAccount, calculation: { isStarter: snapshot.isStarter, isCaptain: snapshot.isCaptain, bench, playerEffect: normalEffect, teamEffect, goalsConceded: match.goalsConceded ?? null, postponed: false } };
 }
 
 /** Result of a fixture from one club's point of view, used by the settlement barème (home/away matter). */
