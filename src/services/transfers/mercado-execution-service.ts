@@ -2,7 +2,7 @@ import "server-only";
 import { ensureRulesSettings } from "@/services/rules-settings";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { calculateMercadoDemandDelta } from "@/rules";
+import { applyMercadoClosingPrice, calculateMercadoDemandDelta } from "@/rules";
 import { one } from "@/lib/supabase/relation";
 import { moneyRatio, moneySum, cents } from "@/rules/money";
 
@@ -32,7 +32,7 @@ export async function buildMercadoReview(matchdayId: string): Promise<MercadoRev
     if(!member.is_initial) sellCount.set(order.sold_player_id,(sellCount.get(order.sold_player_id)??0)+1);
   }
   const values = playerIds.map(playerId=>({playerId,purchases:buyCount.get(playerId)??0,sales:sellCount.get(playerId)??0,beforeValue:before.get(playerId)??0,delta:calculateMercadoDemandDelta(buyCount.get(playerId)??0,sellCount.get(playerId)??0)}));
-  const closing=new Map(values.map(p=>[p.playerId,Math.max(500000,p.beforeValue+p.delta)]));
+  const closing=new Map(values.map(p=>[p.playerId,applyMercadoClosingPrice(p.beforeValue,p.delta)]));
   const reviewOrders=(orders??[]).map(order=>{
     const bought=closing.get(order.bought_player_id)!;const sold=closing.get(order.sold_player_id)!;
     const tax=moneyRatio(bought,Number(cents(Number(order.submitted_tax))),Number(cents(Number(order.submitted_bought_value))));

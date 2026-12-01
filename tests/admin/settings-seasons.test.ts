@@ -19,11 +19,12 @@ test("honours points follow the active settings and fall back to the PRD table",
   assert.equal(back.a, 300);
 });
 
-test("the starting budget follows the Barèmes coefficient", async () => {
+test("the starting budget follows the Barèmes budget.initial", async () => {
   const [before] = await w.q<{ v: string }>("select public.initial_budget_value() v");
-  await db.query("insert into rules_settings(version,settings,is_active) values(2,'{\"budget\":{\"coefficientInitial\":0.4,\"coefficientMatchday\":0}}',true)");
+  assert.equal(Number(before.v), 100000000, "flat 100 M€ by default (client, 29 Nov)");
+  await db.query("insert into rules_settings(version,settings,is_active) values(2,'{\"budget\":{\"initial\":50000000}}',true)");
   const [after] = await w.q<{ v: string }>("select public.initial_budget_value() v");
-  assert.ok(Math.abs(Number(after.v) / Number(before.v) - 0.5) < 0.001, "0.4 / 0.8 halves the budget");
+  assert.equal(Number(after.v), 50000000);
   await db.query("update rules_settings set is_active=false");
   await db.query("insert into rules_settings(version,settings,is_active) values(3,'{}',true)");
   await assert.rejects(() => db.query("insert into rules_settings(version,settings,is_active) values(4,'{}',true)"), /duplicate|unique/i);

@@ -12,10 +12,19 @@ export function getTransferTaxRate(matchday: number, mode: TransferMode): number
   return schedule.find((entry) => matchday <= entry.throughMatchday)?.rate ?? schedule.at(-1)!.rate;
 }
 
+/**
+ * Whole-percent tax rate, rounded half up from the decimal rate (0.145 -> 15). `rate * 100` alone can land just below .5
+ * in binary (0.145 * 100 = 14.499999999999998); the 9-digit rounding first removes that error so the result matches
+ * SQL public.transfer_tax (round(numeric)), which recomputes the tax and refuses any difference.
+ */
+export function taxPercent(rate: number): number {
+  return Math.round(Number((rate * 100).toFixed(9)));
+}
+
 /** Source §9.2: budget + value sold must cover the purchase value plus tax. */
 export function validateDirectTransfer(input: { budget: number; soldValue: number; boughtValue: number; matchday: number; transfersAlreadyMade: number }): RuleResult<{ tax: number; resultingBudget: number }> {
   if (input.transfersAlreadyMade >= marketfootRulesConfig.transfers.quotaPerMatchday) return { ok: false, code: "TRANSFER_QUOTA", message: "Le quota de 4 transferts entre deux journées est atteint." };
-  const tax = moneyRatio(input.boughtValue,Math.round(getTransferTaxRate(input.matchday,"direct")*100),100);
+  const tax = moneyRatio(input.boughtValue,taxPercent(getTransferTaxRate(input.matchday,"direct")),100);
   const resultingBudget = moneySum(input.budget,input.soldValue,-input.boughtValue,-tax);
   if (resultingBudget < 0 && (input.budget >= 0 || resultingBudget <= input.budget)) return { ok: false, code: "INSUFFICIENT_BUDGET", message: "Le transfert doit couvrir ses frais ou réduire votre budget négatif." };
   return { ok: true, value: { tax, resultingBudget } };
@@ -23,7 +32,7 @@ export function validateDirectTransfer(input: { budget: number; soldValue: numbe
 
 /** Source §12.1 / §12.2. Commission remains configurable because worked examples conflict. */
 export function calculateMercadoOrderCost(input: { soldValue: number; boughtValue: number; matchday: number }): { tax: number; fixedCommission: number; netBudgetChange: number } {
-  const tax = moneyRatio(input.boughtValue,Math.round(getTransferTaxRate(input.matchday,"mercado")*100),100);
+  const tax = moneyRatio(input.boughtValue,taxPercent(getTransferTaxRate(input.matchday,"mercado")),100);
   const fixedCommission = getRulesSettings().transfers.fixedMercadoCommission;
   return { tax, fixedCommission, netBudgetChange: moneySum(input.soldValue,-input.boughtValue,-tax,-fixedCommission) };
 }
@@ -41,4 +50,14 @@ export function calculateMercadoDemandDelta(purchases: number, sales: number): n
   if (!Number.isInteger(purchases) || !Number.isInteger(sales) || purchases < 0 || sales < 0) throw new Error("Les volumes Mercado doivent être des entiers positifs.");
   const { impactBuy, impactSale, mercadoSharePct } = getRulesSettings().transfers;
   return ((purchases * impactBuy - sales * impactSale) * mercadoSharePct) / 100;
+}
+
+/** Barèmes market.valueFloor (500 000 € by default): no MarketFoot value falls below it (SQL: rule_num('market.valueFloor')). */
+export function getValueFloor(): number {
+  return getRulesSettings().market.valueFloor;
+}
+
+/** Mercato closing price: the value moved by the demand delta, never below the floor. Mirrors commit_mercado_run. */
+export function applyMercadoClosingPrice(beforeValue: number, delta: number): number {
+  return Math.max(getValueFloor(), beforeValue + delta);
 }

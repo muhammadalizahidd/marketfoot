@@ -23,12 +23,11 @@ test("migrations, lineup, prediction locks and settlement idempotency",async()=>
     for(const [position,count] of [["GK",3],["DF",6],["MF",5],["FW",5]] as const)for(let i=0;i<count;i++) {
       const p=(await db.query<{id:string}>("insert into players(club_id,first_name,last_name,position,vm_value,marketfoot_value,real_value) values($1,'Test',$2,$3,500000,500000,500000) returning id",[clubs[players.length%5],`Player ${players.length}`,position])).rows[0];players.push({...p,position});
     }
-    // The initial balance is catalogue-derived. This unselected player brings the
-    // active catalogue average to €725k: €725k × 19 × 80% = €11,020,000.
+    // The initial balance is the flat Barèmes budget.initial (client, 29 Nov: €100M); this unselected player stays in the catalogue.
     await db.query("insert into players(club_id,first_name,last_name,position,vm_value,marketfoot_value,real_value) values($1,'Catalogue','Reference','GK',500000,5000000,5000000)",[clubs[0]]);
     const members=players.map(p=>({playerId:p.id,acquiredValue:500000}));
-    await db.query("select create_initial_squad($1,'Test squad',$2::jsonb,11020000)",[gamer,JSON.stringify(members)]);
-    assert.equal(Number((await db.query<{budget:string}>("select budget from gamer_finances where gamer_id=$1",[gamer])).rows[0].budget),1520000);
+    await db.query("select create_initial_squad($1,'Test squad',$2::jsonb,100000000)",[gamer,JSON.stringify(members)]);
+    assert.equal(Number((await db.query<{budget:string}>("select budget from gamer_finances where gamer_id=$1",[gamer])).rows[0].budget),90500000);
     const starters=[...players.filter(p=>p.position==="GK").slice(0,1),...players.filter(p=>p.position==="DF").slice(0,4),...players.filter(p=>p.position==="MF").slice(0,3),...players.filter(p=>p.position==="FW").slice(0,3)].map(p=>p.id);
     await db.query("select update_squad_lineup($1,$2::uuid[],$3,$4)",[gamer,starters,starters[0],day]);
     await assert.rejects(db.query("select update_squad_lineup($1,$2::uuid[],$3,$4)",[gamer,players.slice(0,11).map(p=>p.id),players[0].id,day]));

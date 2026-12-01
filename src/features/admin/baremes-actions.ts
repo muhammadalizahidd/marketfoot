@@ -15,7 +15,7 @@ import type { AdminActionState } from "./actions";
 
 /** Which settings roots each Barèmes tab is allowed to change. */
 const tabRoots: Record<string, string[]> = {
-  general: ["budget", "transfers", "captain", "predictions", "bonus"],
+  general: ["budget", "transfers", "market", "captain", "predictions", "bonus"],
   primes: ["primes", "teamResult"],
   palmares: ["honours"],
   parametres: ["schedule"],
