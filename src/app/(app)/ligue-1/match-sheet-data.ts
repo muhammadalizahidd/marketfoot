@@ -14,6 +14,8 @@ export type SheetPlayer = {
   /** "starter" / "sub" are on the official sheet; "out" = club player not on the sheet ("Hors groupe"). */
   group: "starter" | "sub" | "out";
   minutes: number;
+  /** Entry minute for a substitute who came on (90 minus minutes played: the sheet stores no entry minute). */
+  enteredAt: number | null;
   played: boolean;
   substitutedOut: boolean;
   goals: number;
@@ -23,6 +25,8 @@ export type SheetPlayer = {
   ownGoals: number;
   yellow: number;
   red: number;
+  saves: number;
+  penaltiesSaved: number;
   cleanSheet: boolean;
   /** Match prime (team result included, no captain bonus); null while the score is not known. */
   prime: number | null;
@@ -56,21 +60,37 @@ export async function getMatchSheet(match: SheetMatch): Promise<MatchSheet> {
   const { data: extra } = missing.length ? await db.from("players").select("id,club_id,first_name,last_name,position").in("id", missing) : { data: [] };
   const players = [...(roster ?? []), ...(extra ?? [])];
 
+  // Club at the time of the match. players.club_id is the current club, so a player transferred since would land in
+  // the wrong line-up (and get the wrong side's result). The frozen squad snapshot of the matchday records the club
+  // for every owned player; it wins when present. Unowned players who moved since cannot be placed (no club history
+  // and player_match_stats has no club_id): a stat player whose current club is neither side is left off the sheet.
+  const clubAtMatch = new Map<string, string>();
+  if (players.length) {
+    const { data: snaps } = await db.from("matchday_squad_snapshots").select("player_id,club_id").eq("matchday_id", match.matchday_id).in("player_id", players.map((player) => player.id));
+    for (const row of snaps ?? []) clubAtMatch.set(row.player_id, row.club_id);
+  }
+
   // Stored primes of the settled matchday (any owner's row: normal_effect excludes the captain bonus).
-  const stored = new Map<string, number>();
+  const stored = new Map<string, { total: number; playerEffect: number | null; teamEffect: number | null }>();
   if (statIds.length || players.length) {
     const { data: effects } = await db.from("settlement_player_effects")
-      .select("player_id,normal_effect,matchday_settlements!inner(matchday_id,status)")
+      .select("player_id,normal_effect,calculation,matchday_settlements!inner(matchday_id,status)")
       .eq("matchday_settlements.matchday_id", match.matchday_id).eq("matchday_settlements.status", "completed")
       .is("reversed_at", null).in("player_id", players.map((player) => player.id));
-    for (const row of effects ?? []) if (one(row.matchday_settlements)) stored.set(row.player_id, Number(row.normal_effect));
+    for (const row of effects ?? []) {
+      if (!one(row.matchday_settlements)) continue;
+      const calc = (row.calculation ?? {}) as Record<string, unknown>;
+      const num = (value: unknown) => (typeof value === "number" || typeof value === "string") && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
+      stored.set(row.player_id, { total: Number(row.normal_effect), playerEffect: num(calc.playerEffect), teamEffect: num(calc.teamEffect) });
+    }
   }
 
   const scored = !match.is_postponed && match.home_score !== null && match.away_score !== null;
   const statBy = new Map((stats ?? []).map((stat) => [stat.player_id, stat]));
   const build = (player: (typeof players)[number]): SheetPlayer & { clubId: string } => {
     const stat = statBy.get(player.id);
-    const isHome = player.club_id === match.home_club_id;
+    const clubId = clubAtMatch.get(player.id) ?? player.club_id;
+    const isHome = clubId === match.home_club_id;
     const goalsFor = (isHome ? match.home_score : match.away_score) ?? 0;
     const goalsAgainst = (isHome ? match.away_score : match.home_score) ?? 0;
     const input: PlayerMatchInput = {
@@ -82,22 +102,32 @@ export async function getMatchSheet(match: SheetMatch): Promise<MatchSheet> {
     if (input.minutesPlayed === 0) Object.assign(input, { started: false, goals: 0, assists: 0, ownGoals: 0, yellowCards: 0, redCards: 0, penaltiesScored: 0, penaltiesMissed: 0, penaltiesSaved: 0, saves: 0, substitutionsOut: 0 });
     const position = (player.position in letter ? player.position : "MF") as Position;
     const explained = scored ? explainPlayerMatchEffect(position, input, teamResultOf(isHome, goalsFor, goalsAgainst)) : null;
-    const settled = scored && stored.has(player.id);
+    const saved = scored ? stored.get(player.id) : undefined;
+    const settled = Boolean(saved);
+    // Settled tooltip: the live breakdown only while it still adds up to the stored prime (barème unchanged since
+    // settlement); otherwise the stored split (player part / team result) so the lines always match the amount shown.
+    const lines: EarningLine[] = !saved ? explained?.lines ?? []
+      : explained && Math.abs(explained.total - saved.total) < 0.5 ? explained.lines
+      : saved.playerEffect !== null && saved.teamEffect !== null
+        ? [{ key: "player", label: "Performance individuelle", amount: saved.playerEffect }, { key: "team", label: "Résultat de l’équipe", amount: saved.teamEffect }]
+        : [];
     const first = (player.first_name ?? "").trim();
     return {
-      id: player.id, clubId: player.club_id, name: first ? `${first[0]}. ${player.last_name}` : player.last_name,
+      id: player.id, clubId, name: first ? `${first[0]}. ${player.last_name}` : player.last_name,
       position: letter[position], order: order[position],
       group: !stat ? "out" : stat.started ? "starter" : "sub",
-      minutes: input.minutesPlayed, played: input.minutesPlayed > 0, substitutedOut: (input.substitutionsOut ?? 0) > 0,
+      minutes: input.minutesPlayed,
+      enteredAt: stat && !stat.started && input.minutesPlayed > 0 ? Math.max(1, 90 - input.minutesPlayed) : null,
+      played: input.minutesPlayed > 0, substitutedOut: (input.substitutionsOut ?? 0) > 0,
       goals: input.goals, assists: input.assists, penaltiesScored: input.penaltiesScored, penaltiesMissed: input.penaltiesMissed, ownGoals: input.ownGoals,
-      yellow: input.yellowCards, red: input.redCards, cleanSheet: input.minutesPlayed > 0 && scored && goalsAgainst === 0 && (position === "GK" || position === "DF"),
-      prime: settled ? stored.get(player.id)! : explained?.total ?? null, settled, lines: explained?.lines ?? [],
+      yellow: input.yellowCards, red: input.redCards, saves: input.saves, penaltiesSaved: input.penaltiesSaved, cleanSheet: input.minutesPlayed > 0 && scored && goalsAgainst === 0 && (position === "GK" || position === "DF"),
+      prime: saved ? saved.total : explained?.total ?? null, settled, lines,
     };
   };
   const all = players.map(build);
   const byPosition = (a: SheetPlayer, b: SheetPlayer) => a.order - b.order || a.name.localeCompare(b.name, "fr");
-  // Substitutes who came on first (Figma), then the unused ones.
-  const subsOrder = (a: SheetPlayer, b: SheetPlayer) => Number(b.played) - Number(a.played) || byPosition(a, b);
+  // Substitutes who came on first, by entry minute (Figma: 61', 61', 68', 80'), then the unused ones by position.
+  const subsOrder = (a: SheetPlayer, b: SheetPlayer) => Number(b.played) - Number(a.played) || (a.enteredAt ?? 0) - (b.enteredAt ?? 0) || byPosition(a, b);
   const team = (clubId: string): SheetTeam => {
     const mine = all.filter((player) => player.clubId === clubId);
     return {

@@ -30,7 +30,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--color-focus);ou
 /* Public match page (B2, Figma "Ligue 1 - Results page" 1:20558): score header, both line-ups, events and primes. */
 .lm { font-family: var(--mf-font); box-shadow: 0 2px 14px rgba(18, 18, 18, 0.07); }
 .lm > .lm-head { position: relative; padding: 20px 16px 24px; }
-.lm-head .lm-back { position: absolute; left: 16px; top: 12px; margin: 0; font-size: 11px; font-weight: 400; }
+.lm-back { display: inline-block; margin: 0 0 20px; color: var(--mf-blue); font-family: var(--mf-font); font-size: 11px; font-weight: 400; line-height: 1.2; text-decoration: none; }
+.lm-back:hover { text-decoration: underline; }
 .lm-head time { display: block; color: var(--color-ink); font-size: 10px; }
 .lm.match-detail h1 { margin-top: 14px; gap: 24px; font-size: 20px; font-weight: 400; }
 .lm.match-detail h1 strong { font-weight: 700; }
@@ -55,6 +56,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--color-focus);ou
 .lm-name:hover { color: var(--mf-blue); }
 .lm-min { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .lm-icons { gap: 6px; min-width: 0; overflow: hidden; }
+.lm-count { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.lm-icons .lm-glove { width: 12px; height: 12px; color: var(--color-ink); }
 .lm-prime { justify-self: end; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; font-weight: 500; white-space: nowrap; }
 .lm-prime.is-up { color: #10c64a; } .lm-prime.is-down { color: #ff2b2b; }
 .lm-row:hover .lm-prime.is-up { border-color: #10c64a; background: #f0fff4; }
