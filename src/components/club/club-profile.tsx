@@ -126,17 +126,19 @@ export function ClubProfile({ clubId, clubName, rows, fixtures, sort, showAll, b
         <h2 className="cp-cal-head">Calendrier</h2>
         <div className="cp-grid">
           {fixtures.map((fixture) => (
-            <Link key={fixture.id} href={`/ligue-1?view=results&day=${fixture.matchdayId}&match=${fixture.id}`} className="cp-match" title="Voir la feuille de match">
+            // The whole score box opens the match (stretched link); club names open the club page (PRD §26.2).
+            <div key={fixture.id} className="cp-match">
+              <Link href={`/ligue-1/matchs/${fixture.id}`} className="cp-match-link" title="Voir la feuille de match" aria-label={`Voir la feuille de match J${fixture.day} : ${fixture.home.name} – ${fixture.away.name}`} />
               <span className="cp-match-meta"><b>J{fixture.day}</b><time dateTime={fixture.kickoff}>{when(fixture.kickoff)}</time></span>
               {[fixture.home, fixture.away].map((team, side) => (
                 <span key={side} className="cp-team">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={getJerseyImage(team.name)} alt="" width={14} height={14} />
-                  <span>{team.short ?? team.name}</span>
+                  <span><Link className="cp-team-link" href={`/ligue-1/clubs/${team.id}`} title={`Voir la page de ${team.name}`}>{team.short ?? team.name}</Link></span>
                   <strong>{fixture.postponed ? "" : team.score ?? ""}</strong>
                 </span>
               ))}
-            </Link>
+            </div>
           ))}
         </div>
       </section>
