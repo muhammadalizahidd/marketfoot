@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:rules": "tsx --test tests/rules/**/*.test.ts",
-    "test:database": "tsx --test tests/database/*.test.ts tests/admin/*.test.ts"
+    "test:database": "tsx --test --test-concurrency=1 tests/database/*.test.ts tests/admin/*.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
