@@ -40,7 +40,7 @@ const money = (value: number) => (Math.abs(value) >= 1_000_000 ? M(value) : `${M
 const caret = <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg>;
 const arrow = <svg className="pl-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4.5 3 3 3-3 3" /></svg>;
 
-type Col = { key: string; label?: string; /** Mobile header label. */ short?: string; icon?: string; value: (row: PlayerTableRow) => string; sortable?: boolean };
+type Col = { key: string; label?: string; /** Mobile header label. */ short?: string; icon?: string; /** Header tooltip. */ title?: string; value: (row: PlayerTableRow) => string; sortable?: boolean };
 const num = (key: keyof PlayerTableRow) => (row: PlayerTableRow) => String(row[key]);
 /** "Effectifs" = number of squads owning the player (client, 28 Nov). */
 const squads = (row: PlayerTableRow) => `${row.holders}`;
@@ -58,12 +58,17 @@ const performanceCols: Col[] = [
   { key: "starters", label: "Titulaires", short: "Tit.", value: num("starters"), sortable: true },
   { key: "goals", icon: "ball", value: num("goals"), sortable: true },
   { key: "assists", icon: "boot", value: num("assists"), sortable: true },
-  { key: "saves", icon: "net", value: num("saves"), sortable: true },
+  { key: "saves", icon: "net", title: "Arrêts", value: num("saves"), sortable: true },
+  { key: "cleanSheets", label: "CS", title: "Clean sheets", value: num("cleanSheets"), sortable: true },
   { key: "ownGoals", icon: "redball", value: num("ownGoals"), sortable: true },
   { key: "penalties", icon: "rednet", value: num("penalties"), sortable: true },
   { key: "yellow", icon: "yellow", value: num("yellow"), sortable: true },
   { key: "red", icon: "red", value: num("red"), sortable: true },
 ];
+/** PRD §15.2 "Goalkeeper": saves and clean sheets take the place of goals and assists. */
+const goalkeeperCols: Col[] = performanceCols
+  .filter((col) => col.key !== "goals" && col.key !== "assists" && col.key !== "saves" && col.key !== "cleanSheets")
+  .flatMap((col) => (col.key === "starters" ? [col, ...performanceCols.filter((other) => other.key === "saves" || other.key === "cleanSheets")] : [col]));
 const speculationCols: Col[] = [
   { key: "value", label: "Valeur", value: (r) => M(r.value), sortable: true },
   { key: "initialValue", label: "Valeur initiale", value: (r) => M(r.initialValue), sortable: true },
@@ -103,7 +108,8 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
   };
   const sortHref = (key: string) => href({ sort: key, dir: params.sort === key && params.dir === "desc" ? "asc" : "desc", page: 1 });
   const hiddenSquads = (col: Col): Col => (squadsVisible || col.key !== "holders" ? col : { ...col, value: () => "—", sortable: false });
-  const cols = (params.view === "general" ? generalCols : params.view === "performance" ? performanceCols : speculationCols).map(hiddenSquads);
+  const goalkeepers = params.view === "performance" && params.position === "GK";
+  const cols = (params.view === "general" ? generalCols : params.view === "performance" ? (goalkeepers ? goalkeeperCols : performanceCols) : speculationCols).map(hiddenSquads);
   const pages = Math.max(1, Math.ceil(total / params.size));
   const first = total ? (params.page - 1) * params.size + 1 : 0;
   const last = Math.min(total, params.page * params.size);
@@ -120,7 +126,7 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
   ];
 
   return (
-    <div className={`pl pl--${params.view}`}>
+    <div className={`pl pl--${params.view}${goalkeepers ? " pl--gk" : ""}`}>
       <div className="pl-top">
         <nav className="pl-tabs" aria-label="Vue du catalogue">
           {views.map(([id, label]) => (
@@ -224,7 +230,7 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
           {cols.map((col) => (
             col.sortable === false
               ? <span key={col.key} data-col={col.key} className="pl-c" title="Visible après la fin du premier Mercato">{col.label}</span>
-              : <Link key={col.key} data-col={col.key} href={sortHref(col.key)} className={`pl-c${params.sort === col.key ? " is-sorted" : ""}`} aria-label={`Trier par ${col.label ?? col.key}`}>
+              : <Link key={col.key} data-col={col.key} href={sortHref(col.key)} className={`pl-c${params.sort === col.key ? " is-sorted" : ""}`} title={col.title} aria-label={`Trier par ${col.title ?? col.label ?? col.key}`}>
                   {col.icon ? <HeadIcon name={col.icon} /> : col.short ? <><span className="pl-l-long">{col.label}</span><span className="pl-l-short">{col.short}</span></> : col.label}{params.sort === col.key ? caret : arrow}
                 </Link>
           ))}
@@ -232,7 +238,7 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
         {rows.length ? rows.map((row, index) => (
           <div key={row.id} className={`pl-grid pl-row${params.player === row.id ? " is-selected" : ""}`}>
             <span className="pl-c-rank">{(params.page - 1) * params.size + index + 1}</span>
-            <Link href={href({ player: row.id })} className="pl-c-name">
+            <Link href={href({ player: row.id })} className="pl-c-name" title={`Voir la fiche de ${row.name}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={getJerseyImage(row.clubName)} alt="" width={16} height={16} /><b>{clubCode(row.clubName)}</b>{row.name}
             </Link>

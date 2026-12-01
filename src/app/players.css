@@ -42,7 +42,9 @@
 .pl-grid { display: grid; align-items: center; padding-left: 12px; box-sizing: border-box; }
 .pl--general .pl-grid { grid-template-columns: 58px 158px repeat(5, 115.2px) 107px; }
 .pl--speculation .pl-grid { grid-template-columns: 58px 158px repeat(7, 98.57px); }
-.pl--performance .pl-grid { grid-template-columns: 58px 168px 128px repeat(9, 61.4px); }
+/* Performances: 10 stat columns since clean sheets were added (B12); the goalkeeper set (8 columns) keeps the frame's 61.4px pitch. */
+.pl--performance .pl-grid { grid-template-columns: 58px 168px 116px 60px 64px repeat(8, 55.5px); }
+.pl--performance.pl--gk .pl-grid { grid-template-columns: 58px 168px 128px repeat(8, 61.4px); }
 .pl-head { margin-top: 1px; height: 40px; background: #f4f4f4; font-size: 10px; color: #7a7a7a; border-top-right-radius: 8px; }
 .pl-head > a, .pl-head > span { display: inline-flex; align-items: center; white-space: nowrap; }
 .pl-arrow { margin-left: 2px; color: #0b5fff; }
