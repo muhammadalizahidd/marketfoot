@@ -8,7 +8,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/server";
  */
 export async function getMySquad(gamerId: string) {
   const supabase = createSupabaseAdminClient();
-  const { data: squad, error: squadError } = await supabase.from("squads").select("id,name").eq("gamer_id", gamerId).maybeSingle();
+  const { data: squad, error: squadError } = await supabase.from("squads").select("id,name,activation_matchday_id").eq("gamer_id", gamerId).maybeSingle();
   if (squadError) throw new Error("Impossible de charger votre équipe.");
   if (!squad) return null;
   const { data: members, error: membersError } = await supabase.from("squad_members").select("player_id,acquired_value,is_starter,is_captain").eq("squad_id", squad.id);
@@ -30,4 +30,18 @@ export async function getMySquad(gamerId: string) {
       return player ? [{ ...member, players: { ...player, clubs: clubsById.get(player.club_id) ?? null } }] : [];
     }),
   };
+}
+
+/**
+ * PRD §6.2: a squad built while a matchday is frozen plays only from its activation matchday.
+ * Returns that matchday's number while an earlier matchday of the same season is still in play
+ * (draft, open or Mercato); otherwise null, meaning the squad is active.
+ */
+export async function getPendingActivationNumber(activationMatchdayId: string | null | undefined): Promise<number | null> {
+  if (!activationMatchdayId) return null;
+  const supabase = createSupabaseAdminClient();
+  const { data: day } = await supabase.from("matchdays").select("number,season_id").eq("id", activationMatchdayId).maybeSingle();
+  if (!day) return null;
+  const { count } = await supabase.from("matchdays").select("id", { count: "exact", head: true }).eq("season_id", day.season_id).lt("number", day.number).in("status", ["draft", "open", "mercado"]);
+  return count ? Number(day.number) : null;
 }

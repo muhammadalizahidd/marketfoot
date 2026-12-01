@@ -24,6 +24,9 @@
 .tm-alert--error { background: #fff0f0; color: #b42318; }
 .tm-alert--success { background: #ecfdf3; color: #067647; }
 .tm-alert--info { background: var(--tm-tab-bg); color: #1d3a8a; }
+/* Negative-scenario line (frame "Negative scenario Compo"): red text behind a cross, no background. */
+.tm-notice { margin: 24px 0 0; font-family: var(--mf-font); font-size: 13px; line-height: 1.4; color: var(--tm-down); }
+.tm-notice::before { content: "\2715"; margin-right: 6px; }
 
 /* Valeur / Spéculation / Possesseur */
 .tm-switch { display: flex; width: max-content; margin-top: 24px; height: 32px; border-radius: 8px 8px 0 0; overflow: hidden; }
