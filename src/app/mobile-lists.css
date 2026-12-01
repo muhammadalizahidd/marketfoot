@@ -44,7 +44,8 @@
   .pl--performance .pl-grid { grid-template-columns: 18px minmax(0, 1fr) 64px repeat(6, 18px); column-gap: 4px; }
   .pl--general [data-col="initialValue"], .pl--general [data-col="lastEarning"],
   .pl--speculation [data-col="initialValue"], .pl--speculation [data-col="earnings"], .pl--speculation [data-col="lastMercato"],
-  .pl--performance [data-col="saves"], .pl--performance [data-col="ownGoals"], .pl--performance [data-col="penalties"] { display: none !important; }
+  .pl--performance [data-col="ownGoals"], .pl--performance [data-col="penalties"],
+  .pl--performance:not(.pl--gk) [data-col="saves"], .pl--performance:not(.pl--gk) [data-col="cleanSheets"] { display: none !important; } /* GK: saves + CS replace goals + assists */
   .pl--general [data-col="holders"] { order: 1; } /* Valeur, Effectifs, Primes, Mercato as in the frame */
   .pl--general [data-col="earnings"] { order: 2; }
   .pl--general [data-col="lastMercato"] { order: 3; }
