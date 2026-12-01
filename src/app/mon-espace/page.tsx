@@ -29,6 +29,7 @@ export default async function MySpacePage() {
             <h2>Mon espace</h2>
             {menu.map(([id, label], index) => <a key={id} href={`#${id}`} className={index === 0 ? "is-active" : undefined}>{label}</a>)}
           </nav>
+          <Link href="/historique" className="sp-history">Historique financier</Link>
           <form action={signOut}><button type="submit">Se déconnecter</button></form>
           <DeleteAccount username={settings.username} />
         </aside>
