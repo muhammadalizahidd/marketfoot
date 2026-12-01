@@ -32,6 +32,34 @@ export function PrimaryNavigation() {
   );
 }
 
+const isTeamPath = (pathname: string) => pathname.startsWith("/mon-equipe") || pathname.startsWith("/transferts") || pathname.startsWith("/pronostics") || pathname.startsWith("/onboarding");
+
+const bottomItems = [
+  { href: "/mon-equipe", label: "Équipe", icon: <svg {...svg} fill="currentColor" stroke="none"><circle cx="12" cy="6.5" r="3.2" /><circle cx="5" cy="8" r="2.4" /><circle cx="19" cy="8" r="2.4" /><path d="M7.2 20v-4.6a4.8 4.8 0 0 1 9.6 0V20z" /><path d="M1.5 18v-2.8A3.4 3.4 0 0 1 6.3 12a6.3 6.3 0 0 0-.6 2.7V18zM22.5 18v-2.8a3.4 3.4 0 0 0-4.8-3.2 6.3 6.3 0 0 1 .6 2.7V18z" /></svg> },
+  navItems[1],
+  { ...navItems[2], icon: <svg {...svg} fill="currentColor"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg> },
+  navItems[3],
+  { href: "/hall-of-fame", label: "Hall Of Fame", icon: <svg {...svg} fill="currentColor" stroke="none"><path d="M2 7.5l5 4 5-7.5 5 7.5 5-4-2 11H4z" /><rect x="4" y="19.5" width="16" height="2" rx="1" /></svg> },
+];
+
+/** Mobile bottom tab bar (Figma "Responsiveness"): Équipe · Classements · Ligue 1 · Joueurs · Hall Of Fame. Hidden at ≥ 1100px. */
+export function BottomNavigation() {
+  const pathname = usePathname();
+  return (
+    <nav className="mbn" aria-label="Navigation principale (mobile)">
+      {bottomItems.map(({ href, label, icon }) => {
+        const isActive = href === "/mon-equipe" ? isTeamPath(pathname) : pathname === href || pathname.startsWith(`${href}/`);
+        return (
+          <Link key={href} href={href} aria-current={isActive ? "page" : undefined} className={isActive ? "is-active" : undefined}>
+            {icon}
+            <span>{label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function HallOfFameLink() {
   const pathname = usePathname();
   return (

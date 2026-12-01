@@ -18,7 +18,7 @@ export type PlayersParams = {
   dir: "asc" | "desc";
   page: number;
   size: number;
-  open?: "prix" | "club" | "poste";
+  open?: "prix" | "club" | "poste" | "filtres";
   player?: string;
 };
 
@@ -40,7 +40,7 @@ const money = (value: number) => (Math.abs(value) >= 1_000_000 ? M(value) : `${M
 const caret = <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg>;
 const arrow = <svg className="pl-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4.5 3 3 3-3 3" /></svg>;
 
-type Col = { key: string; label?: string; icon?: string; value: (row: PlayerTableRow) => string; sortable?: boolean };
+type Col = { key: string; label?: string; /** Mobile header label. */ short?: string; icon?: string; value: (row: PlayerTableRow) => string; sortable?: boolean };
 const num = (key: keyof PlayerTableRow) => (row: PlayerTableRow) => String(row[key]);
 /** "Effectifs" = number of squads owning the player (client, 28 Nov). */
 const squads = (row: PlayerTableRow) => `${row.holders}`;
@@ -50,12 +50,12 @@ const generalCols: Col[] = [
   { key: "earnings", label: "Primes", value: (r) => M(r.earnings), sortable: true },
   { key: "lastEarning", label: "Dernière Prime", value: (r) => money(r.lastEarning), sortable: true },
   { key: "holders", label: "Effectifs", value: squads, sortable: true },
-  { key: "lastMercato", label: "Dernier mercato", value: (r) => money(r.lastMercato), sortable: true },
+  { key: "lastMercato", label: "Dernier mercato", short: "Mercato", value: (r) => money(r.lastMercato), sortable: true },
 ];
 const performanceCols: Col[] = [
   { key: "value", label: "Valeur", value: (r) => full(r.value), sortable: true },
-  { key: "matches", label: "Matchs", value: num("matches"), sortable: true },
-  { key: "starters", label: "Titulaires", value: num("starters"), sortable: true },
+  { key: "matches", label: "Matchs", short: "J.", value: num("matches"), sortable: true },
+  { key: "starters", label: "Titulaires", short: "Tit.", value: num("starters"), sortable: true },
   { key: "goals", icon: "ball", value: num("goals"), sortable: true },
   { key: "assists", icon: "boot", value: num("assists"), sortable: true },
   { key: "saves", icon: "net", value: num("saves"), sortable: true },
@@ -71,7 +71,7 @@ const speculationCols: Col[] = [
   { key: "buys", label: "Achats", value: num("buys"), sortable: true },
   { key: "sells", label: "Vente", value: num("sells"), sortable: true },
   { key: "holders", label: "Effectifs", value: squads, sortable: true },
-  { key: "lastMercato", label: "Dernier mercato", value: (r) => money(r.lastMercato), sortable: true },
+  { key: "lastMercato", label: "Dernier mercato", short: "Mercato", value: (r) => money(r.lastMercato), sortable: true },
 ];
 
 const positions: [string, string][] = [["", "Tous"], ["GK", "Gardiens"], ["DF", "Défenseurs"], ["MF", "Milieux"], ["FW", "Attaquants"]];
@@ -108,7 +108,16 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
   const first = total ? (params.page - 1) * params.size + 1 : 0;
   const last = Math.min(total, params.page * params.size);
   const filtersActive = { prix: params.min !== undefined || params.max !== undefined, club: params.clubs.length > 0, poste: Boolean(params.position) };
-  const toggleOpen = (name: "prix" | "club" | "poste") => href({ open: params.open === name ? undefined : name });
+  const toggleOpen = (name: "prix" | "club" | "poste" | "filtres") => href({ open: params.open === name ? undefined : name });
+  const sortedClubs = [...clubs].sort((a, b) => clubShortName(a.name).localeCompare(clubShortName(b.name), "fr"));
+  const euros = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { maximumFractionDigits: 3 })} M€`;
+  /** Mobile: active filters as removable chips under the search field (Figma "Players-3"). */
+  const activeChips: { key: string; label: string; href: string; jersey?: string }[] = [
+    ...(params.view === "speculation" && params.period !== "all" ? [{ key: "period", label: periods.find(([id]) => id === params.period)?.[1] ?? "", href: href({ period: "all", page: 1 }) }] : []),
+    ...(params.position ? [{ key: "position", label: positions.find(([code]) => code === params.position)?.[1] ?? params.position, href: href({ position: undefined, page: 1 }) }] : []),
+    ...params.clubs.map((id) => { const club = clubs.find((item) => item.id === id); return { key: `club-${id}`, label: club ? clubShortName(club.name) : "Club", jersey: club ? getJerseyImage(club.name) : undefined, href: href({ clubs: params.clubs.filter((other) => other !== id), page: 1 }) }; }),
+    ...(params.min !== undefined || params.max !== undefined ? [{ key: "price", label: `${params.min !== undefined ? euros(params.min) : "0 M€"} – ${params.max !== undefined ? euros(params.max) : "∞"}`, href: href({ min: undefined, max: undefined, page: 1 }) }] : []),
+  ];
 
   return (
     <div className={`pl pl--${params.view}`}>
@@ -125,7 +134,54 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
           {params.position && <input type="hidden" name="position" value={params.position} />}
           {params.clubs.length > 0 && <input type="hidden" name="club" value={params.clubs.join(",")} />}
         </form>
+        <Link href={toggleOpen("filtres")} className={`pl-filterbtn${activeChips.length ? " is-active" : ""}`} aria-label="Filtres" aria-expanded={params.open === "filtres"} scroll={false}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" /></svg>
+        </Link>
       </div>
+
+      {activeChips.length > 0 && (
+        <div className="pl-active" aria-label="Filtres actifs">
+          {activeChips.map((chip) => (
+            <Link key={chip.key} href={chip.href} className="pl-active-chip" scroll={false} aria-label={`Retirer le filtre ${chip.label}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {chip.jersey && <img src={chip.jersey} alt="" width={18} height={18} />}
+              <span>{chip.label}</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" /><path d="m8.5 8.5 7 7m0-7-7 7" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" /></svg>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {params.open === "filtres" && (
+        <div className="pl-sheet" role="dialog" aria-modal="true" aria-label="Filtres">
+          <Link href={toggleOpen("filtres")} className="pl-sheet-backdrop" aria-label="Fermer les filtres" scroll={false} />
+          <div className="pl-sheet-panel">
+            <span className="pl-sheet-season">{seasonName}</span>
+            {params.view === "speculation" && (
+              <fieldset><legend>Période</legend><div className="pl-opts">
+                {periods.map(([id, label]) => <Link key={id} href={href({ period: id, page: 1 })} scroll={false} className={params.period === id ? "is-active" : undefined}>{label}</Link>)}
+              </div></fieldset>
+            )}
+            <fieldset><legend>Prix</legend><PriceFilter min={params.min} max={params.max} openKey="filtres" /></fieldset>
+            <fieldset><legend>Position</legend><div className="pl-opts">
+              {positions.map(([code, label]) => <Link key={code} href={href({ position: code || undefined, page: 1 })} scroll={false} className={(params.position ?? "") === code ? "is-active" : undefined}>{label}</Link>)}
+            </div></fieldset>
+            <fieldset><legend>Club</legend><div className="pl-opts">
+              {sortedClubs.map((club) => {
+                const selected = params.clubs.includes(club.id);
+                const next = selected ? params.clubs.filter((id) => id !== club.id) : [...params.clubs, club.id];
+                return (
+                  <Link key={club.id} href={href({ clubs: next, page: 1 })} scroll={false} className={selected ? "is-active" : undefined} aria-pressed={selected}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={getJerseyImage(club.name)} alt="" width={18} height={18} />{clubShortName(club.name)}
+                  </Link>
+                );
+              })}
+            </div></fieldset>
+            <Link href={toggleOpen("filtres")} className="pl-sheet-done" scroll={false}>Voir les résultats ({total})</Link>
+          </div>
+        </div>
+      )}
 
       <div className="pl-filters">
         <div className="pl-chips">
@@ -167,9 +223,9 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
           <Link href={sortHref("name")} className="pl-c-name">Nom{arrow}</Link>
           {cols.map((col) => (
             col.sortable === false
-              ? <span key={col.key} className="pl-c" title="Visible après la fin du premier Mercato">{col.label}</span>
-              : <Link key={col.key} href={sortHref(col.key)} className={`pl-c${params.sort === col.key ? " is-sorted" : ""}`} aria-label={`Trier par ${col.label ?? col.key}`}>
-                  {col.icon ? <HeadIcon name={col.icon} /> : col.label}{params.sort === col.key ? caret : arrow}
+              ? <span key={col.key} data-col={col.key} className="pl-c" title="Visible après la fin du premier Mercato">{col.label}</span>
+              : <Link key={col.key} data-col={col.key} href={sortHref(col.key)} className={`pl-c${params.sort === col.key ? " is-sorted" : ""}`} aria-label={`Trier par ${col.label ?? col.key}`}>
+                  {col.icon ? <HeadIcon name={col.icon} /> : col.short ? <><span className="pl-l-long">{col.label}</span><span className="pl-l-short">{col.short}</span></> : col.label}{params.sort === col.key ? caret : arrow}
                 </Link>
           ))}
         </div>
@@ -180,7 +236,7 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={getJerseyImage(row.clubName)} alt="" width={16} height={16} /><b>{clubCode(row.clubName)}</b>{row.name}
             </Link>
-            {cols.map((col) => <span key={col.key} className="pl-c">{col.value(row)}</span>)}
+            {cols.map((col) => <span key={col.key} data-col={col.key} className="pl-c">{col.value(row)}</span>)}
           </div>
         )) : <p className="pl-empty">Aucun joueur ne correspond à ces filtres.</p>}
         <footer className="pl-foot">

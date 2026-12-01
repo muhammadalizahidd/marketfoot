@@ -76,7 +76,13 @@ export function ClubProfile({ clubId, clubName, rows, fixtures, sort, showAll, b
   const grouped = !sort;
   return (
     <div className="cp">
-      <section className="cp-table" aria-label="Effectif">
+      <header className="cp-hero">
+        <h1>{clubName}</h1>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={jersey} alt="" width={96} height={96} />
+        <nav aria-label="Club"><a href="#cp-effectif">Effectif</a><a href="#cp-calendrier">Calendrier</a></nav>
+      </header>
+      <section className="cp-table" id="cp-effectif" aria-label="Effectif">
         <div className="cp-head">
           <span className="cp-c-name">Nom</span>
           <span className="cp-c-pos">Poste</span>
@@ -116,7 +122,7 @@ export function ClubProfile({ clubId, clubName, rows, fixtures, sort, showAll, b
         {!ordered.length && <p className="cp-empty">Aucun joueur pour ce club.</p>}
       </section>
 
-      <section className="cp-calendar" aria-label="Calendrier">
+      <section className="cp-calendar" id="cp-calendrier" aria-label="Calendrier">
         <h2 className="cp-cal-head">Calendrier</h2>
         <div className="cp-grid">
           {fixtures.map((fixture) => (

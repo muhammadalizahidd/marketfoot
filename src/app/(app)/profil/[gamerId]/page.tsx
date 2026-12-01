@@ -8,6 +8,7 @@ import { FriendsView } from "@/features/profile/friends-view";
 import { HonoursView } from "@/features/profile/honours-view";
 import { PerformanceView } from "@/features/profile/performance-view";
 import { ProfileTabs, type ProfileTab } from "@/features/profile/profile-tabs";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Profil" };
 type Search = { open?: string; tab?: string; season?: string; day?: string; period?: string; sort?: string; dir?: string };
@@ -23,6 +24,14 @@ export default async function GamerProfilePage({ params, searchParams }: { param
   if (!performance) notFound();
   const basePath = `/profil/${gamerId}`;
   const friendCount = owner ? await getFriendCount(gamerId) : undefined;
+  // Mobile header (Figma "Manager form"): avatar, #rank, Effectif and Budget tiles. Hidden on desktop, where the sidebar shows them.
+  const admin = createSupabaseAdminClient();
+  const [{ data: heroProfile }, { data: heroFinance }] = await Promise.all([
+    admin.from("profiles").select("avatar_url").eq("id", gamerId).maybeSingle(),
+    admin.from("gamer_finances").select("budget").eq("gamer_id", gamerId).maybeSingle(),
+  ]);
+  const generalRank = performance.ranks.find((card) => card.metric === "general")?.rank;
+  const millions = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} M€`;
 
   let body;
   if (tab === "palmares") {
@@ -38,6 +47,17 @@ export default async function GamerProfilePage({ params, searchParams }: { param
   return (
     <main className="app-page">
       <div className="gp">
+        <header className="gp-hero">
+          <span className="gp-hero-avatar" aria-hidden="true">{heroProfile?.avatar_url ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={heroProfile.avatar_url} alt="" /> : performance.username.slice(0, 1).toUpperCase()}</span>
+          <div className="gp-hero-body">
+            <h1>{performance.username}</h1>
+            {generalRank ? <span className="gp-hero-rank">#{generalRank}</span> : null}
+            <dl>
+              <div><dt>Effectif</dt><dd>{millions(performance.value.squad)}</dd></div>
+              {heroFinance ? <div><dt>Budget</dt><dd>{millions(Number(heroFinance.budget))}</dd></div> : null}
+            </dl>
+          </div>
+        </header>
         <ProfileTabs active={tab} basePath={basePath} seasonName={tab === "palmares" ? undefined : performance.seasonName} owner={owner} friends={friendCount} />
         {body}
       </div>
