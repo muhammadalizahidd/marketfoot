@@ -37,11 +37,23 @@
   .league-page .team-form { gap: 2px; }
   .league-page .team-form span { min-width: 18px; height: 18px; font-size: 10px; }
   .league-page .table-footer { font-size: 12px; padding: 0 4px; }
-  .league-page .match-detail > header { padding: 16px 12px; border-radius: 10px; }
-  .league-page .match-detail h1 { font-size: 18px; gap: 12px; }
-  .league-page .match-rosters { grid-template-columns: 1fr; gap: 16px; }
-  .league-page .match-rosters table { min-width: 0; }
-  .league-page .match-rosters th, .league-page .match-rosters td { padding: 8px 6px; font-size: 13px; }
+  /* Match page (Figma "Ligue 1 - results" 393): club tabs instead of the score header, one line-up at a time. */
+  .league-page .lm { background: #fff; border-radius: 10px; box-shadow: none; }
+  .league-page .lm > .lm-head { display: none; }
+  .league-page .lm-tabs { display: flex; gap: 8px; padding: 0 0 12px; }
+  .league-page .lm-tabs a { flex: 1 1 0; display: grid; place-items: center; min-width: 0; height: 32px; border-radius: 8px; color: var(--color-ink); font-size: 14px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .league-page .lm-tabs a.is-active { background: var(--mf-blue); color: #fff; font-weight: 700; }
+  .league-page .lm-teams { grid-template-columns: 1fr; gap: 0; }
+  .league-page .lm-team:not(.is-shown) { display: none; }
+  .league-page .lm-team > .lm-group:first-child { display: none; } /* "Titulaires" is implicit on the phone frame */
+  .league-page .lm-group { height: 32px; margin: 0 8px; padding: 0; background: none; border-bottom: 1px solid #e6e6e6; color: var(--color-ink); font-size: 9px; }
+  .league-page .lm-list + .lm-group, .league-page .lm-empty + .lm-group, .league-page .lm-out { margin-top: 8px; }
+  .league-page .lm-row { grid-template-columns: 20px minmax(0, 1fr) 40px auto auto; gap: 0 8px; height: 36px; padding: 0 8px; font-size: 13px; }
+  .league-page .lm-row .cp-pos { width: 20px; height: 20px; font-size: 13px; }
+  .league-page .lm-name { font-weight: 700; }
+  .league-page .lm-icons { gap: 4px; }
+  .league-page .lm-prime { font-size: 13px; font-weight: 700; }
+  .league-page .lm-empty { font-size: 13px; }
 
   /* ========================================== Club page ("Team Form") ========================================== */
   .cp { width: auto; padding-top: 0; }
