@@ -1,177 +1,165 @@
-# PRD v1.3 completion plan
+# MarketFoot completion plan
 
-Date: 2026-11-20. Inputs: `PRD_GAP_ANALYSIS.md` (audit of 2026-11-15), `MARKETFOOT_PRODUCT_FUNCTIONAL_PRD_v1.2.md` (v1.3 content, Game Rules v2 wins).
-Every item below was re-checked in the code on 2026-11-20. IDs (A1, B3, C8 …) are the gap analysis IDs.
+Date: 2026-12-01. This file replaces the plan of 2026-11-20.
 
-**Effort scale** (rough, one developer): S ≈ ½–1 day · M ≈ 2–3 days · L ≈ 4–5 days.
-**Verification** for every item: rules tests (`npm run test:rules`), database tests (`npm run test:database`), `tsc`, and a screenshot of each changed screen (dev-preview fixture or authenticated shot).
+**Inputs:**
+- `MARKETFOOT_PRODUCT_FUNCTIONAL_PRD_v1.2.md` (v1.3 content). `MarketFoot_Game_Rules_v2.pdf` wins on any conflict.
+- `PRD_GAP_ANALYSIS.md` (audit of 2026-11-15). The IDs A1, B3, C8 … come from it.
+- The client rounds since then:
+  - `CLIENT_FEEDBACK_NOV28_PLAN.md`;
+  - the Nov 29 client follow-up;
+  - `ADMIN_FEEDBACK_NOV29_PLAN.md`;
+  - `PLAYER_PROFILE_GAP.md`;
+  - `RESPONSIVE_PLAN.md`.
+- The Play Store checklist: `GOOGLE_PLAY_PRIVACY_POLICY_PROMPT.md`, Part 9.
+
+**Design source:** the Figma file `U4ePGYsS5Rv13Z28qFaRG0`, read through the figwright plugin. When the plugin is not connected, use the PNG exports in `UI/`. The frame for each item is named in the **Frame** column. "No frame" means: reuse the existing tokens and components, then show the client.
+
+Every status below was re-checked in the code on 2026-12-01. On that date `tsc` was clean and the rules tests passed 39/39. The database tests were not run that day; the last recorded result is 13/13 on 2026-11-29.
+
+**Effort** (one developer): S ≈ ½–1 day · M ≈ 2–3 days · L ≈ 4–5 days.
+**Done means:**
+- the rules tests, database tests, `tsc` and lint are at baseline or better;
+- the migrations are applied to the hosted test project through the pooler;
+- each changed screen has a screenshot compared with its frame at 1440 px, plus 393 px once the responsive work is merged;
+- this file and `PRD_GAP_ANALYSIS.md` are updated.
 
 ---
 
-## 1. Status changes since the 2026-11-15 audit
+## 1. Done since 2026-11-20
 
-| ID | Audit said | Now (verified) |
+| ID | Item | Evidence |
 |---|---|---|
-| B3 | No player profile page | **Done:** `/joueurs?player=<id>` is the full profile (banner, cards, primes chart, match history). On 2026-11-20 it also gained the value-evolution chart and squad / line-up counts. Only the *quick panel* is still thin (see B3). |
-| B2 | Only the admin match sheet exists | **Partial:** a public match detail exists at `/ligue-1?view=results&match=<id>` (score, both rosters, minutes, goals, assists, cards) with "← Retour au classement". |
-| B7 | No transaction history screen | **Partial:** `/historique` lists the gamer's ledger (allocation, transfers, settlements, predictions) but has no filters and is not in the navigation. |
-| C2 | Direct transfers apply no ±20 k | **Audit was wrong:** `complete_direct_transfer` adds +20 000 € market / +10 000 € real value to the bought player and −20 000 / −10 000 to the sold one, floor 500 000 (`202611080025_admin_operations.sql:143-146`). Only the amounts need client confirmation. |
-| Remarques 2 | — | All implemented except the prediction "black" state (folded into B6). |
-| Client round of 2026-11-20 | — | Done: value chart, squad + line-up counts, counts hidden until the first Mercato ends, private squads (RLS), history pitch, Marché / Effectifs wording. |
+| B3 | Quick player panel with stats | `player-panel.tsx` loads `getPlayerQuick`. "Voir la fiche" goes to the full profile. |
+| B6 | Prediction states | The pick is blue before the result. After it, the pick turns green or red and the real result shows in black (`prediction-choice.tsx`, 28 Nov). |
+| B10 | Chosen trophy in rankings | Shown in the sidebar and in /classements. When none is chosen, the best trophy is shown (`getDisplayedTrophies`, 29 Nov). |
+| C3 | Sidebar ranking window | Top 5, a "···" gap row, then the manager with 2 above and 2 below. This replaced the old "top 3" spec at the client's request. |
+| C6 | Roster edits on an active season | Migration 035: an owned player may change club, and `marketfoot_value` can be edited again. |
+| — | Client round of 28 Nov | Radius, padding and ink tokens; "Effectif" = number of owning squads; matchday cards with tied ranks (migration 034). |
+| — | Client round of 29 Nov | Real transfer filters, panel insets, player banner in the transfer panel, primes table for the owner only. |
+| — | Admin remarks of 29 Nov, phases 1–5 | Saisie, match sheet, season pages, manager profile, transfer cancel. Figma barèmes with PH/PB weighting by playing time, a flat 100 M€ starting budget, and 150 k€ per correct prediction. |
+| — | Player profile of 22 Nov | 9-tile stat strip, value chart with a "Mon achat" marker, Effectifs column on the club page. |
 
 ---
 
-## 2. Confirmed defects (A) — fix first
+## 2. Confirmed defects (A): fix first
 
-### A1 · Bench players credit the Budget — M
-- **Now:** `settlement-service.ts` computes an effect for every snapshot, starter or not, and `calculateSettlementEffect` (`src/rules/settlement.ts:32`) splits each into budget / blocked account. Rankings already separate bench primes in SQL (`ranking_core`), so only the money is wrong.
-- **PRD:** §11.1, §6. Only starters feed the Budget. Bench primes are a tally for squad value and the Bench ranking.
-- **Plan:**
-  1. In `calculateSettlementEffect`, when `!isStarter`: keep `gamerEffect` (the bench prime), set `budgetDelta = lockedAccountDelta = 0`, and flag the row `bench: true`.
-  2. Check `commit_matchday_settlement`: if it asserts `budget + locked = gamer_effect`, relax that for bench rows; it must sum finances from starter rows only.
-  3. Rollback (`rollback_matchday_settlement`) reverses the stored deltas, so bench rows reverse to 0 with no change.
-  4. Player real value is unaffected: it comes from the separate "official" effect.
-  5. Test data: re-settle the QA season, or leave it and note the old matchdays.
-- **Tests:** rules test (bench player scores → budget 0, gamer effect = prime); database test (settle a day with a scoring bench player → `gamer_finances` unchanged by it).
-
-### A4 · Tax and commission trusted from the app — M
-- **Now:** `complete_direct_transfer` and `submit_mercado_order` only check `p_tax >= 0` (`202609200011_transfer_integrity.sql:44,69`).
-- **PRD:** §8.4, §9. The tax table is 8/7/6 % inside the window and 10/9/8 % outside; the Mercato commission is 100 000 €.
-- **Plan:**
-  1. Add a SQL helper `public.rule_num(path text) returns numeric` that reads `rules_settings`. A7 reuses it.
-  2. Add `public.transfer_tax(p_value numeric, p_in_window boolean)`, mirroring `src/rules/transfers.ts`.
-  3. In both RPCs, compute the tax and commission server-side and raise `STALE_TRANSFER` / `STALE_ORDER` if the client value differs. Keep the signatures so the app doesn't break.
-- **Tests:** database test that calls the RPC with a tampered tax and expects the exception; the existing transfer tests must still pass.
-
-### A3 · Squad built while frozen is not held back — S–M
-- **Now:** `activation_matchday_id` is written on squad creation and never read.
-- **PRD:** §6.2. A squad created after the freeze plays from the next matchday.
-- **Plan:**
-  1. Where the snapshots are inserted (`admin_transition_matchday`, `settlement_execution_engine.sql:126`), skip squads whose activation matchday number is later than the matchday being frozen.
-  2. On My Team, if the squad is not yet active, show "Ton équipe jouera à partir de la journée N".
-- **Tests:** database test where a squad is created during the freeze, so it gets no snapshot and no primes for that day.
-
-### A7 · Hard-coded values bypass Barèmes — M
-- **Now:** these values are hard-coded:
-  - initial budget `AVG * 19 * 0.8 + settled * 0.02` (`202609250017:32`);
-  - the floor of 500 000 and ±20 000 / ±10 000 in SQL (`mercado_closing_prices`, `admin_operations:65,143-146`);
-  - the same values in `mercado-execution-service.ts:35`.
-- **Plan:**
-  1. Add the missing keys to `rules_settings` and the Barèmes screen: `market.valueFloor`, `market.directDemandMarket` (20 000), `market.directDemandReal` (10 000), `market.mercatoDemandStep`, `budget.initialCoefficient` (0.8), `budget.perMatchday` (0.02).
-  2. Replace the literals in SQL with `rule_num(...)` (from A4) and in TypeScript with `getRulesSettings()`.
-  3. One migration per function rewritten (`create or replace`), applied through the pooler.
-- **Note:** the initial-budget formula itself is PRD-OPEN (D). This only makes it editable.
-- **Tests:** database test that changes the floor in `rules_settings` and checks that a Mercato run respects it.
-
-### A6 · Rank-change arrows wrong for phases — S–M
-- **Now:** `read_ranking_table` compares with `ranking_core(..., p_day - 1)` (`202611150030_ranking_table.sql:106`). For the first-half and second-half periods the window bounds are ignored, and Palmarès has no previous rank.
-- **Plan:**
-  - Compute the previous rank with the same period. For `first` / `second`, use "through day − 1 within that half"; at the first day of a half there is no arrow.
-  - For Palmarès, take the previous rank from honours points as of the previous settlement.
-- **Tests:** database test with 3 settled days, checking the arrows for each period.
-
-### A5 · Honours awarded only at season end — M (after A1)
-- **Now:** `award_season_honours` runs only from "Terminer la saison" (`202611080024:86`). The "Primes" honours read a cumulative total that includes bench primes.
-- **PRD:** §16.1. Matchday honours are awarded at each settlement, first-half honours after the last first-half matchday, season honours at the end.
-- **Plan:**
-  1. Split the function into `award_matchday_honours(p_settlement)` and `award_period_honours(p_season, 'first' | 'season')`, made idempotent with a unique key.
-  2. Call the matchday function from settlement commit, and the first-half function when the last first-half matchday settles.
-  3. Change the Primes source to starter-only effects (done once A1 lands).
-  4. Rollback removes the honours of the rolled-back settlement.
-- **Tests:** database tests for matchday honours after settlement, removal after rollback, and first-half honours at day 17.
-
-### A8 · Hall of Fame reads silently truncated — M
-- **Now:** `hall-of-fame-repository.ts` uses `.limit(100000)` and `.limit(50000)`. The Supabase API also caps every response at its max-rows setting (1 000 by default), so truncation probably starts at 1 000 rows. Check the project's API settings.
-- **Plan:** move each Hall of Fame category into one SQL function (`hall_of_fame(p_scope)`) that returns the podium and top-10 rows, aggregated in the database. The repository becomes a single RPC call.
-- **Tests:** seed more than 1 000 effect rows (the `seed-community` script can do it) and compare the SQL result with a direct query.
-
-### A2 · Postponed-match deferred earnings — L
-- **Now:** postponed players are skipped and counted (`settlement.ts:24`, `deferredPlayers`). Nothing is stored or paid later.
-- **PRD:** §13. The original line-up (starters and captain) is kept. When the match is played, primes are paid with the 70/30 split and player values move.
-- **Plan:**
-  1. Table `deferred_player_effects`: `match_id`, `original_matchday_id`, `snapshot_id`, `gamer_id`, `player_id`, `is_starter`, `is_captain`, `status pending|paid|reversed`, `settlement_id`.
-  2. At settlement, insert one row per affected snapshot instead of only counting it.
-  3. In admin Saisie, a postponed match gets a "Valider le match reporté" action. It calls `settle_deferred_match(p_match)`, which reuses the rules module with the stored starter and captain flags and writes ledger, finance and value rows.
-  4. Rollback of that action, plus audit entries.
-  5. UI: in My Team history and the profile, show "Prime différée (match reporté)" until it is paid.
-- **Open (client):** whether deferred primes count toward the original matchday's ranking or the payout day's. The PRD doesn't say.
-- **Tests:** a full cycle (postpone → settle day → play the match later → pay → roll back) in the database tests.
+| ID | Defect | Now (verified 1 Dec) | Plan | Effort |
+|---|---|---|---|---|
+| A1 | **Bench players credit the Budget** | `settlement-service.ts:88` adds `budgetDelta` from every snapshot, starters and bench alike. The comment at `src/rules/settlement.ts:27` says "the split happens downstream", but no downstream code does it. | In `calculateSettlementEffect`, when `!isStarter`: keep `gamerEffect` (the bench prime), set both deltas to 0, and flag the row `bench: true`. Then `commit_matchday_settlement` sums money from starter rows only. Relax the `budget + locked = earnings` check for bench rows. Rollback needs no change. Add a rules test and a database test (a bench player who scores leaves `gamer_finances` unchanged). | M |
+| A4 | **Tax and commission trusted from the app** | Both RPCs only check `p_tax >= 0`. | Add `public.rule_num(path)` (reads `rules_settings`, with the code defaults) and `public.transfer_tax(value, in_window)`. In `complete_direct_transfer` and `submit_mercado_order`, recompute both and raise `STALE_TRANSFER` / `STALE_ORDER` on a mismatch. Add a database test with a tampered tax. | M |
+| A7 | **Hard-coded values bypass Barèmes** | The starting budget is now a flat 100 M€ (29 Nov). These are still literals in SQL and TypeScript: the 500 000 floor (also the minimum in `roster-adder.tsx` and `season-actions.ts`), ±20 000 / ±10 000 demand, and the Mercato step. | Add the keys `market.valueFloor`, `market.directDemandMarket`, `market.directDemandReal`, `market.mercatoDemandStep` and `budget.initial`. Read them with `rule_num()` in SQL and `getRulesSettings()` in TypeScript. Show them in Barèmes → Général, using the layout of the `Baremes - General.png` frame. | M |
+| A3 | **Squad built while frozen is not held back** | `activation_matchday_id` is written and never read. | Skip those squads when snapshots are taken. On My Team, show "Ton équipe jouera à partir de la journée N". Add a database test. **Frame:** `UI/My Team and Navigation Components/Negative scenario Compo.png` (message style). | S–M |
+| A6 | **Rank-change arrows wrong for half-season periods** | `read_ranking_table` compares with `p_day - 1` (migration 030), and the half-season bounds are ignored. Palmarès has no arrow. | Compute the previous rank within the same period, and show no arrow on the first day of a half. For Palmarès, take the previous rank from honours points as of the previous settlement. Add a database test with 3 settled days. | S–M |
+| A5 | **Honours awarded only at season end** (after A1) | Only `award_season_honours` exists (migration 020/021). Matchday points are computed live by `read_matchday_cards`. | Split it into `award_matchday_honours(settlement)` and `award_period_honours(season, 'first'\|'season')`, made idempotent. Call them from the settlement commit and when the last first-half matchday settles. Rollback removes them. Primes honours count starters only. Add database tests. | M |
+| A8 | **Hall of Fame reads silently truncated** | `hall-of-fame-repository.ts` uses `.limit(100000/50000/20000)`, and the API row cap (1 000 by default) applies on top. | Move the aggregation into one SQL function, `hall_of_fame(p_scope)`. The repository becomes one RPC call. Test it with more than 1 000 rows (`seed-community`). **Frame:** `UI/Hall of Fame/*` (no visual change). | M |
+| A2 | **Postponed matches pay nothing later** | Postponed players are skipped and counted, and nothing is paid. | Add a table `deferred_player_effects`. Write one row per snapshot at settlement. Add a Saisie action "Valider le match reporté", which calls `settle_deferred_match`, plus its rollback. Show "Prime différée" in the history. **Blocked by D13.** No frame. | L |
 
 ---
 
 ## 3. Missing features (B)
 
-| ID | Item | Now (verified) | How to complete | Effort |
-|---|---|---|---|---|
-| B1 | "Next match in…" countdown (§1.3, §20.4) | Nothing in the shell. | In `(app)/layout.tsx`, read the first kickoff of the next open matchday and its freeze time (kickoff − 2 h, `getTeamFreezeTime`). Add a client `Countdown` in the shell header ("Prochain match dans 2 j 04 h", plus the freeze deadline), ticking every minute. | S |
-| B2 | Public match page (§26.2, §27) | Partial: the match detail exists inside Ligue 1. | Compare with the Figma match frame. Add each player's primes and the event icons (same style as the player match history). Link every score box to it (profile history, rankings, club page). Consider a clean route `/ligue-1/matchs/[id]` that redirects there. | S–M |
-| B3 | Quick player panel (§20.9) | Panel shows position, club, value, change and squad counts. No stats. | Add a small server action `getPlayerQuick(id)` (goals, assists, cards, last 5 scores with primes) that reuses `getPlayerProfile` data. Render it in `player-panel.tsx` with a "Voir la fiche" link. | S–M |
-| B4 | Free unlimited transfers until the initial squad is validated (§6.2) | No "validated" state. | Add `squads.validated_at`. Until it is set, transfers are free (no quota, no tax). It is set by a "Valider mon équipe" button or automatically at the first freeze. **Ask the client which trigger.** | M |
-| B5 | Mercato 24 h window and thaw run automatically (§7.5, §9.1) | Times are stored (Paramètres → Déroulé) but every phase change is manual. | Add a scheduler: a protected route `/api/cron/tick` (secret header), called every 5 min by Vercel Cron or Supabase `pg_cron`. It advances phases from the stored times (open Mercato → close after 24 h → execute → thaw), reusing the existing admin actions, and awards honours (A5). Every automatic step goes to the audit log. **Needs the hosting decision.** | M–L |
-| B6 | Prediction UI (§12.6, §26.1, Remarques 2) | Pick turns green / red after the result; blue before. | Before the result, show the pick in black. After it, the pick is green or red and the real result is outlined. After kickoff, a tooltip says "Le pronostic ne peut plus être modifié". All in `prediction-choice.tsx` and `team.css`. | S |
-| B7 | Transaction history with filters (§5, §20) | Partial: `/historique` exists, with no filters and no nav entry. | Add filters (type, matchday, period), "Mercato" wording, and a link from My Space or the profile. Needs the list of fields (PRD-OPEN). | S–M |
-| B8 | Duplicate-account report (§18) | Managers list shows an "N liés" chip; the manager page has a "comptes liés" card. | Add an admin screen that groups accounts sharing an IP hash, with last-seen dates and links to ban or merge actions. Reuses the existing presence data. | S–M |
-| B9 | Historical browser and full-closure trigger (§19.4) | Publish = distribute. No browser of past sheets or values. | Add an admin "Historique" screen (pick season and matchday, read-only sheets, values and settlements). Add a separate "Clôture complète" step after publish that locks the matchday against edits. | M |
-| B10 | Chosen trophy in all rankings (§16.2) | Sidebar only. | Add `displayed_trophy` to `read_ranking_table`, and show the icon after the username in `ranking-table.tsx`. | S |
-| B11 | Friends tab search (§17) | None. | Add a search input on the Friends tab and an `ilike` filter on username in `getFriends`. | S |
-| B12 | Players: clean-sheets column, goalkeeper columns (§15.2) | `player_catalogue` already computes `clean_sheets`; no column shows it. | Add the column to the Performances view. When the position is GK, swap goals/assists for saves and clean sheets. Adjust the fixed grid widths in `players.css`. | S |
-| B13 | Players' Mercato record in Hall of Fame (§16A) | Only the manager version exists. | PRD-OPEN (§24 item 23). Once decided, add one category to the A8 SQL function. | S |
-| B14 | Remaining tooltips (§26.1) | HelpTip exists in all panels. Missing: the captain "used N/6" hover, the transfer-limit message, and the +/− meaning. | Add `HelpTip` / `title` text at those three spots. | S |
+| ID | Item | Now | Plan | Frame | Effort |
+|---|---|---|---|---|---|
+| B1 | "Next match in…" countdown | Missing. | In `(app)/layout.tsx`, read the next kickoff and the freeze time (kickoff − 2 h). Add a `Countdown` client component that ticks every minute. | `Top Menu.png`; Figma header. No exact frame, so confirm placement. | S |
+| B2 | Public match page | Exists only inside `/ligue-1?view=results&match=`. | Add per-player primes and event icons. Link every score box to it. Add the clean route `/ligue-1/matchs/[id]`. | `Ligue 1 - Results page.jpg`; Figma match frame (screen map §). | S–M |
+| B4 | Free unlimited transfers until the initial squad is validated | Missing. | Add `squads.validated_at` and the trigger chosen by the client. Until it is set: no quota and no tax. **Blocked by D14.** | `Select your player - Valid.png` | M |
+| B5 | Mercato window, thaw and honours run automatically | Every step is manual. | Add `/api/cron/tick` (secret header) or `pg_cron`. It advances phases from the stored times and writes every step to the audit log. **Blocked by D16.** | — | M–L |
+| B7 | Transaction history with filters | `/historique` has no filters and no navigation link. | Add filters (type, matchday, period), "Mercato" wording, and a link from My Space and the profile. Fields are D12. | No frame: reuse the history table style. | S–M |
+| B8 | Duplicate-account report | Only a "Comptes liés" card per manager. | Add an admin screen that groups accounts by IP hash, with last seen and ban / open links. | `UI/Admin/Managers List.png` style. | S–M |
+| B9 | Historical browser and full-closure step | Missing. | Add an admin "Historique" screen (season and matchday → read-only sheets, values, settlements). Add a "Clôture complète" step that locks a matchday. | `UI/Admin` table frames. | M |
+| B11 | Search in the friends list | Only add-by-exact-username (`add-friend.tsx`). | Add a filter input on the Amis tab and an `ilike` filter in `getFriends`. | Figma "Amis"; `UI/Responsiveness/Manager form - Amis.png`. | S |
+| B12 | Clean-sheets column and goalkeeper columns | A saves column exists; there is no clean-sheets column. | Show `clean_sheets` from `player_catalogue`. When the position is GK, swap goals and assists for saves and clean sheets. | `Player Table - 1…4@2x.png` | S |
+| B13 | Players' Mercato record in Hall of Fame | Only the managers' version exists. | One more category in the A8 function. **Blocked by D11.** | `Hall Of Fame@2x.png` | S |
+| B14 | Remaining tooltips | `HelpTip` exists in the panels. | Add the captain "used N/6" hover, the transfer-limit message and the meaning of +/−. | `Help captain.png`, `Help transferts.png`, `Hover player no transfert.png` | S |
+| B15 | **New:** admin Dashboard to the Figma design | The old dashboard is still in place. | Rebuild it when the frame arrives. **Blocked by D17.** | Not yet exported. | M |
 
 ---
 
 ## 4. Partial items (C)
 
-| ID | Item | Now (verified) | How to complete | Effort |
-|---|---|---|---|---|
-| C1 | Real value formula (§10.3) | Only the primes term moves the real value. Direct transfers apply ±10 000 (see C2). | PRD-OPEN (§10.5): confirm the `a`/`v` term, then implement it in the rules module and settlement. | — |
-| C2 | Demand effect on direct transfers (§10.4) | Done in SQL (±20 k market / ±10 k real). | Confirm the amounts with the client. They move to Barèmes in A7. | — |
-| C3 | Sidebar ranking window (§15.1, §20.4) | Top 3, then me and the next 2. | Top 3, a separator, then me with 2 above and 2 below. Change `sidebarWindow` in `(app)/layout.tsx`. | S |
-| C4 | Sidebar "Mon effectif" (§15.2) | Shows wealth − budget (includes the blocked account). | Show the squad's current market value (sum of `marketfoot_value` of `squad_members`). | S |
-| C5 | Admin console click-through (§19) | Built, never used with an admin session. | **You need to provide or approve an admin login.** Then do a scripted pass of every admin screen and action on the QA season, and fix what breaks. Correction is currently rollback + republish; document that flow. | M |
-| C6 | Players / matches editing on an active season (§19.1–19.2) | Roster editing seen only on draft seasons. | Allow guarded edits on active seasons (no deletes once a player has stats or owners) and record them in the audit log. Covered by the C5 pass. | M |
-| C7 | Responsive layout (§22) | 25 `@media` rules, none in `ranking.css`. Phone width never checked. | One pass per screen at 390 / 768 / 1024 px: shell (sidebar becomes a drawer), tables (horizontal scroll with a sticky first column), the pitch (scaled), panels (full-screen sheets). Use a screenshot fixture per breakpoint. | L |
-| C8 | Terminology Mercado → Mercato (§2.1) | Still in the UI: `/historique` label, transfer manager "Ordres Mercado en attente" / "Ajouter un ordre Mercado", `transfer-panel.tsx`. | Replace the visible strings. Internal names (`mercado_*`) stay. | S |
-| C9 | Profile season selector (§17) | A label (`profile-tabs.tsx:17`). | Make it a dropdown of seasons that sets `?season=` (the repository already accepts it). | S |
-| C10 | My Space (§17) | Title maps to `bio`; consent and legal links not verified. | Check against the PRD and Figma, then add the legal / consent links and confirm the field mapping. | S |
-| C11 | Player and match links everywhere (§26.2) | Player links in 3 files; match links in the club page and player history only. | Sweep: sidebar Top Achats/Ventes, rankings, transfer lists, profile history and the Ligue 1 rosters each get the player link (`/joueurs?player=`) and the match link. | S–M |
+| ID | Item | Now | Plan | Frame | Effort |
+|---|---|---|---|---|---|
+| C1 | Real value formula (`a`/`v` term) | Only the primes term moves the value. | **Blocked by D1.** | — | — |
+| C2 | Demand on direct transfers | ±20 k market / ±10 k real, applied in SQL. | Amounts to be confirmed (D4). They move to Barèmes in A7. | — | — |
+| C4 | Sidebar "Mon effectif" | Uses `total_wealth` from the ranking snapshot. | Show the sum of `marketfoot_value` over the squad's players. | Figma sidebar | S |
+| C5 | Full admin click-through | The QA admin login exists, and the screens were checked on 29 Nov. Never clicked through: the trophy image upload, the full Mercato cycle, reset, ban and delete. | Run a scripted pass of every admin action on the QA season and fix what breaks. Document the correction flow (rollback + republish). | `UI/Admin/*` | M |
+| C7 | Responsive layout | Built on the `responsive` branch (uncommitted). Checked: team sheets, players, filters, ranking, Ligue 1. | See R1–R4. | `UI/Responsiveness*` | — |
+| C8 | Mercado → Mercato in the UI | Still in `transfer-manager.tsx:490,547` and `transfer-panel.tsx`. | Change the visible strings only. Internal names (`mercado_*`) stay. | — | S |
+| C9 | Profile season selector | A label (`profile-tabs.tsx:17`). | A dropdown of seasons that sets `?season=`. | `Navigation My Page.png` | S |
+| C10 | My Space legal links and consent | `/legal/[slug]` exists, and account deletion exists in My Space. | Check the field mapping and links against the Figma "My Settings" frame. | `UI/Responsiveness/My Settings.png` + desktop frame | S |
+| C11 | Player and match links everywhere | Player links in 5 files. | Sweep the sidebar Top Achats/Ventes, rankings, transfer lists and history for player and match links. | — | S–M |
+| C12 | **New:** past-match primes recomputed with the current barème | The per-match list on the player profile uses today's scale. Settled totals do not change. | Read the stored settlement rows instead of recomputing. | — | S |
 
 ---
 
-## 5. Decisions the client must make (D) — nothing gets built until answered
+## 5. Responsive (R)
 
-1. Year-1 value update and the initial-value formula (§10.2).
-2. Replacement for the initial-budget formula (it is editable after A7, but not decided).
+The mobile design is a new shell (blue header, bottom bar, bottom sheets). The details are in `RESPONSIVE_PLAN.md`. Desktop (≥ 1100 px) must not change by a single pixel.
+
+| ID | Item | Effort |
+|---|---|---|
+| R1 | Commit the current `responsive` work in phases and take the desktop baseline. | S |
+| R2 | Screenshot-check the screens not yet seen at 393 px and fix them against their frames: Ligue 1 results, club, player (both variants), the three manager-profile tabs, Hall of Fame, My Settings. | M |
+| R3 | Admin at 393 px and every screen at 768 px. There is no frame for these: follow standard responsive practice and show the client. | M |
+| R4 | Desktop pixel comparison of every page at 1500 px against the baseline: the difference must be 0. Then merge to `main`. | S |
+
+---
+
+## 6. Launch (L)
+
+| ID | Item | Owner | Effort |
+|---|---|---|---|
+| L1 | Hosting decision; production Vercel project and environment variables. | Client + dev | S |
+| L2 | Production Supabase project. Apply migrations 001–035+ in order and run the database tests against a copy of it. | Dev | S–M |
+| L3 | Google OAuth for production (`GOOGLE_OAUTH_SETUP.md`), plus SMTP for confirmation emails. | Dev + client accounts | S |
+| L4 | Load the real season: clubs, crests and shirts, players and Year 0 values, fixtures. Barèmes are taken from the defaults. | Client data + dev | M |
+| L5 | Remove test data: the QA seed (`qa-seed.ts --reset`), `seed-community`, the "Zz Testplayer" and "Zz Secondtest" rows, and the `dev-preview` routes (already 404 in production; confirm it). | Dev | S |
+| L6 | Play Store compliance: "J'accepte les CGU" checkbox at sign-up; "Signaler" action on public profiles; Terms and Privacy texts; an independence disclaimer for club names. | Dev + legal text | M |
+| L7 | Android build (TWA or Capacitor wrapper, INTERNET permission only), Data safety form, pre-confirmed reviewer account, 18+ rating, closed test (12 testers, 14 days, if it is a personal developer account). | Dev + client | M + 14 days |
+| L8 | Smoke test in production, error monitoring, database backups. | Dev | S |
+| L9 | Housekeeping: get to 0 lint errors and below 33 warnings; keep `.env.local` and the personal email in `scripts/live-system-test.ts` out of the repository. | Dev | S |
+
+---
+
+## 7. Decisions the client must make (D)
+
+Nothing in the "Blocked by" column above starts until it is answered.
+
+1. Year-1 value update and the initial-value formula (§10.2) → C1.
+2. ~~Initial-budget formula~~: answered on 29 Nov (flat 100 M€).
 3. Bonus scales and the per-season cap (placeholder 4).
-4. Tax tables (current 8/7/6 and 10/9/8 are provisional).
-5. Negative prediction payout, and which gamers form the average (§12.5).
+4. Tax tables (8/7/6 and 10/9/8 are provisional); direct-transfer demand amounts (C2).
+5. Negative prediction payout, and which gamers form the average.
 6. Ranking eligibility and tie-break (currently by gamer id).
-7. Hat-trick and 8-saves bonus lines, and whether saves count for goalkeepers only.
+7. Hat-trick and 8-saves bonus lines; whether saves count for goalkeepers only.
 8. Performance Index bar.
 9. Phase names (Freeze / Fixing / Open).
 10. Reset-account scope for rankings, trophies and history.
-11. Mercato record under Managers or Players (§24 item 23, B13).
-12. Transaction-history fields (B7).
-13. **New:** deferred primes count for the original matchday or the payout day (A2).
-14. **New:** what validates the initial squad, a button or the first freeze (B4).
-15. **New:** should the latest matchday's history pitch be hidden from other managers? It shows roughly their current squad.
-16. **New:** where the app is hosted, to choose the scheduler for B5 (Vercel Cron vs Supabase `pg_cron`).
+11. Mercato record under Managers or Players → B13.
+12. Transaction-history fields → B7.
+13. Deferred primes count for the original matchday or the payout day → A2.
+14. What validates the initial squad: a button or the first freeze → B4.
+15. Should the latest matchday's history pitch be hidden from other managers?
+16. Hosting choice → B5, L1.
+17. **New:** Figma frame for the admin Dashboard → B15.
+18. **New:** confirm the defaults used for the admin plan questions 1–6: same scale on the bench, substitutes get appearance prime × PB, "Non joué" = 0 €.
+19. **New:** confirm the per-player primes table on the manager profile (29 Nov interpretation).
+20. **New:** no real money or real-value prizes (needed for the Play gambling policy, L7). Age rating 18+?
 
 ---
 
-## 6. Order of work
+## 8. Order of work
 
-| Phase | Items | Why this order | Effort |
+| Phase | Items | Why | Effort |
 |---|---|---|---|
-| 1. Money correctness | A1, A4, A7, A3 | Wrong money compounds every matchday. A4 and A7 share the `rule_num` helper. | ~8–10 days |
-| 2. Rankings and honours | A6, A5, A8 | A5 depends on A1. A8 removes the truncation risk before the data grows. | ~6–7 days |
-| 3. Postponed matches | A2 | Needs a new table and admin flow; only starts once settlement is stable. Blocked by question 13. | ~4–5 days |
-| 4. Automation | B5 (+ A5 hooks) | Removes manual Mercato steps. Blocked by question 16. | ~3–4 days |
-| 5. Gamer-facing gaps | B1, B2, B3, B6, B10, B11, B12, B14, C3, C4, C8, C9, C11 | Mostly small and independent; can run in parallel with phases 3–4. | ~7–9 days |
-| 6. Admin sign-off | C5, C6, B8, B9, B7 | Needs the admin login. | ~8–11 days |
-| 7. Responsive pass | C7 | Last, once screens stop changing. | ~4–5 days |
-| — | B4, B13, C1, C2, C10 and section 5 | After the client answers. | — |
+| 0. Housekeeping | R1, baseline screenshots and tests, send D to the client | Gives a clean base for everything else. | 1 d |
+| 1. Money correctness | A1 → A4 + A7 (shared `rule_num`) → A3 | Wrong money compounds every matchday. | 8–10 d |
+| 2. Rankings and honours | A6, A8 (parallel), then A5 | A5 needs A1. | 6–7 d |
+| 3. Gamer-facing gaps | B1, B2, B11, B12, B14, C4, C8, C9, C10, C11, C12 | Small and independent: run in parallel. | 6–8 d |
+| 4. Admin | C5, B8, B9, B7 | Uses the QA admin login. | 6–8 d |
+| 5. Responsive finish | R2, R3, R4 | After phases 3–4 stop changing screens. | 4–5 d |
+| 6. Launch | L1–L9 | L1 and L4 need the client. | 6–9 d + 14-day closed test |
+| Blocked | A2, B4, B5, B13, B15, C1 | As soon as the D answers arrive. | 9–13 d |
 
-Total for what can be built now (phases 1–2 and 5–7): about 33–42 working days. Phases 3–4 add about 7–9 days once their questions are answered.
-
-Each phase ends with the full test suite, migrations applied to the hosted test project through the pooler, screenshots of the changed screens, and an update of `PRD_GAP_ANALYSIS.md`.
+**Total:** about 37–48 working days for one developer, plus the blocked items and the Play closed test. The multi-agent plan in `COMPLETION_WORKFLOW_PLAN.md` runs phases 2–5 partly in parallel.
