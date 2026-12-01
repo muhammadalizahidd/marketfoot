@@ -21,6 +21,12 @@ type Props = {
 const kilo = (value: number) => `${value > 0 ? "+" : value < 0 ? "-" : ""}${Math.abs(Math.round(value / 1000)).toLocaleString("fr-FR")} k€`;
 const arrowUp = <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#10c64a" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 9 9 3M4.5 3H9v4.5" /></svg>;
 const arrowDown = <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#ff2b2b" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3l6 6M9 4.5V9H4.5" /></svg>;
+// Goalkeeper glove (Figma "glove ×N" for saves). Drawn inline in ink until the Figma asset is exported to public/images.
+const glove = (tip: string, key: string) => (
+  <svg key={key} className="pf-ico lm-glove" viewBox="0 0 16 16" role="img" aria-label={tip}><title>{tip}</title>
+    <path fill="currentColor" d="M5.2 15h5.9c.5 0 .9-.4.9-.9v-1.4l1.6-2.4c.3-.5.4-1 .4-1.6V5.2c0-.6-.5-1-1-1s-1 .4-1 1v2.3h-.5V3c0-.6-.5-1-1-1s-1 .4-1 1v4.3H9V2c0-.6-.5-1-1-1s-1 .4-1 1v5.3h-.5V3.2c0-.6-.5-1-1-1s-1 .4-1 1v5.9l-.9-1.1c-.4-.5-1-.5-1.4-.2-.4.3-.5.9-.2 1.3l2.3 3.4v1.6c0 .5.4.9.9.9Z" />
+  </svg>
+);
 const chevron = <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg>;
 
 /** Event icons: same artwork and classes as the player match history ("Historique de primes"), Figma results order. */
@@ -37,14 +43,23 @@ function Icons({ player }: { player: SheetPlayer }) {
   repeat(player.penaltiesMissed, 2, (i) => img("/images/players/rednet.png", "Pénalty raté", `m${i}`));
   repeat(player.ownGoals, 2, (i) => img("/images/players/redball.png", "But contre son camp", `o${i}`));
   if (player.cleanSheet) items.push(img("/images/players/net.png", "Clean sheet", "cs"));
+  // Saves: one glove followed by the count (Figma "glove ×2"), same for penalties saved.
+  const counted = (count: number, tip: string, key: string) => {
+    if (count > 0) items.push(<span key={key} className="lm-count" title={tip}>{glove(tip, `${key}i`)}{count > 1 ? `x${count}` : null}</span>);
+  };
+  counted(player.saves, player.saves > 1 ? `${player.saves} arrêts` : "1 arrêt", "sv");
+  counted(player.penaltiesSaved, player.penaltiesSaved > 1 ? `${player.penaltiesSaved} pénaltys arrêtés` : "Pénalty arrêté", "ps");
   return <span className="pf-icons lm-icons">{items}</span>;
 }
 
 function Minutes({ player }: { player: SheetPlayer }) {
   if (!player.played) return <span className="lm-min" title="Non joué">NJ</span>;
   if (player.group === "starter" && !player.substitutedOut) return <span className="lm-min" />;
-  const tip = player.group === "starter" ? `Remplacé (${player.minutes} min jouées)` : `Entré en jeu (${player.minutes} min jouées)`;
-  return <span className="lm-min" title={tip}>{player.group === "starter" ? arrowDown : arrowUp}{player.minutes}&apos;</span>;
+  // Same minute on both rows of a substitution (Figma): the starter's exit minute, the substitute's entry minute.
+  const out = player.group === "starter";
+  const minute = out ? player.minutes : player.enteredAt ?? player.minutes;
+  const tip = out ? `Remplacé à la ${minute}e minute` : `Entré en jeu à la ${minute}e minute (${player.minutes} min jouées)`;
+  return <span className="lm-min" title={tip}>{out ? arrowDown : arrowUp}{minute}&apos;</span>;
 }
 
 function Row({ player }: { player: SheetPlayer }) {
@@ -91,9 +106,11 @@ export function MatchSheetView({ sheet, home, away, kickoff, score, postponed, s
     </Link>
   );
   return (
+    <>
+    {/* Figma: a plain blue link on the line above the card, aligned with its left edge. */}
+    <Link className="lm-back" href={backHref}>Voir le classement</Link>
     <section className="match-detail lm" aria-label="Feuille de match">
       <header className="lm-head">
-        <Link className="quiet-link lm-back" href={backHref}>Voir le classement</Link>
         <time dateTime={kickoff}>{date.charAt(0).toUpperCase() + date.slice(1).replace(" à ", " - ").replace(":", "h")}</time>
         <h1>{clubLink(home)}<strong>{postponed ? "Reporté" : score}</strong>{clubLink(away, true)}</h1>
       </header>
@@ -107,5 +124,6 @@ export function MatchSheetView({ sheet, home, away, kickoff, score, postponed, s
         </div>
       ) : <p className="detail-empty lm-none" role={sheet.unavailable ? "alert" : undefined}>{sheet.unavailable ? "La feuille de match est indisponible." : "La feuille de match n’a pas encore été renseignée."}</p>}
     </section>
+    </>
   );
 }

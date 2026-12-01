@@ -39,7 +39,7 @@
   .league-page .table-footer { font-size: 12px; padding: 0 4px; }
   /* Match page (Figma "Ligue 1 - results" 393): club tabs instead of the score header, one line-up at a time. */
   .league-page .lm { background: #fff; border-radius: 10px; box-shadow: none; }
-  .league-page .lm > .lm-head { display: none; }
+  .league-page .lm > .lm-head, .league-page .lm-back { display: none; }
   .league-page .lm-tabs { display: flex; gap: 8px; padding: 0 0 12px; }
   .league-page .lm-tabs a { flex: 1 1 0; display: grid; place-items: center; min-width: 0; height: 32px; border-radius: 8px; color: var(--color-ink); font-size: 14px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .league-page .lm-tabs a.is-active { background: var(--mf-blue); color: #fff; font-weight: 700; }
