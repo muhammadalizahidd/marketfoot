@@ -273,9 +273,14 @@
 .tm-help--pill .tm-help-pop { top: auto; bottom: calc(100% + 6px); left: 50%; width: 120px; padding: 6px 8px; text-align: center; transform: translate(-50%, 4px); }
 .tm-help--pill:hover .tm-help-pop, .tm-help--pill:focus .tm-help-pop, .tm-help--pill:focus-visible .tm-help-pop { transform: translate(-50%, 0); }
 /* Frozen player on the transfer pitch (Figma "Hover player no transfert"): only the card fades, the bubble stays opaque. */
-.tm-slot.is-frozen.has-hint { position: relative; opacity: 1; }
+/* Frozen-player bubble (Figma "Hover player no transfert": one line, ~372 px). It is anchored on the row, not the
+   100 px card, and centred on the pitch so a one-line bubble never meets the pitch's overflow clip on edge cards. */
+.tm-row { position: relative; }
+.tm-slot.is-frozen.has-hint { opacity: 1; }
 .tm-slot.is-frozen.has-hint > .tm-jersey, .tm-slot.is-frozen.has-hint > .tm-card { opacity: 0.55; }
-.tm-slot-hint { top: 40px; left: 50%; width: 148px; transform: translate(-50%, 4px); }
+.tm-slot-hint { top: 40px; left: 50%; width: max-content; max-width: calc(100% - 16px); white-space: nowrap; transform: translate(-50%, 4px); }
+/* The 252 px bench cannot hold the one-line bubble: it wraps inside the bench instead of being clipped. */
+.tm-bench .tm-slot-hint { white-space: normal; }
 .tm-slot.has-hint:hover .tm-slot-hint, .tm-slot.has-hint:focus-visible .tm-slot-hint { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 /* C11: player names in the transfer slots, Mercato orders and quick profile open the player page. */
 .tm-name-link { color: inherit; text-decoration: none; }

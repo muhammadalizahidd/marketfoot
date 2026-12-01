@@ -3,7 +3,6 @@ import type { ReactNode, KeyboardEvent, MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { getJerseyImage } from "@/lib/jersey-map";
-import { HelpTip } from "@/components/team/help-tip";
 
 /** Internal ids stay "speculation"/"owners"; the labels shown are "Marché" and "Effectif" (number of squads owning the player). "primes" is the history view. */
 export type DisplayMode = "value" | "speculation" | "owners" | "primes";
@@ -37,15 +36,26 @@ function Arrow({ up }: { up: boolean }) {
   return <svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d={up ? "M4.5 0 9 7H0z" : "M4.5 7 0 0h9z"} fill="currentColor" /></svg>;
 }
 
-/** PRD §26.1 "meaning of the +/− indicator": hover on the card pill. */
-function PillTip({ text, children }: { text: string; children: ReactNode }) {
-  return <HelpTip className="tm-help--pill" text={text}>{children}</HelpTip>;
+/**
+ * PRD §26.1 "meaning of the +/− indicator": mouse-hover bubble on the card pill.
+ * Hover-only on purpose: the pill sits inside the card <button>, which must not contain
+ * another tab stop (HTML content model), and the bubble is hidden on touch layouts anyway.
+ */
+function PillTip({ text, children, off }: { text: string; children: ReactNode; off?: boolean }) {
+  if (off) return <>{children}</>;
+  return (
+    <span className="tm-help tm-help--pill">
+      {children}
+      <span className="tm-help-pop" aria-hidden="true">{text}</span>
+    </span>
+  );
 }
 
-function Metric({ player, mode }: { player: PitchPlayer; mode: DisplayMode }) {
+/** `noTip`: the card already shows the frozen-player bubble, so the pill bubble would stack on it. */
+function Metric({ player, mode, noTip }: { player: PitchPlayer; mode: DisplayMode; noTip?: boolean }) {
   if (mode === "owners") {
-    if (player.owners === undefined) return <PillTip text="Visible après la fin du premier Mercato."><span className="tm-pill tm-pill--owners">—</span></PillTip>;
-    return <PillTip text={`Dans ${player.owners} effectif${player.owners > 1 ? "s" : ""}.`}><span className="tm-pill tm-pill--owners">{player.owners}</span></PillTip>;
+    if (player.owners === undefined) return <PillTip off={noTip} text="Visible après la fin du premier Mercato."><span className="tm-pill tm-pill--owners">—</span></PillTip>;
+    return <PillTip off={noTip} text={`Dans ${player.owners} effectif${player.owners > 1 ? "s" : ""}.`}><span className="tm-pill tm-pill--owners">{player.owners}</span></PillTip>;
   }
   if (mode === "primes") {
     const amount = player.primes ?? 0;
@@ -54,12 +64,12 @@ function Metric({ player, mode }: { player: PitchPlayer; mode: DisplayMode }) {
   if (mode === "speculation") {
     const amount = player.speculation ?? 0;
     const text = amount > 0 ? `+ : plus-value de ${kEuro(amount)} sur la période.` : amount < 0 ? `− : moins-value de ${kEuro(-amount)} sur la période.` : "Valeur stable sur la période.";
-    return <PillTip text={text}><span className={`tm-pill ${amount < 0 ? "is-down" : amount > 0 ? "is-up" : "is-flat"}`}>{kEuro(amount)}</span></PillTip>;
+    return <PillTip off={noTip} text={text}><span className={`tm-pill ${amount < 0 ? "is-down" : amount > 0 ? "is-up" : "is-flat"}`}>{kEuro(amount)}</span></PillTip>;
   }
   const pct = Math.round(player.changePct ?? 0);
   const text = pct > 0 ? `+${pct} % : valeur en hausse depuis ton achat.` : pct < 0 ? `−${-pct} % : valeur en baisse depuis ton achat.` : "Valeur stable depuis ton achat.";
   return (
-    <PillTip text={text}>
+    <PillTip off={noTip} text={text}>
       <span className={`tm-pill ${pct < 0 ? "is-down" : pct > 0 ? "is-up" : "is-flat"}`}>
         {Math.abs(pct)}%{pct !== 0 && <Arrow up={pct > 0} />}
       </span>
@@ -127,7 +137,7 @@ export function PlayerCard({ player, position, mode, state = {}, disabled, onSel
           onKeyDown={onOpenPlayer ? (e) => activate(e, () => onOpenPlayer(player.id)) : undefined}
         >{surname(player.name)}</span>
         <span className="tm-card-value">{mEuro(player.value)}</span>
-        <Metric player={player} mode={mode} />
+        <Metric player={player} mode={mode} noTip={Boolean(player.frozen && frozenHint)} />
       </span>
       {player.frozen && frozenHint && <span className="tm-help-pop tm-slot-hint" role="tooltip">{frozenHint}</span>}
     </button>
