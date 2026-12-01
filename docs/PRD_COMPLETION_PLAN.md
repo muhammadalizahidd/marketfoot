@@ -38,6 +38,12 @@ Every status below was re-checked in the code on 2026-12-01. On that date `tsc` 
 | — | Client round of 28 Nov | Radius, padding and ink tokens; "Effectif" = number of owning squads; matchday cards with tied ranks (migration 034). |
 | — | Client round of 29 Nov | Real transfer filters, panel insets, player banner in the transfer panel, primes table for the owner only. |
 | — | Admin remarks of 29 Nov, phases 1–5 | Saisie, match sheet, season pages, manager profile, transfer cancel. Figma barèmes with PH/PB weighting by playing time, a flat 100 M€ starting budget, and 150 k€ per correct prediction. |
+| B1, C4 | Countdown and sidebar squad value (run 3a, 2 Dec) | `countdown.tsx` in the desktop menu and the mobile header; "Mon effectif" = sum of the squad's `marketfoot_value`. The countdown's placement has no frame, so the client must confirm it. |
+| B2, C11 | Public match page (run 3a) | Rebuilt to the "Ligue 1 - Results page" frame; `/ligue-1/matchs/[id]` redirects to it; score boxes, club and player names are links. Open: the goalkeeper glove icon asset is missing; minutes shown for incoming substitutes. |
+| B12, C12 | CS / GK columns, stored primes (run 3a) | The Performances view has a CS column, and the GK filter swaps in saves and CS. The player profile reads the settled primes from `player_value_history`. |
+| B11, C9, C10, B7 | Profile and My Space (run 3a) | Friends search (`?q=`), a real season dropdown, legal links in My Space, `/historique` filters (type, matchday, last 7/30/90 days) and links to it. |
+| B14, C8 | Tooltips and wording (run 3a) | Captain N/6, quota 4/4 and +/− tooltips; no visible "Mercado" left. |
+| R1, R4 | Responsive committed and checked | Desktop pixel comparison of 27 pages, main vs the responsive tip: 0 px difference except the "last login" timestamps (data). |
 | — | Player profile of 22 Nov | 9-tile stat strip, value chart with a "Mon achat" marker, Effectifs column on the club page. |
 
 ---
