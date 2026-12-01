@@ -8,7 +8,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/server";
  */
 export async function getMySquad(gamerId: string) {
   const supabase = createSupabaseAdminClient();
-  const { data: squad, error: squadError } = await supabase.from("squads").select("id,name").eq("gamer_id", gamerId).maybeSingle();
+  const { data: squad, error: squadError } = await supabase.from("squads").select("id,name,activation_matchday_id,activation_season_id,activation_matchday_number").eq("gamer_id", gamerId).maybeSingle();
   if (squadError) throw new Error("Impossible de charger votre équipe.");
   if (!squad) return null;
   const { data: members, error: membersError } = await supabase.from("squad_members").select("player_id,acquired_value,is_starter,is_captain").eq("squad_id", squad.id);
@@ -30,4 +30,29 @@ export async function getMySquad(gamerId: string) {
       return player ? [{ ...member, players: { ...player, clubs: clubsById.get(player.club_id) ?? null } }] : [];
     }),
   };
+}
+
+/**
+ * PRD §6.2: a squad built while a matchday is frozen plays only from its activation matchday.
+ * Returns that matchday's number while an earlier matchday of the same season is still in play
+ * (draft, open or Mercato); otherwise null, meaning the squad is active. The number is stored on the
+ * squad even when that matchday row does not exist yet; older squads only carry the matchday id.
+ */
+export async function getPendingActivationNumber(squad: {
+  activation_matchday_id?: string | null;
+  activation_season_id?: string | null;
+  activation_matchday_number?: number | string | null;
+}): Promise<number | null> {
+  const supabase = createSupabaseAdminClient();
+  let seasonId = squad.activation_season_id ?? null;
+  let number = squad.activation_matchday_number == null ? null : Number(squad.activation_matchday_number);
+  if (number === null || !seasonId) {
+    if (!squad.activation_matchday_id) return null;
+    const { data: day } = await supabase.from("matchdays").select("number,season_id").eq("id", squad.activation_matchday_id).maybeSingle();
+    if (!day) return null;
+    seasonId = day.season_id;
+    number = Number(day.number);
+  }
+  const { count } = await supabase.from("matchdays").select("id", { count: "exact", head: true }).eq("season_id", seasonId).lt("number", number).in("status", ["draft", "open", "mercado"]);
+  return count ? number : null;
 }
