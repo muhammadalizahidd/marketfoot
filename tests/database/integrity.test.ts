@@ -41,7 +41,7 @@ test("migrations, lineup, prediction locks and settlement idempotency",async()=>
     await db.query("select admin_transition_matchday($1,$2,'mercado')",[actor,day]);
     await db.query("select admin_transition_matchday($1,$2,'closed')",[actor,day]);
     const settlement=(await db.query<{id:string}>("insert into matchday_settlements(matchday_id,rules_version,requested_by) values($1,'v3.2.0',$2) returning id",[day,actor])).rows[0].id;
-    const snap=(await db.query<{id:string;player_id:string}>("select id,player_id from matchday_squad_snapshots where gamer_id=$1 limit 1",[gamer])).rows[0];
+    const snap=(await db.query<{id:string;player_id:string}>("select id,player_id from matchday_squad_snapshots where gamer_id=$1 and is_starter order by id limit 1",[gamer])).rows[0];
     const payload={effects:[{snapshotId:snap.id,gamerId:gamer,playerId:snap.player_id,normalEffect:100000,captainAdjustment:0,gamerEffect:100000,budgetDelta:70000,lockedAccountDelta:30000,calculation:{}}],playerValues:[{playerId:snap.player_id,normalEffect:100000}],predictions:[{gamerId:gamer,eligible:1,correct:1,resultPct:100,averagePct:100,x:0,rawG:480000,earnings:480000,budgetDelta:336000,lockedAccountDelta:144000}]};
     await db.query("update matches set home_score=1,away_score=1 where id=$1",[fixture]);
     const budgetBeforeSettlement=Number((await db.query<{budget:string}>("select budget from gamer_finances where gamer_id=$1",[gamer])).rows[0].budget);

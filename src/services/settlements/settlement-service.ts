@@ -9,7 +9,7 @@ import { foldBonusIntoEffects, getRulesSettings, isBonusSuccessful, type BonusPl
 type ReviewEffect = { bonusAdjustment?: number; snapshotId: string; gamerId: string; playerId: string; normalEffect: number; captainAdjustment: number; gamerEffect: number; budgetDelta: number; lockedAccountDelta: number; calculation: Record<string, number | boolean | string | null>; playerName: string; squadName: string };
 type PredictionEffect = { gamerId: string; squadName: string; eligible: number; correct: number; resultPct: number; averagePct: number; x: number; rawG: number; earnings: number; budgetDelta: number; lockedAccountDelta: number };
 type BonusEffect = { playId: string; gamerId: string; squadName: string; bonusId: string; succeeded: boolean; amount: number };
-type Review = { bonuses: BonusEffect[]; settlementId: string; matchdayId: string; effects: ReviewEffect[]; predictions: PredictionEffect[]; playerValues: {playerId:string; normalEffect:number}[]; deferredPlayers: number; totals: { gross: number; budget: number; locked: number } };
+type Review = { bonuses: BonusEffect[]; settlementId: string; matchdayId: string; effects: ReviewEffect[]; predictions: PredictionEffect[]; playerValues: {playerId:string; normalEffect:number}[]; deferredPlayers: number; totals: { gross: number; budget: number; locked: number; bench: number } };
 
 function teamResult(homeScore: number, awayScore: number, isHome: boolean) {
   if (homeScore === awayScore) return isHome ? "home_draw" as const : "away_draw" as const;
@@ -66,7 +66,8 @@ export async function buildSettlementReview(settlementId: string): Promise<Revie
   const gamers = [...new Map(snapshots.map((source) => [source.gamer_id, { gamerId: source.gamer_id, squadName: one(source.squads)?.name ?? "Équipe" }])).values()];
   const predictionEffects = buildPredictionEffects(matches ?? [], predictionRows ?? [], gamers);
   // Bonus (PRD §6.4): +gainPct of the starters' primes when the chosen event happened. The amount is folded into the gamer's
-  // largest starter effect so every settlement row stays balanced (budget + locked = gamer effect) and rollbacks reverse it.
+  // largest starter effect so every starter row stays balanced (budget + locked = gamer effect) and rollbacks reverse it.
+  // Bench rows never receive it (they move no money, PRD §11.1).
   const { data: plays } = await admin.from("bonus_plays").select("id,squad_id,bonus_id").eq("matchday_id", settlement.matchday_id);
   const enabledBonuses = new Set(getRulesSettings().bonus.list.filter((item) => item.enabled).map((item) => item.id));
   const gamerOfSquad = new Map(snapshots.map((source) => [source.squad_id, { gamerId: source.gamer_id, squadName: one(source.squads)?.name ?? "Équipe" }]));
@@ -85,7 +86,12 @@ export async function buildSettlementReview(settlementId: string): Promise<Revie
     const amount = foldBonusIntoEffects(effects, owner.gamerId, play.bonus_id, succeeded);
     bonuses.push({ playId: play.id, gamerId: owner.gamerId, squadName: owner.squadName, bonusId: play.bonus_id, succeeded, amount });
   }
-  const totals = effects.reduce((total, effect) => ({ gross: total.gross + effect.gamerEffect, budget: total.budget + effect.budgetDelta, locked: total.locked + effect.lockedAccountDelta }), { gross: 0, budget: 0, locked: 0 });
+  // PRD §11.1: only starter rows move money. Bench rows (calculation.bench) carry their prime in gamerEffect
+  // with budget = locked = 0, so the financial gross counts starters only and bench primes are tallied apart.
+  const totals = effects.reduce((total, effect) => {
+    const bench = effect.calculation.bench === true;
+    return { gross: total.gross + (bench ? 0 : effect.gamerEffect), budget: total.budget + effect.budgetDelta, locked: total.locked + effect.lockedAccountDelta, bench: total.bench + (bench ? effect.gamerEffect : 0) };
+  }, { gross: 0, budget: 0, locked: 0, bench: 0 });
   return { bonuses, settlementId, matchdayId: settlement.matchday_id, effects, predictions: predictionEffects, playerValues:[...playerValues.values()], deferredPlayers, totals };
 }
 
