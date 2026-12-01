@@ -109,7 +109,7 @@ export async function getPlayerProfile(playerId: string, userId?: string): Promi
   const statByMatch = new Map((stats ?? []).map((stat) => [stat.match_id, stat]));
   const ownMatches = ((fixtures ?? []) as unknown as Fixture[]).filter((match) => one(match.matchdays)?.season_id === season?.id && !match.is_postponed && match.home_score !== null && match.away_score !== null);
 
-  const rows: MatchRow[] = ownMatches.map((match) => {
+  const explainMatch = (match: Fixture) => {
     const isHome = match.home_club_id === clubId;
     const goalsFor = (isHome ? match.home_score : match.away_score)!;
     const goalsAgainst = (isHome ? match.away_score : match.home_score)!;
@@ -121,10 +121,31 @@ export async function getPlayerProfile(playerId: string, userId?: string): Promi
     };
     // Defensive: a stat line with no minutes cannot carry match facts (the rules module rejects it), so ignore them.
     if (input.minutesPlayed === 0) Object.assign(input, { started: false, goals: 0, assists: 0, ownGoals: 0, yellowCards: 0, redCards: 0, penaltiesScored: 0, penaltiesMissed: 0, penaltiesSaved: 0, saves: 0, substitutionsOut: 0 });
-    const explained = explainPlayerMatchEffect(player.position, input, teamResultOf(isHome, goalsFor, goalsAgainst));
+    return { isHome, goalsFor, goalsAgainst, input, explained: explainPlayerMatchEffect(player.position, input, teamResultOf(isHome, goalsFor, goalsAgainst)) };
+  };
+  const explainedByMatch = new Map(ownMatches.map((match) => [match.id, explainMatch(match)]));
+  // The stored prime is one figure per matchday. When the club played several completed fixtures in the same matchday
+  // (a postponed match re-attached to it), the settlement paid them together: each row keeps its own live amount and the
+  // last fixture of the matchday carries the difference, so the matchday adds up to the stored figure exactly once.
+  const fixturesByDay = new Map<string, Fixture[]>();
+  for (const match of ownMatches) {
+    const dayId = one(match.matchdays)!.id;
+    fixturesByDay.set(dayId, [...(fixturesByDay.get(dayId) ?? []), match]);
+  }
+  const storedFor = (match: Fixture) => {
+    const siblings = fixturesByDay.get(one(match.matchdays)!.id) ?? [match];
+    const stored = settledPrimes.get(one(match.matchdays)!.id);
+    if (stored === undefined || siblings.length <= 1) return stored;
+    const own = explainedByMatch.get(match.id)!.explained.total;
+    if (siblings[siblings.length - 1].id !== match.id) return own;
+    return stored - siblings.slice(0, -1).reduce((sum, item) => sum + explainedByMatch.get(item.id)!.explained.total, 0);
+  };
+
+  const rows: MatchRow[] = ownMatches.map((match) => {
+    const { goalsFor, goalsAgainst, input, explained } = explainedByMatch.get(match.id)!;
     // Settled matchday: show what the settlement actually paid, not a recomputation with today's barème. The breakdown is
     // still rebuilt from the current scale, so a difference is shown as one balancing line and the lines add up to the total.
-    const stored = settledPrimes.get(one(match.matchdays)!.id);
+    const stored = storedFor(match);
     const lines = stored === undefined || stored === explained.total ? explained.lines : [...explained.lines, { key: "settled-scale", label: "Écart barème du règlement", amount: stored - explained.total }];
     return {
       day: one(match.matchdays)!.number, kickoff: match.kickoff_at, homeId: match.home_club_id, awayId: match.away_club_id, matchHref: `/ligue-1?${new URLSearchParams({ season: one(match.matchdays)!.season_id, day: one(match.matchdays)!.id, view: "results", match: match.id })}`, home: shorts.get(match.home_club_id) ?? "—", away: shorts.get(match.away_club_id) ?? "—", homeScore: match.home_score!, awayScore: match.away_score!,
