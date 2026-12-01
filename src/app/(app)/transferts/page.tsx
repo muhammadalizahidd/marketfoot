@@ -85,7 +85,7 @@ export default async function TransfersPage() {
   const { data: ordersRaw } = squad
     ? await supabase
         .from("mercado_orders")
-        .select("id,status,created_at,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name)")
+        .select("id,status,created_at,sold_player_id,bought_player_id,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name)")
         .eq("squad_id", squad.id)
         .order("created_at", { ascending: false })
         .limit(6)
@@ -126,6 +126,8 @@ export default async function TransfersPage() {
     status: o.status,
     sold: `${one(o.sold)?.first_name ?? ""} ${one(o.sold)?.last_name ?? ""}`.trim(),
     bought: `${one(o.bought)?.first_name ?? ""} ${one(o.bought)?.last_name ?? ""}`.trim(),
+    soldId: o.sold_player_id,
+    boughtId: o.bought_player_id,
   }));
 
   return (

@@ -13,6 +13,13 @@ function shortName(name: string): string {
   return parts.length > 1 ? `${parts[0][0]}. ${parts.slice(1).join(" ")}` : name;
 }
 
+/** Counter tooltip: "Capitaine 3 fois sur 6", or the PRD §26.1 limit message once all 6 uses are spent. */
+export function usesText(uses: number): string {
+  if (uses >= CAPTAIN_MAX_USES) return `Ce joueur a déjà été capitaine ${CAPTAIN_MAX_USES} fois, ses primes ne seront plus doublées.`;
+  if (uses <= 0) return `Jamais capitaine cette saison (${CAPTAIN_MAX_USES} fois maximum).`;
+  return `Capitaine ${uses} fois sur ${CAPTAIN_MAX_USES} cette saison.`;
+}
+
 /** Right-hand Captain panel (Figma "Captain"): starters with checkbox, club chip, usage counter and profile link. */
 export function CaptainPanel({ players, selectedId, onSelect, onOpenPlayer, disabled }: { players: CaptainCandidate[]; selectedId: string; onSelect: (id: string) => void; onOpenPlayer?: (id: string) => void; disabled?: boolean }) {
   return (
@@ -42,7 +49,10 @@ export function CaptainPanel({ players, selectedId, onSelect, onOpenPlayer, disa
                   <em>{clubCode(player.clubName)}</em>
                 </span>
               </button>
-              <span className={`tm-cap-count${selected ? " is-selected" : ""}${exhausted ? " is-exhausted" : ""}`} title={title}>{player.captainUses}/{CAPTAIN_MAX_USES}</span>
+              {/* PRD §26.1: hover on the counter = how many times this player has been captain. */}
+              <HelpTip className="tm-help--cap" text={usesText(player.captainUses)}>
+                <span className={`tm-cap-count${selected ? " is-selected" : ""}${exhausted ? " is-exhausted" : ""}`}>{player.captainUses}/{CAPTAIN_MAX_USES}</span>
+              </HelpTip>
               <button type="button" className="tm-cap-eye" onClick={() => onOpenPlayer?.(player.id)} aria-label={`Voir le profil de ${player.name}`} title="Voir le profil rapide">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
               </button>

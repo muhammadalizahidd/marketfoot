@@ -259,3 +259,26 @@
 .tm-player-panel .tm-player-id h2 { margin: 0; font-size: 17px; line-height: 21px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-player-id strong { display: block; margin-top: 14px; font-size: 22px; line-height: 26px; font-weight: 700; }
 .tm-player-panel .tm-player-banner + .tm-player-body { margin: 16px 8px 8px; border-radius: 8px; }
+
+/* B14 tooltips (PRD §26.1). Same white bubble as the panel help; each anchor keeps the bubble inside its clipping box. */
+/* Captain "3/6" counter: bubble to the left of the counter, vertically centred on the row (never clipped by the panel). */
+.tm-help--cap .tm-help-pop { top: 50%; left: auto; right: calc(100% + 8px); width: 200px; transform: translateY(-50%); }
+.tm-help--cap:hover .tm-help-pop, .tm-help--cap:focus .tm-help-pop, .tm-help--cap:focus-visible .tm-help-pop { transform: translateY(-50%); }
+/* Transfer quota badge, at the right end of the panel head: bubble drops below, right-aligned, inside the 313px panel. */
+.tm-panel-head .tm-help--end { position: relative; }
+.tm-panel-head .tm-help--end .tm-help-pop { left: auto; right: 0; top: calc(100% + 10px); width: 240px; }
+.tm-panel > .tm-quota-note { margin: 12px 8px 0; font-size: 12px; line-height: 16px; }
+/* +/− pill on a pitch card: bubble above the pill, centred (the pitch clips its overflow, so it stays over the card). */
+.tm-help--pill { cursor: inherit; }
+.tm-help--pill .tm-help-pop { top: auto; bottom: calc(100% + 6px); left: 50%; width: 120px; padding: 6px 8px; text-align: center; transform: translate(-50%, 4px); }
+.tm-help--pill:hover .tm-help-pop, .tm-help--pill:focus .tm-help-pop, .tm-help--pill:focus-visible .tm-help-pop { transform: translate(-50%, 0); }
+/* Frozen player on the transfer pitch (Figma "Hover player no transfert"): only the card fades, the bubble stays opaque. */
+.tm-slot.is-frozen.has-hint { position: relative; opacity: 1; }
+.tm-slot.is-frozen.has-hint > .tm-jersey, .tm-slot.is-frozen.has-hint > .tm-card { opacity: 0.55; }
+.tm-slot-hint { top: 40px; left: 50%; width: 148px; transform: translate(-50%, 4px); }
+.tm-slot.has-hint:hover .tm-slot-hint, .tm-slot.has-hint:focus-visible .tm-slot-hint { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+/* C11: player names in the transfer slots, Mercato orders and quick profile open the player page. */
+.tm-name-link { color: inherit; text-decoration: none; }
+.transfer-slot-name.tm-name-link { color: var(--color-ink); }
+.tm-name-link:hover, .tm-name-link:focus-visible { color: var(--tm-blue); text-decoration: underline; }
+.tm-player-id .tm-name-link:hover, .tm-player-id .tm-name-link:focus-visible { color: inherit; }
