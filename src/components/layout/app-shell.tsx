@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from "react";
 
 import { signOut } from "@/features/auth/actions";
 import { AppHeader } from "./app-header";
+import type { NextMatchTiming } from "./countdown";
 import { clubCode } from "@/lib/club-codes";
 import { getJerseyImage } from "@/lib/jersey-map";
 import type { TopMover } from "@/data/repositories/players-repository";
@@ -27,6 +28,9 @@ type AppShellProps = {
   lockedAccount: number;
   rank?: number;
   wealth?: number;
+  /** "Mon effectif": current market value of the squad (sum of the players' MarketFoot values). */
+  squadValue?: number;
+  nextMatch?: NextMatchTiming | null;
   leaderboard?: SidebarRankingRow[];
   topBuys?: TopMover[];
   topSells?: TopMover[];
@@ -57,10 +61,12 @@ function Movers({ items, tone }: { items: TopMover[]; tone: "up" | "down" }) {
   );
 }
 
-export function AppShell({ children, username, budget, wealth, leaderboard = [], topBuys = [], topSells = [], moversPeriod = "today", avatarUrl, trophyImage, userId }: AppShellProps) {
+export function AppShell({ children, username, budget, wealth, squadValue, nextMatch, leaderboard = [], topBuys = [], topSells = [], moversPeriod = "today", avatarUrl, trophyImage, userId }: AppShellProps) {
+  // Fixtures without a squad value (dev previews) fall back to the snapshot wealth minus the budget.
+  const effectif = squadValue ?? (wealth !== undefined ? wealth - budget : undefined);
   return (
     <div className="ms-shell">
-      <AppHeader avatarUrl={avatarUrl} username={username} profileHref={userId ? `/profil/${userId}` : "/profil"} />
+      <AppHeader avatarUrl={avatarUrl} username={username} profileHref={userId ? `/profil/${userId}` : "/profil"} nextMatch={nextMatch} />
 
       <div className="ms-body">
         <aside className="ms-sidebar" aria-label="Mon espace">
@@ -80,7 +86,7 @@ export function AppShell({ children, username, budget, wealth, leaderboard = [],
               </div>
               <span className="ms-account-label">Mon effectif :</span>
               <div className="ms-account-value">
-                <span>{wealth !== undefined ? millions(wealth - budget) : "—"}</span>
+                <span>{effectif !== undefined ? millions(effectif) : "—"}</span>
                 <span className="ms-trophy" aria-hidden="true">{trophyImage ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={trophyImage} alt="" /> : null}</span>
               </div>
               <div className="ms-account-budget"><span>Budget :</span><b>{millionsTrim(budget)}</b></div>

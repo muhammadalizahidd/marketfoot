@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Countdown, type NextMatchTiming } from "./countdown";
 import { BottomNavigation, HallOfFameLink, PrimaryNavigation } from "./primary-navigation";
 
 type AppHeaderProps = {
@@ -7,6 +8,8 @@ type AppHeaderProps = {
   avatarUrl?: string | null;
   username?: string;
   profileHref?: string;
+  /** Next kickoff and team freeze time; the countdown is hidden without an upcoming match. */
+  nextMatch?: NextMatchTiming | null;
 };
 
 /**
@@ -14,7 +17,7 @@ type AppHeaderProps = {
  * Below 1100px the desktop menu is hidden and the mobile chrome takes over (Figma "Responsiveness"): a blue header with the logo and
  * the avatar, and a fixed bottom bar. Both are always rendered so the server markup is the same on every device; CSS picks one.
  */
-export function AppHeader({ avatarUrl, username, profileHref }: AppHeaderProps = {}) {
+export function AppHeader({ avatarUrl, username, profileHref, nextMatch }: AppHeaderProps = {}) {
   return (
     <>
       <div className="ms-top">
@@ -29,11 +32,13 @@ export function AppHeader({ avatarUrl, username, profileHref }: AppHeaderProps =
           </svg>
           <Link href="/mon-equipe" className="ms-logo">MarketFoot</Link>
           <PrimaryNavigation />
+          {nextMatch && <Countdown {...nextMatch} />}
           <HallOfFameLink />
         </header>
       </div>
       <header className="mh">
         <Link href="/mon-equipe" className="mh-logo">MarketFoot</Link>
+        {nextMatch && <Countdown {...nextMatch} compact />}
         {profileHref && (
           <Link href={profileHref} className="mh-avatar" aria-label={username ? `Mon profil (${username})` : "Mon profil"}>
             {avatarUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={avatarUrl} alt="" /> : <span aria-hidden="true">{(username ?? "?").slice(0, 1).toUpperCase()}</span>}
