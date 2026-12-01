@@ -38,7 +38,9 @@ test("a squad created during the freeze gets no snapshot and no primes for that 
 
   // The active squad is still paid normally from its own snapshot.
   const settlement = (await w.q<{ id: string }>("insert into matchday_settlements(matchday_id,rules_version,requested_by) values($1,'v3.2.0',$2) returning id", [w.day, ADMIN]))[0].id;
-  const [snap] = await w.q<{ id: string; player_id: string }>("select id,player_id from matchday_squad_snapshots where matchday_id=$1 and gamer_id=$2 limit 1", [w.day, GAMER]);
+  const [snap] = await w.q<{ id: string; player_id: string }>("select id,player_id from matchday_squad_snapshots where matchday_id=$1 and gamer_id=$2 order by id limit 1", [w.day, GAMER]);
+  // No line-up was saved in this world, so every snapshot is a substitute; make this one a starter so it may carry money (A1).
+  await db.query("update matchday_squad_snapshots set is_starter=true where id=$1", [snap.id]);
   const effect = { snapshotId: snap.id, gamerId: GAMER, playerId: snap.player_id, normalEffect: 100000, captainAdjustment: 0, gamerEffect: 100000, budgetDelta: 70000, lockedAccountDelta: 30000, calculation: {} };
   await db.query("select commit_matchday_settlement($1,$2,$3::jsonb)", [ADMIN, settlement, JSON.stringify({ effects: [effect], playerValues: [{ playerId: snap.player_id, normalEffect: 100000 }] })]);
   const [gamerPaid] = await w.q<{ n: string }>("select count(*) n from settlement_gamer_effects where settlement_id=$1 and gamer_id=$2", [settlement, GAMER]);
@@ -57,8 +59,7 @@ test("a squad rebuilt while a matchday is in Mercato waits for the next one", as
   await db.query("insert into matchdays(season_id,number,status) values($1,4,'draft')", [w.season]);
   await db.query("select public.admin_transition_matchday($1,$2,'mercado')", [ADMIN, day3]);
   // Simulate an account reset (empty squad) and a rebuild during matchday 3's Mercato.
-  await db.query("delete from squad_members where squad_id=(select id from squads where gamer_id=$1)", [GAMER2]);
-  await db.query("update gamer_finances set budget=(select public.initial_budget_value()) where gamer_id=$1", [GAMER2]);
+  await db.query("select public.admin_reset_manager($1,$2)", [ADMIN, GAMER2]);
   const budget = Number((await w.q<{ b: string }>("select budget b from gamer_finances where gamer_id=$1", [GAMER2]))[0].b);
   await db.query("select create_initial_squad($1,'Squad Late',$2::jsonb,$3)", [GAMER2, JSON.stringify(w.squad.map((p) => ({ playerId: p.id, acquiredValue: 1000000 }))), budget]);
   const [day4] = await w.q<{ id: string }>("select id from matchdays where season_id=$1 and number=4", [w.season]);

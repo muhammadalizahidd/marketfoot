@@ -10,6 +10,7 @@ This file says **how** the work is split between agents, how each screen is held
 1. **One workflow run per phase.** Each run has fewer than about 10 agents. After each run, the main session merges the work, applies the migrations, runs the full test suite and shows the result to you. The next run starts only after you approve.
 2. **Agents work in parallel only on files nobody else touches.** Each work item owns a list of files (§4). Items that share files run one after the other.
 3. **Code agents work in git worktrees.** They don't run a dev server or touch the database. They write code, tests and *unapplied* migration files.
+   This machine has 8 GB of RAM, often with less than 1.5 GB free (measured on 1 Dec). So agents run single rules test files only. `tsc`, lint and the database tests (PGlite) run once, in the main session, after the merge. A worktree reaches the main `node_modules` through a junction.
 4. **Only the main session changes shared state:**
    - merging worktrees into the integration branch;
    - applying migrations to the hosted test project through the pooler (`node .figma-cache/apply.mjs`);
