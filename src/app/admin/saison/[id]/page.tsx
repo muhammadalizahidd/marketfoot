@@ -8,6 +8,7 @@ import { Card, Chip, Crumbs, PageHeader } from "@/components/admin/ui";
 import { toDateInput } from "@/lib/admin/format";
 import { getJerseyImage } from "@/lib/jersey-map";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { ensureRulesSettings } from "@/services/rules-settings";
 import { addSeasonClub, finishSeason, removeSeasonClub, saveClub, saveRoster, saveSeasonInfo, removeSeasonPlayer, validateSeason } from "@/features/admin/season-actions";
 import { RosterAdder, type PlayerOption } from "@/features/admin/roster-adder";
 import { SeasonCreateModal } from "@/features/admin/season-create-modal";
@@ -18,6 +19,7 @@ const positions = [["GK", "G"], ["DF", "D"], ["MF", "M"], ["FW", "A"]] as const;
 
 export default async function SeasonDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ club?: string }> }) {
   const { id } = await params;
+  const valueFloor = (await ensureRulesSettings()).settings.market.valueFloor;
   if (!z.string().uuid().safeParse(id).success) notFound();
   const { club: clubParam } = await searchParams;
   const db = createSupabaseAdminClient();
@@ -110,7 +112,7 @@ export default async function SeasonDetailPage({ params, searchParams }: { param
 
               <div>
                 <div className="ad-roster-head"><span>Poste</span><span>Prénom</span><span>Nom</span><span>Valeur</span><span /></div>
-                {editable && <div style={{ display: "flex", justifyContent: "flex-end", padding: "12px 0" }}><RosterAdder key={selected.id} seasonId={id} clubId={selected.id} clubName={selected.name} options={pickerOptions} /></div>}
+                {editable && <div style={{ display: "flex", justifyContent: "flex-end", padding: "12px 0" }}><RosterAdder key={selected.id} seasonId={id} clubId={selected.id} clubName={selected.name} options={pickerOptions} minValue={valueFloor} /></div>}
                 {rosterRows.map((row) => (
                   <div className="ad-roster-row" key={row.player_id}>
                     <select className="ad-select" style={{ padding: "0 4px", minHeight: 36, width: 56 }} form="roster-form" name={`p.${row.player_id}.position`} defaultValue={row.player!.position} aria-label="Poste" disabled={!editable}>
@@ -118,7 +120,7 @@ export default async function SeasonDetailPage({ params, searchParams }: { param
                     </select>
                     <input className="ad-input" form="roster-form" name={`p.${row.player_id}.first_name`} defaultValue={row.player!.first_name} aria-label="Prénom" disabled={!editable} />
                     <input className="ad-input" form="roster-form" name={`p.${row.player_id}.last_name`} defaultValue={row.player!.last_name} aria-label="Nom" disabled={!editable} required />
-                    <input className="ad-input" form="roster-form" type="number" min={500000} step="any" name={`p.${row.player_id}.value`} defaultValue={Number(row.start_value)} aria-label="Valeur (€)" disabled={!editable} required />
+                    <input className="ad-input" form="roster-form" type="number" min={valueFloor} step="any" name={`p.${row.player_id}.value`} defaultValue={Number(row.start_value)} aria-label="Valeur (€)" disabled={!editable} required />
                     {editable ? <ConfirmAction action={removeSeasonPlayer} fields={{ seasonId: id, playerId: row.player_id }} label="×" message={`Retirer ${row.player!.first_name} ${row.player!.last_name} de l’effectif ?`} confirmLabel="Retirer" /> : <span />}
                   </div>
                 ))}

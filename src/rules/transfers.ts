@@ -42,3 +42,13 @@ export function calculateMercadoDemandDelta(purchases: number, sales: number): n
   const { impactBuy, impactSale, mercadoSharePct } = getRulesSettings().transfers;
   return ((purchases * impactBuy - sales * impactSale) * mercadoSharePct) / 100;
 }
+
+/** Barèmes market.valueFloor (500 000 € by default): no MarketFoot value falls below it (SQL: rule_num('market.valueFloor')). */
+export function getValueFloor(): number {
+  return getRulesSettings().market.valueFloor;
+}
+
+/** Mercato closing price: the value moved by the demand delta, never below the floor. Mirrors commit_mercado_run. */
+export function applyMercadoClosingPrice(beforeValue: number, delta: number): number {
+  return Math.max(getValueFloor(), beforeValue + delta);
+}

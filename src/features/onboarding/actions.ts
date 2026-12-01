@@ -52,10 +52,13 @@ export async function createInitialSquad(_: CreateSquadState, formData: FormData
   if (playersError || !players || players.length !== 19) return { error: "Un ou plusieurs joueurs ne sont plus disponibles." };
   if (!catalogue?.length) return { error: "Le budget initial ne peut pas être calculé tant qu’aucun joueur actif n’est disponible." };
   const averageValue = catalogue.reduce((sum, player) => sum + Number(player.marketfoot_value), 0) / catalogue.length;
-  const initialBudget = calculateInitialBudget(averageValue, settledMatchdays ?? 0);
+  const admin = createSupabaseAdminClient();
+  // The database provisions the flat Barèmes budget (budget.initial) when the account is created or reset, and
+  // create_initial_squad checks against it; send that amount so a later Barèmes change cannot cause a mismatch.
+  const { data: finance } = await admin.from("gamer_finances").select("budget").eq("gamer_id", user.id).maybeSingle();
+  const initialBudget = finance ? Number(finance.budget) : calculateInitialBudget(averageValue, settledMatchdays ?? 0);
   const result = validateInitialSquad(players.map((player) => ({ id: player.id, clubId: player.club_id, position: player.position, value: Number(player.marketfoot_value) })), initialBudget);
   if (!result.ok) return { error: result.message };
-  const admin = createSupabaseAdminClient();
   const { error } = await admin.rpc("create_initial_squad", {
     p_gamer_id: user.id,
     p_name: profile.username,

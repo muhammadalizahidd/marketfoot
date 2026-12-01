@@ -7,7 +7,12 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/admin";
 import { audit } from "@/lib/admin/audit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { ensureRulesSettings } from "@/services/rules-settings";
 import type { AdminActionState } from "./actions";
+
+/** Barèmes market.valueFloor: the lowest MarketFoot value an admin can give a player. */
+const valueFloor = async () => (await ensureRulesSettings()).settings.market.valueFloor;
+const floorLabel = (floor: number) => `${new Intl.NumberFormat("fr-FR").format(floor)} €`;
 
 const uuid = z.string().uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -217,9 +222,10 @@ export async function saveRoster(_: AdminActionState, form: FormData): Promise<A
     if (match && typeof value === "string") rows.set(match[1], { ...(rows.get(match[1]) ?? {}), [match[2]]: value });
   }
   let saved = 0;
+  const floor = await valueFloor();
   for (const [playerId, row] of rows) {
-    const parsed = z.object({ first_name: z.string().trim().max(60), last_name: z.string().trim().min(1).max(60), position: positionEnum, value: z.coerce.number().min(500000) }).safeParse(row);
-    if (!parsed.success) return { error: "Chaque joueur doit avoir un nom, un poste et une valeur d’au moins 500 000 €." };
+    const parsed = z.object({ first_name: z.string().trim().max(60), last_name: z.string().trim().min(1).max(60), position: positionEnum, value: z.coerce.number().min(floor) }).safeParse(row);
+    if (!parsed.success) return { error: `Chaque joueur doit avoir un nom, un poste et une valeur d’au moins ${floorLabel(floor)}.` };
     const changes: Record<string, unknown> = { first_name: parsed.data.first_name, last_name: parsed.data.last_name, position: parsed.data.position };
     if (season.status === "active") changes.marketfoot_value = parsed.data.value;
     const failure = await editPlayer(actor.id, playerId, changes);
@@ -242,20 +248,21 @@ export async function addSeasonPlayer(_: AdminActionState, form: FormData): Prom
   if (!season || season.status === "finished") return { error: "Cette saison n’est plus modifiable." };
   const raw = String(form.get("playerId") ?? "");
   let playerId: string;
-  let value = 500000;
+  const floor = await valueFloor();
+  let value = floor;
   if (raw === "__new__") {
     // New-player form (first name, last name, position, value); the older single "newName" field is still accepted.
     const full = String(form.get("newName") ?? "").trim().replace(/\s+/g, " ");
     const [typedFirst, ...typedRest] = full.split(" ");
     const created = z.object({
-      first: z.string().trim().max(60), last: z.string().trim().min(1).max(60), position: positionEnum, value: z.coerce.number().min(500000).max(1_000_000_000),
+      first: z.string().trim().max(60), last: z.string().trim().min(1).max(60), position: positionEnum, value: z.coerce.number().min(floor).max(1_000_000_000),
     }).safeParse({
       first: form.has("newLastName") ? String(form.get("newFirstName") ?? "") : typedRest.length ? typedFirst : "",
       last: form.has("newLastName") ? String(form.get("newLastName") ?? "") : typedRest.join(" ") || typedFirst,
       position: String(form.get("newPosition") ?? "MF"),
-      value: form.get("newValue") ?? 500000,
+      value: form.get("newValue") ?? floor,
     });
-    if (!created.success) return { error: "Nouveau joueur : nom, poste et valeur d’au moins 500 000 € requis." };
+    if (!created.success) return { error: `Nouveau joueur : nom, poste et valeur d’au moins ${floorLabel(floor)} requis.` };
     value = created.data.value;
     const { data, error } = await db.from("players").insert({ club_id: ids.data.clubId, first_name: created.data.first, last_name: created.data.last, position: created.data.position, vm_value: value, marketfoot_value: value, is_active: season.status === "active" }).select("id").single();
     if (error) return { error: "Création du joueur impossible." };

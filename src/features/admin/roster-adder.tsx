@@ -3,6 +3,7 @@
 import { useActionState, useRef, useState } from "react";
 
 import { Feedback } from "@/components/admin/client";
+import { defaultRulesSettings } from "@/rules/settings";
 import { addSeasonPlayer } from "./season-actions";
 
 export type PlayerOption = { id: string; label: string; clubId: string | null; clubName: string | null; icon: string; owners?: number };
@@ -14,7 +15,7 @@ const positions = [["GK", "Gardien"], ["DF", "Défenseur"], ["MF", "Milieu"], ["
  * "Ajouter un nouveau joueur" is the first entry (client, 29 Nov) and opens a small form (first name, last name, position, value),
  * so it works even when nothing was typed; it used to do nothing silently in that case.
  */
-export function RosterAdder({ seasonId, clubId, clubName, options }: { seasonId: string; clubId: string; clubName: string; options: PlayerOption[] }) {
+export function RosterAdder({ seasonId, clubId, clubName, options, minValue = defaultRulesSettings.market.valueFloor }: { seasonId: string; clubId: string; clubName: string; options: PlayerOption[]; /** Barèmes market.valueFloor. */ minValue?: number }) {
   const [state, action] = useActionState(addSeasonPlayer, {});
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -87,7 +88,7 @@ export function RosterAdder({ seasonId, clubId, clubName, options }: { seasonId:
           <label className="ad-field"><span>Nom</span><input className="ad-input" name="newLastName" defaultValue={rest.length ? rest.join(" ") : first ?? ""} required minLength={1} maxLength={60} /></label>
           <div className="ad-form-row">
             <label className="ad-field"><span>Poste</span><select className="ad-select" name="newPosition" defaultValue="MF">{positions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            <label className="ad-field"><span>Valeur (€)</span><input className="ad-input" type="number" name="newValue" min={500000} step="any" defaultValue={500000} required /></label>
+            <label className="ad-field"><span>Valeur (€)</span><input className="ad-input" type="number" name="newValue" min={minValue} step="any" defaultValue={minValue} required /></label>
           </div>
           <div className="ad-confirm-actions">
             <button type="button" className="ad-btn ad-btn--ghost" onClick={() => createRef.current?.close()}>Annuler</button>
