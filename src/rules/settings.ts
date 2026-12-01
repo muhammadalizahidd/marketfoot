@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { marketfootRulesConfig } from "./config";
+
 /**
  * Editable rules settings ("Barèmes", PRD v1.3 §23). The defaults below are the PRD v3.2.0 reference values; every
  * figure the PRD marks provisional is stored in `public.rules_settings` and can be changed by an administrator.
@@ -33,6 +35,16 @@ export const rulesSettingsSchema = z.object({
     impactBuy: z.number().min(0),
     impactSale: z.number().min(0),
     mercadoSharePct: z.number().min(0).max(100),
+  }),
+  /**
+   * Player-value rules applied by the database (A7). The MarketFoot-value demand effect of a free transfer is
+   * transfers.impactBuy / impactSale; the Mercato applies the same impacts × mercadoSharePct.
+   */
+  market: z.object({
+    /** Lowest MarketFoot value a player can fall to (sales, Mercato closing prices, season start values). */
+    valueFloor: z.number().min(0).max(1_000_000_000),
+    /** Real-value movement of one free-transfer purchase / sale. */
+    directDemandReal: z.number().min(0).max(100_000_000),
   }),
   captain: z.object({ multiplier: z.number().min(1).max(10) }),
   predictions: z.object({
@@ -79,7 +91,7 @@ const honoursRow = (points: Partial<Record<(typeof honoursBandKeys)[number], num
 
 /** PRD v3.2.0 reference values (§5.1, §8.4, §9, §11, §12.4, §16.1, §23). */
 export const defaultRulesSettings: RulesSettings = {
-  budget: { initial: 100_000_000, coefficientInitial: 0.8, coefficientMatchday: 0.02, positiveShareToBudgetPct: 70 },
+  budget: { initial: marketfootRulesConfig.initialBudget.flat, coefficientInitial: 0.8, coefficientMatchday: 0.02, positiveShareToBudgetPct: 70 },
   transfers: {
     fixedMercadoCommission: 100_000,
     tax: {
@@ -88,6 +100,7 @@ export const defaultRulesSettings: RulesSettings = {
     },
     impactBuy: 20_000, impactSale: 20_000, mercadoSharePct: 50,
   },
+  market: { ...marketfootRulesConfig.market },
   captain: { multiplier: 2 },
   predictions: { rewardPerCorrect: 150_000, shareToBudgetPct: 70, cubic: 0.008, linear: 8, base: 400, scale: 1200, min: -2_000_000, max: 2_000_000, negativePayoutDeducted: true },
   bonus: { gainPct: 10, list: [
