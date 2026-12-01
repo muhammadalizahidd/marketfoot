@@ -9,7 +9,8 @@
 -- Idempotency: the existing unique key (gamer, season, category, matchday) plus a per-settlement unique key; every
 -- insert is "on conflict do nothing", so a category already awarded per matchday / half is never counted twice.
 -- Additive. commit_matchday_settlement starts from 202612010036, rollback_matchday_settlement from 202610010019,
--- award_season_honours from 202611060021. Signatures unchanged.
+-- award_season_honours from 202611060021, read_matchday_cards from 202611280034 (its 'honours' card now reads the
+-- stored badges). Signatures unchanged.
 
 -- 1. Columns: which settlement produced the honour, and which period it closes.
 alter table public.gamer_honours add column if not exists settlement_id uuid references public.matchday_settlements(id) on delete cascade;
@@ -126,17 +127,20 @@ end $$;
 
 -- 5. Season end ("Terminer la saison" via admin_finish_season): season rankings, plus a catch-up of any matchday or
 -- first-half honours not yet stored (settlements committed before this migration). Already-awarded categories are
--- kept as they are, never counted twice. Returns the number of season-ranking rows awarded.
+-- kept as they are, never counted twice. Returns the number of 'overall' rows awarded, as the previous definition
+-- did (the admin "Points palmarès attribués : N" message keeps its meaning).
 create or replace function public.award_season_honours(p_season uuid)
 returns integer language plpgsql security definer set search_path = '' as $$
-declare v_settlement uuid;
+declare v_settlement uuid; v_overall_before integer;
 begin
   for v_settlement in select s.id from public.matchday_settlements s join public.matchdays d on d.id = s.matchday_id
                       where d.season_id = p_season and s.status = 'completed' order by d.number loop
     perform public.award_matchday_honours(v_settlement);
   end loop;
   perform public.award_period_honours(p_season, 'first');
-  return public.award_period_honours(p_season, 'season');
+  select count(*) into v_overall_before from public.gamer_honours where season_id = p_season and category = 'overall';
+  perform public.award_period_honours(p_season, 'season');
+  return (select count(*) from public.gamer_honours where season_id = p_season and category = 'overall') - v_overall_before;
 end $$;
 
 -- 6. Settlement commit: unchanged from 202612010036 except the honours awarded at the end.
@@ -228,6 +232,96 @@ begin
   update public.matchdays set status = 'closed' where id = v_settlement.matchday_id;
   insert into public.admin_audit_log(actor_id, action, entity_type, entity_id, after_state) values (p_actor_id, 'settlement.rollback', 'settlement', p_settlement_id, jsonb_build_object('reason', p_reason, 'honoursRemoved', v_honours));
 end; $$;
+
+-- 8. Catch-up for seasons still running: settlements committed before this migration get their matchday badges now
+-- (and the first-half award if that half is already settled), so the stored rows are complete. Finished seasons
+-- (they already hold 'overall' honours) keep the rows the old season-end award wrote.
+do $$
+declare v_settlement uuid; v_season uuid;
+begin
+  for v_settlement, v_season in
+    select s.id, d.season_id from public.matchday_settlements s join public.matchdays d on d.id = s.matchday_id
+    where s.status = 'completed'
+      and not exists (select 1 from public.gamer_honours h where h.season_id = d.season_id and h.category = 'overall')
+    order by d.season_id, d.number
+  loop
+    perform public.award_matchday_honours(v_settlement);
+  end loop;
+  for v_season in
+    select distinct d.season_id from public.matchday_settlements s join public.matchdays d on d.id = s.matchday_id
+    where s.status = 'completed' and d.number = public.first_half_last_day()
+      and not exists (select 1 from public.gamer_honours h where h.season_id = d.season_id and h.category = 'overall')
+  loop
+    perform public.award_period_honours(v_season, 'first');
+  end loop;
+end $$;
+
+-- 9. Matchday cards (latest definition 202611280034): the 'honours' card now reads the stored matchday badges of that
+-- matchday instead of recomputing them live, so it always matches the Palmarès (same Barèmes points, same starter-only
+-- primes ranking, no hardcoded 5 for the best predictor). Everything else is unchanged.
+create or replace function public.read_matchday_cards(p_season uuid, p_day integer, p_gamer uuid)
+returns table(metric text, value numeric, rank bigint, tied boolean, total bigint, bonus_id text)
+language sql stable security definer set search_path = '' as $$
+with day as (
+  select d.id from public.matchdays d where d.season_id = p_season and d.number = p_day
+), settlement as (
+  select s.id from public.matchday_settlements s where s.matchday_id = (select id from day) and s.status = 'completed'
+  order by s.completed_at desc limit 1
+), gamers as (
+  select r.gamer_id from public.ranking_snapshots r where r.settlement_id = (select id from settlement)
+), result as (
+  select e.gamer_id, sum(e.gross_effect) v from public.settlement_gamer_effects e
+  where e.settlement_id = (select id from settlement) and e.reversed_at is null group by e.gamer_id
+), bench as (
+  select e.gamer_id, sum(e.gamer_effect) v from public.settlement_player_effects e
+  join public.matchday_squad_snapshots sn on sn.id = e.snapshot_id
+  where e.settlement_id = (select id from settlement) and e.reversed_at is null and not sn.is_starter group by e.gamer_id
+), bonus as (
+  select sq.gamer_id, coalesce(b.bonus_amount, 0) v, b.bonus_id from public.bonus_plays b join public.squads sq on sq.id = b.squad_id
+  where b.matchday_id = (select id from day)
+), preds as (
+  select r.gamer_id, sum(r.earnings) v from public.prediction_results r
+  where r.matchday_id = (select id from day) and r.reversed_at is null group by r.gamer_id
+), transfers as (
+  select sq.gamer_id, count(*)::numeric v from public.direct_transfers t join public.squads sq on sq.id = t.squad_id
+  where t.matchday_id = (select id from day) and t.status = 'completed' group by sq.gamer_id
+  union all
+  select l.gamer_id, count(*)::numeric from public.financial_ledger l
+  where l.matchday_id = (select id from day) and l.event_type = 'mercado_execution' and l.metadata ? 'soldValue' group by l.gamer_id
+), transfers_sum as (
+  select gamer_id, sum(v) v from transfers group by gamer_id
+), stored_honours as (
+  select h.gamer_id, sum(h.points)::numeric v from public.gamer_honours h
+  where h.matchday_id = (select id from day) and h.period = 'matchday' group by h.gamer_id
+), base as (
+  select g.gamer_id,
+    coalesce(re.v, 0) result, coalesce(be.v, 0) bench, coalesce(bo.v, 0) bonus, bo.bonus_id,
+    coalesce(pr.v, 0) predictions, coalesce(tr.v, 0) transfers, coalesce(ho.v, 0) honours
+  from gamers g
+  left join result re on re.gamer_id = g.gamer_id
+  left join bench be on be.gamer_id = g.gamer_id
+  left join bonus bo on bo.gamer_id = g.gamer_id
+  left join preds pr on pr.gamer_id = g.gamer_id
+  left join transfers_sum tr on tr.gamer_id = g.gamer_id
+  left join stored_honours ho on ho.gamer_id = g.gamer_id
+), long as (
+  select gamer_id, 'result' metric, result value, null::text bonus_id from base
+  union all select gamer_id, 'bench', bench, null from base
+  union all select gamer_id, 'bonus', bonus, bonus_id from base
+  union all select gamer_id, 'predictions', predictions, null from base
+  union all select gamer_id, 'honours', honours, null from base
+  union all select gamer_id, 'transfers', transfers, null from base
+), ranked as (
+  select l.*, rank() over (partition by l.metric order by l.value desc) rk,
+    count(*) over (partition by l.metric, l.value) same, count(*) over (partition by l.metric) n
+  from long l
+)
+select r.metric, r.value, r.rk, r.same > 1, r.n, r.bonus_id
+from ranked r
+where r.gamer_id = p_gamer and auth.uid() is not null;
+$$;
+revoke all on function public.read_matchday_cards(uuid, integer, uuid) from public;
+grant execute on function public.read_matchday_cards(uuid, integer, uuid) to authenticated;
 
 revoke all on function public.award_matchday_honours(uuid), public.award_period_honours(uuid, text), public.award_season_honours(uuid) from public;
 grant execute on function public.award_matchday_honours(uuid), public.award_period_honours(uuid, text), public.award_season_honours(uuid) to service_role;
