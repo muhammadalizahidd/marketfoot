@@ -68,7 +68,7 @@
 .pf-xaxis b { font-weight: 400; text-align: center; }
 
 .pf-matches { margin: 0 16px 16px; font-size: 10px; }
-.pf-mhead, .pf-mline { display: grid; grid-template-columns: 38px 108px 200px 58px 1fr 160px; align-items: center; }
+.pf-mhead, .pf-mline { display: grid; grid-template-columns: 38px 100px 175px 59px 1fr 160px; align-items: center; }
 .pf-mhead { height: 18px; background: #f3f3f3; font-size: 7.5px; color: #777; }
 .pf-mhead span:first-child { text-align: center; width: 30px; } .pf-mhead .c-match { text-align: center; padding-left: 0; }
 .pf-mhead .c-dot { display: flex; justify-content: flex-end; align-items: center; padding-right: 0; }
@@ -90,7 +90,7 @@
 .pf-mline .c-match .pf-team:first-child { text-align: right; }
 a.pf-score { text-decoration: none; cursor: pointer; } a.pf-score:hover { filter: brightness(0.94); }
 .pf-chev { border: 0; background: transparent; padding: 4px; cursor: pointer; color: inherit; display: inline-flex; }
-.pf-ico { height: 12px; width: auto; display: block; }
+.pf-ico { height: 12px; width: auto; display: block; filter: brightness(1.05); mix-blend-mode: multiply; } /* the PNGs carry an opaque #f5f5f5 tile: lift it to white, then multiply it away on any row colour */
 .pf-icons .pf-card { width: 8px; height: 12px; }
 .pf-mline .c-dot { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; font-weight: 700; padding-right: 0; }
 .pf-mline .c-dot svg { color: #666; }

@@ -5,8 +5,8 @@
 @media (max-width: 1099px) {
   .pl, .pl--general, .pl--speculation, .pl--performance { width: auto; padding-top: 0; }
   .pl .pl-top, .pl--general .pl-top { display: flex; flex-direction: row; flex-wrap: wrap; height: auto; gap: 12px; margin-top: 0; }
-  .pl-tabs { order: -1; flex: 0 0 calc(100% + var(--mb-gutter) * 2); width: auto; height: 52px; padding: 0 var(--mb-gutter); border: 0; border-radius: 0 0 16px 16px; margin: -16px calc(var(--mb-gutter) * -1) 4px; background: linear-gradient(180deg, var(--mb-blue-mid), var(--mb-blue-bottom)); }
-  .pl-tabs a, .pl-tabs a:nth-child(n) { flex: 1 1 0; height: 100%; border-radius: 0; color: #fff; font-size: 15px; background: none; box-shadow: inset 0 -3px 0 transparent; box-sizing: border-box; }
+  .pl-tabs { order: -1; flex: 0 0 calc(100% + var(--mb-gutter) * 2); width: auto; height: 40px; padding: 0 var(--mb-gutter); border: 0; border-radius: 0 0 16px 16px; margin: -16px calc(var(--mb-gutter) * -1) 4px; background: linear-gradient(180deg, var(--mb-blue-mid), var(--mb-blue-bottom)); }
+  .pl-tabs a, .pl-tabs a:nth-child(n) { flex: 1 1 0; height: 100%; border-radius: 0; color: #fff; font-size: 13px; background: none; box-shadow: inset 0 -3px 0 transparent; box-sizing: border-box; }
   .pl-tabs a.is-active { background: none; color: #fff; font-weight: 700; box-shadow: inset 0 -3px 0 #fff; }
   .pl-search { flex: 1 1 0; width: auto; height: 44px; border: 0; border-radius: 10px; padding: 0 12px; }
   .pl-search input { font-size: 16px; }
@@ -41,11 +41,12 @@
   .pl .pl-grid { min-width: 0; padding-left: 8px; padding-right: 8px; column-gap: 6px; }
   .pl--general .pl-grid { grid-template-columns: 18px minmax(0, 1fr) 64px 26px 62px 42px; column-gap: 5px; }
   .pl--speculation .pl-grid { grid-template-columns: 18px minmax(0, 1fr) 64px 42px 38px 48px; column-gap: 5px; }
-  .pl--performance .pl-grid { grid-template-columns: 18px minmax(0, 1fr) 64px repeat(6, 18px); column-gap: 4px; }
+  .pl--performance .pl-grid { grid-template-columns: 14px minmax(0, 1fr) 63px repeat(7, 21px); column-gap: 3px; padding-left: 6px; padding-right: 6px; }
+  .pl--performance.pl--gk .pl-grid { grid-template-columns: 14px minmax(0, 1fr) 63px repeat(6, 24px); }
   .pl--general [data-col="initialValue"], .pl--general [data-col="lastEarning"],
   .pl--speculation [data-col="initialValue"], .pl--speculation [data-col="earnings"], .pl--speculation [data-col="lastMercato"],
   .pl--performance [data-col="ownGoals"], .pl--performance [data-col="penalties"],
-  .pl--performance:not(.pl--gk) [data-col="saves"], .pl--performance:not(.pl--gk) [data-col="cleanSheets"] { display: none !important; } /* GK: saves + CS replace goals + assists */
+  .pl--performance:not(.pl--gk) [data-col="saves"] { display: none !important; } /* clean sheets stay visible; GK: saves + CS replace goals + assists */
   .pl--general [data-col="holders"] { order: 1; } /* Valeur, Effectifs, Primes, Mercato as in the frame */
   .pl--general [data-col="earnings"] { order: 2; }
   .pl--general [data-col="lastMercato"] { order: 3; }
@@ -64,13 +65,25 @@
   .pl-row .pl-c-name { min-width: 0; gap: 3px; }
   .pl-row .pl-c-name b { font-size: 7px; height: 13px; }
   .pl--performance .pl-row .pl-c, .pl--performance .pl-head .pl-c { justify-content: center; text-align: center; }
-  .pl--performance .pl-head .pl-c .pl-arrow { display: none; }
+  /* Performances (Figma "Players-1"): compact 24px header with blue sort chevrons, 33px rows, ellipsised names. */
+  .pl--performance .pl-head { height: 24px; font-size: 9px; }
+  .pl--performance .pl-head .pl-c { gap: 0; }
+  .pl--performance .pl-head .pl-c .pl-arrow { display: block; width: 8px; height: 8px; margin-left: 1px; }
+  .pl--performance .pl-head .pl-card { width: 6px; height: 10px; margin: 0; }
+  .pl--performance .pl-head .pl-icon { height: 10px; }
+  .pl--performance .pl-cs { min-width: 0; height: 10px; padding: 0 2px; font-size: 6px; }
+  .pl--performance .pl-row { height: 33px; font-size: 11px; }
+  .pl--performance .pl-row .pl-c-name { gap: 3px; }
+  .pl-row .pl-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .pl-icon { height: 12px; }
-  .pl-foot { height: auto; min-height: 48px; padding: 8px 4px; flex-wrap: wrap; gap: 8px; font-size: 12px; border: 0; }
-  .pl-foot .pl-muted { display: none; }
-  .pl-sizechip { height: 30px; font-size: 13px; }
-  .pl-step { width: 36px; height: 36px; }
-  .pl-step svg { width: 18px; height: 18px; color: var(--mf-blue); }
+  /* Pagination on one row with the "résultats par page" label (Figma "Players-1"). */
+  .pl-foot { height: auto; min-height: 40px; padding: 8px 0; flex-wrap: nowrap; gap: 4px; font-size: 8.5px; border: 0; white-space: nowrap; }
+  .pl-foot > div { gap: 4px; min-width: 0; }
+  .pl-foot .pl-muted { display: inline; margin-left: 0; }
+  .pl-sizechip { height: 24px; padding: 0 2px 0 6px; font-size: 10px; }
+  .pl-sizechip svg { width: 14px; height: 14px; }
+  .pl-step { width: 20px; height: 24px; }
+  .pl-step svg { width: 14px; height: 14px; color: var(--color-ink); }
 }
 @media (max-width: 380px) {
   .pl-row .pl-c-name img, .pl-row .pl-c-name b { display: none; }
