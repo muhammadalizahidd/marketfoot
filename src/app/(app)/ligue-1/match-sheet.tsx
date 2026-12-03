@@ -15,7 +15,6 @@ type Props = {
   /** Team shown on phones (tabs); desktop always shows both. */
   side: "home" | "away";
   sideHref: (side: "home" | "away") => string;
-  backHref: string;
 };
 
 const kilo = (value: number) => `${value > 0 ? "+" : value < 0 ? "-" : ""}${Math.abs(Math.round(value / 1000)).toLocaleString("fr-FR")} k€`;
@@ -96,7 +95,7 @@ function Team({ team, club, shown }: { team: SheetTeam; club: Club; shown: boole
 }
 
 /** Public match page (Figma "Ligue 1 - Results page"): score header, then both line-ups with events and primes. */
-export function MatchSheetView({ sheet, home, away, kickoff, score, postponed, side, sideHref, backHref }: Props) {
+export function MatchSheetView({ sheet, home, away, kickoff, score, postponed, side, sideHref }: Props) {
   const date = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).format(new Date(kickoff));
   const clubLink = (club: Club, isAway = false) => (
     <Link className={`lm-club${isAway ? " is-away" : ""}`} href={`/ligue-1/clubs/${club.id}`} title={`Voir la page de ${club.name}`}>
@@ -106,9 +105,6 @@ export function MatchSheetView({ sheet, home, away, kickoff, score, postponed, s
     </Link>
   );
   return (
-    <>
-    {/* Figma: a plain blue link on the line above the card, aligned with its left edge. */}
-    <Link className="lm-back" href={backHref}>Voir le classement</Link>
     <section className="match-detail lm" aria-label="Feuille de match">
       <header className="lm-head">
         <time dateTime={kickoff}>{date.charAt(0).toUpperCase() + date.slice(1).replace(" à ", " - ").replace(":", "h")}</time>
@@ -124,6 +120,5 @@ export function MatchSheetView({ sheet, home, away, kickoff, score, postponed, s
         </div>
       ) : <p className="detail-empty lm-none" role={sheet.unavailable ? "alert" : undefined}>{sheet.unavailable ? "La feuille de match est indisponible." : "La feuille de match n’a pas encore été renseignée."}</p>}
     </section>
-    </>
   );
 }
