@@ -26,6 +26,12 @@
   .league-page .fixture-card.is-active { border-color: var(--mf-blue); background: #f1f6ff; }
   .league-page .fixture-card time { margin-bottom: 4px; font-size: 10px; }
   .league-page .fixture-card > span { margin-top: 2px; gap: 4px; font-size: 14px; }
+  .league-page--results .fixture-strip { gap: 8px; margin-inline: calc(8px - var(--mb-gutter)); }
+  .league-page .fixture-card { box-sizing: border-box; height: 66px; }
+  .league-page .fixture-card > span > img { width: 12px; height: 12px; }
+  .league-page .fixture-card .fx-full { display: none; }
+  .league-page .fixture-card .fx-code { display: inline; }
+  .league-page .lf-bar { display: none; }
   .league-page .position-tabs { display: flex; width: 100%; margin: 0 0 12px; border-radius: 10px; overflow: hidden; }
   .league-page .position-tabs a { min-width: 0; flex: 1 1 0; padding: 10px 4px; font-size: 14px; }
   .league-page .table-wrap { margin-top: 0; border-radius: 10px; overflow-x: auto; }
@@ -38,19 +44,21 @@
   .league-page .team-form span { min-width: 18px; height: 18px; font-size: 10px; }
   .league-page .table-footer { font-size: 12px; padding: 0 4px; }
   /* Match page (Figma "Ligue 1 - results" 393): club tabs instead of the score header, one line-up at a time. */
-  .league-page .lm { background: #fff; border-radius: 10px; box-shadow: none; }
-  .league-page .lm > .lm-head, .league-page .lm-back { display: none; }
+  /* Figma: the line-up sits on a flat white page area, edge to edge (no inner card). */
+  .league-page .lm { margin: 0 calc(var(--mb-gutter) * -1); padding: 8px var(--mb-gutter) 0; border: 0; border-radius: 0; background: var(--color-surface); box-shadow: none; }
+  .league-page .lm > .lm-head { display: none; }
   .league-page .lm-tabs { display: flex; gap: 8px; padding: 0 0 12px; }
   .league-page .lm-tabs a { flex: 1 1 0; display: grid; place-items: center; min-width: 0; height: 32px; border-radius: 8px; color: var(--color-ink); font-size: 14px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .league-page .lm-tabs a.is-active { background: var(--mf-blue); color: #fff; font-weight: 700; }
+  .league-page .lm-tabs a.is-active { flex: 0 0 min(189px, 52%); background: var(--mf-blue); color: #fff; font-weight: 700; }
   .league-page .lm-teams { grid-template-columns: 1fr; gap: 0; }
   .league-page .lm-team:not(.is-shown) { display: none; }
   .league-page .lm-team > .lm-group:first-child { display: none; } /* "Titulaires" is implicit on the phone frame */
   .league-page .lm-group { height: 32px; margin: 0 8px; padding: 0; background: none; border-bottom: 1px solid #e6e6e6; color: var(--color-ink); font-size: 9px; }
   .league-page .lm-list + .lm-group, .league-page .lm-empty + .lm-group, .league-page .lm-out { margin-top: 8px; }
-  .league-page .lm-row { grid-template-columns: 20px minmax(0, 1fr) 40px auto auto; gap: 0 8px; height: 36px; padding: 0 8px; font-size: 13px; }
+  /* Figma: minutes at x 162 and icons at x 195 (after the name), prime right-aligned. */
+  .league-page .lm-row { grid-template-columns: 20px minmax(0, 118px) 33px minmax(0, 1fr) auto; gap: 0; height: 36px; padding: 0 8px; font-size: 13px; }
   .league-page .lm-row .cp-pos { width: 20px; height: 20px; font-size: 13px; }
-  .league-page .lm-name { font-weight: 700; }
+  .league-page .lm-name { padding-left: 6px; font-size: 11px; font-weight: 700; }
   .league-page .lm-icons { gap: 4px; }
   .league-page .lm-prime { font-size: 13px; font-weight: 700; }
   .league-page .lm-empty { font-size: 13px; }
@@ -220,25 +228,46 @@
   .gp-add button { width: 44px; height: 44px; }
   .gp-add p { position: static; white-space: normal; }
   .gp-ftable { overflow-x: auto; border-radius: 10px; }
-  .gp-frow { min-width: 0 !important; grid-template-columns: 52px minmax(0, 1fr) 88px 28px !important; padding: 0 10px; column-gap: 6px; }
-  .gp-frow > :nth-child(3), .gp-frow > :nth-child(n + 5):not(:last-child) { display: none !important; }
-  .gp-fbody { height: 56px; font-size: 14px; }
+  /* Columns of the frame: Rang, Nom, Dernières primes, Valeur (+ the remove button). */
+  .gp-frow { min-width: 0 !important; grid-template-columns: 44px minmax(0, 1fr) 64px 78px 20px !important; padding: 0 8px; column-gap: 4px; }
+  .gp-frow > :nth-child(3), .gp-frow > :nth-child(5), .gp-frow > :nth-child(6), .gp-frow > :nth-child(8) { display: none !important; }
+  .gp-frow > :nth-child(7) { order: 1; } .gp-frow > :nth-child(4) { order: 2; } .gp-frow > :last-child { order: 3; }
+  .gp-fhead > a { white-space: nowrap; overflow: hidden; }
+  .gp-fhead > a:nth-child(7) { white-space: normal; line-height: 1.15; }
+  .gp-fhead .gp-flong { display: none; }
+  .gp-fbody { font-size: 13px; }
+  .gp-fbody .rk { gap: 3px; } .gp-fbody .rk i { font-size: 9px; white-space: nowrap; }
+  .gp-fbody .nm { overflow: hidden; white-space: nowrap; }
+  .gp-fbody > span { white-space: nowrap; }
+  .gp-friends-top > .gp-fmobile { align-self: stretch; }
+  .gp-fbody { height: 56px; }
   .gp-fbody .nm { min-width: 0; }
-  .gp-fbody .nm img, .gp-fbody .nm b { width: 32px; height: 32px; }
+  .gp-fbody .nm img, .gp-fbody .nm b { flex: none; width: 28px; height: 28px; }
   /* Amis search (B11): filter field then add field, each full width. */
   .gp-friends-tools { flex-direction: column; align-items: stretch; gap: 8px; width: 100%; }
   .gp-fsearch-clear { width: 44px; height: 44px; border: 0; border-radius: 10px; }
   .gp-friends-tools .gp-add label { border: 0; border-radius: 10px; }
+  /* Frame "Manager form - Amis": one row (period dropdown, season dropdown, search button) replaces the tab-row season pill and the segmented periods. */
+  .gp:has(.gp-friends-top) .gp-top-side, .gp-friends-top .pl-sub { display: none; }
+  .gp-fs-toggle { display: block; position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .gp-fmobile { display: flex; align-items: center; gap: 8px; }
+  .gp-fmobile .gp-season { align-self: auto; height: 44px; min-width: 0; padding: 0 12px; gap: 8px; background: #fff; }
+  .gp-fmobile .gp-fperiod { flex: 1; }
+  .gp-fmobile .gp-season-pick:not(.gp-fperiod) { flex: none; }
+  .gp-fs-btn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: #fff; color: var(--color-primary); cursor: pointer; }
+  .gp-fs-btn svg { width: 18px; height: 18px; }
+  .gp-fs-toggle:checked ~ .gp-fmobile .gp-fs-btn { box-shadow: inset 0 0 0 1px var(--color-primary); }
+  .gp-fs-toggle:focus-visible ~ .gp-fmobile .gp-fs-btn { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .gp-fs-toggle:not(:checked) ~ .gp-friends-tools { display: none; }
   /* Season selector + history link (C9, B7) under the blue tab bar. */
   .gp-top-side { flex-wrap: wrap; gap: 8px; }
   .gp-top-side .gp-season { align-self: auto; }
   .gp-season.gp-history-link { width: auto; padding: 0 12px; gap: 8px; }
   .gp-history-text { display: inline; }
   /* Transaction history filters (B7). */
-  .history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px; border-radius: 12px; }
-  .history-filters select { min-height: 44px; font-size: 16px; }
-  .history-filter-actions { grid-column: 1 / -1; }
-  .history-filter-actions .primary-action { flex: 1; min-height: 44px; }
+  .ms-body > .app-page.hist-page, .main-layout-container > .app-page.hist-page { width: auto; max-width: 720px; }
+  .hist-filters .rk-season { flex: 1 1 140px; min-width: 0; height: 44px; border: 0; border-radius: 10px; font-size: 15px; }
+  .hist-reset { font-size: 14px; }
 
   /* ========================================== My Space ========================================== */
   .ms-body:has(> .sp-main) { display: flex; flex-direction: column; }

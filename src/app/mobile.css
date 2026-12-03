@@ -143,6 +143,8 @@
   /* Bench rows are display: contents here, so the bubble is centred on the whole bench grid. */
   .tm-bench .tm-slot-hint, .tm-bench .tm-slot.has-hint:hover .tm-slot-hint, .tm-bench .tm-slot.has-hint:focus-visible .tm-slot-hint { top: 50%; transform: translate(-50%, -50%); }
   .tm-help--cap .tm-help-pop { width: 180px; }
+  /* Figma "Team Captain" (mobile) has no Valider: a tap saves and the confirmation bar shows. */
+  .tm-cap-foot { display: none; }
 
   /* Bonus sheet rows */
   .tm-bonus-item { height: auto; min-height: 72px; padding: 6px 12px; margin: 0 0 4px; gap: 12px; }
@@ -156,7 +158,9 @@
   .tm-workspace--sheet .tm-panel--form, .tm-workspace--sheet .prediction-drawer { display: block; background: #edf3ff; }
   .tm-workspace--sheet .tm-panel--form .transfer-drawer-body { padding: 8px 12px 12px; }
   .tm-workspace--sheet .tm-panel--form .transfer-drawer-footer { position: sticky; bottom: 0; z-index: 2; }
-  .tm-workspace--sheet .tm-panel-quota { background: transparent; }
+  /* The white-on-blue quota segments are invisible on the white sheet and only left a 19px gap above the Budget bar;
+     the "0/4" badge in the title row already gives the count (Figma mobile frames have no segment bar). */
+  .tm-workspace--sheet .tm-panel-quota { display: none; }
   .tm-workspace--sheet .prediction-drawer .prediction-drawer-list { overflow: visible; margin: 8px 0 0; border-radius: 0; }
   /* Pronos sheet: "‹ J32 ›" as two 48px outlined buttons around the matchday (Figma "Team Prono"). */
   .tm-workspace--sheet .prediction-drawer .tm-panel-head { flex-wrap: wrap; row-gap: 10px; }
@@ -180,7 +184,11 @@
   .tm-workspace:not(.tm-workspace--sheet) .tm-main > .tm-alert { bottom: calc(var(--mb-nav-h) + env(safe-area-inset-bottom)); }
   .tm-main > .tm-alert ~ .tm-alert { display: none; }
   /* With a sheet open, a neutral notice goes above it (top of the screen) so it never hides the sheet's own buttons. */
+  /* v3b: the transfer sheet shows its closed-window notice inside the sheet (.tm-panel-note), so the fixed copy that covered the
+     MarketFoot wordmark and the tab labels is hidden; other sheets keep the top notice. */
   .tm-workspace--sheet .tm-main > .tm-alert--info { top: calc(12px + env(safe-area-inset-top)); bottom: auto; left: 12px; right: 12px; padding: 10px 14px; border-radius: 10px; z-index: 62; box-shadow: 0 4px 16px rgba(9, 9, 9, 0.2); font-size: 13px; }
+  .tm-workspace--transfert.tm-workspace--sheet .tm-main > .tm-alert--info { display: none; }
+  .tm-workspace--sheet .tm-panel--form .tm-panel-note { display: block; margin: 8px 12px 0; font-size: 13px; line-height: 17px; }
 
   /* Quick player panel (Figma "Panel Player in / out"): a tall bottom sheet over everything. */
   .tm-workspace--with-player::after { content: ""; position: fixed; inset: 0; z-index: 79; background: rgba(9, 9, 9, 0.5); }
