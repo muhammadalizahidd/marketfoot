@@ -49,7 +49,7 @@ export default async function GamerProfilePage({ params, searchParams }: { param
     const day = Number(query.day) || performance.currentDay || 1;
     const search = query.q?.trim().slice(0, 32) || undefined;
     const friends = await getFriends(gamerId, performance.seasonId, period as FriendPeriod, day, query.sort, query.dir === "desc" ? "desc" : "asc", search);
-    body = <FriendsView rows={friends.rows} period={period} sort={query.sort} dir={query.dir === "desc" ? "desc" : "asc"} basePath={basePath} day={day} season={query.season ? performance.seasonId : undefined} search={search} />;
+    body = <FriendsView rows={friends.rows} period={period} sort={query.sort} dir={query.dir === "desc" ? "desc" : "asc"} basePath={basePath} day={day} season={query.season ? performance.seasonId : undefined} search={search} seasons={seasons} seasonId={performance.seasonId} />;
   } else {
     body = <PerformanceView data={performance} gamerId={gamerId} owner={owner} openDay={Number(query.open) || undefined} />;
   }

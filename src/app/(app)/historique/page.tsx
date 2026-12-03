@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { HistoryFilters } from "@/features/profile/history-filters";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const euro = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 /** Visible labels of the ledger event types. The DB key keeps its historical "mercado" spelling; the UI always says "Mercato". */
-const labels: Record<string, string> = { initial_allocation: "Allocation initiale", initial_squad: "Création de l’équipe", direct_transfer: "Transfert direct", mercado_execution: "Mercato", prediction_earnings: "Gains pronostics", matchday_settlement: "Règlement de journée", settlement_reversal: "Annulation de règlement" };
+const labels: Record<string, string> = { initial_allocation: "Allocation initiale", initial_squad: "Création de l’équipe", direct_transfer: "Transfert direct", mercado_execution: "Mercato", mercado_reversal: "Annulation Mercato", direct_transfer_reversal: "Annulation de transfert direct", direct_purchase_reversal: "Annulation d’achat direct", direct_sale_reversal: "Annulation de vente directe", prediction_earnings: "Gains pronostics", matchday_settlement: "Règlement de journée", settlement_reversal: "Annulation de règlement", admin_reset: "Réinitialisation (admin)", admin_correction: "Correction (admin)" };
 /** "Période" filter: the last N days. */
 const periods: [string, string][] = [["7", "7 derniers jours"], ["30", "30 derniers jours"], ["90", "90 derniers jours"]];
 
@@ -28,15 +29,10 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const filtered = Boolean(type || matchday || period);
 
   return (
-    <main className="app-page account-page">
+    <main className="app-page account-page hist-page">
       <header><p className="eyebrow">Compte</p><h1>Historique financier</h1><p>Chaque variation du Budget ou du Compte bloqué est enregistrée ici.</p></header>
       <div className="account-summary"><p><span>Budget</span><b>{euro.format(Number(finance?.budget ?? 0))}</b></p><p><span>Compte bloqué</span><b>{euro.format(Number(finance?.blocked_account ?? 0))}</b></p></div>
-      <form className="builder-filters history-filters" method="get" aria-label="Filtrer l’historique">
-        <label>Opération<select name="type" defaultValue={type}><option value="">Toutes les opérations</option>{Object.entries(labels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-        <label>Journée<select name="day" defaultValue={matchday ? String(matchday.number) : ""}><option value="">Toutes</option>{(matchdays ?? []).map((item) => <option key={item.id} value={item.number}>J{item.number}</option>)}</select></label>
-        <label>Période<select name="period" defaultValue={period}><option value="">Toute la saison</option>{periods.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-        <div className="history-filter-actions"><button type="submit" className="primary-action">Filtrer</button>{filtered && <Link className="quiet-link" href="/historique">Réinitialiser</Link>}</div>
-      </form>
+      <HistoryFilters types={Object.entries(labels)} days={(matchdays ?? []).map((item): [string, string] => [String(item.number), `Journée ${item.number}`])} periods={periods} type={type} day={matchday ? String(matchday.number) : ""} period={period} />
       {error ? <section className="empty-state" role="alert">Historique indisponible.</section> : (
         <div className="table-wrap">
           <table>
@@ -44,7 +40,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
             <tbody>{(entries ?? []).map((entry) => (
               <tr key={entry.id}>
                 <td>{new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date(entry.created_at))}</td>
-                <td>{labels[entry.event_type] ?? entry.event_type}</td>
+                <td>{labels[entry.event_type] ?? "Autre opération"}</td>
                 <td className={Number(entry.budget_delta) >= 0 ? "value-positive" : "value-negative"}>{Number(entry.budget_delta) > 0 ? "+" : ""}{euro.format(Number(entry.budget_delta))}</td>
                 <td className={Number(entry.locked_account_delta) >= 0 ? "value-positive" : "value-negative"}>{Number(entry.locked_account_delta) > 0 ? "+" : ""}{euro.format(Number(entry.locked_account_delta))}</td>
               </tr>
