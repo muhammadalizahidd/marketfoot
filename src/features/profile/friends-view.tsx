@@ -5,6 +5,8 @@ import { getJerseyImage } from "@/lib/jersey-map";
 import type { FriendPeriod, FriendRow } from "@/data/repositories/gamer-repository";
 import { removeFriend } from "./actions";
 import { AddFriend } from "./add-friend";
+import { PeriodSelect } from "./period-select";
+import { SeasonSelect } from "./season-select";
 
 const M = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} M€`;
 const money = (value: number) => (Math.abs(value) >= 1_000_000 ? M(value) : `${Math.round(value / 1000).toLocaleString("fr-FR")} k€`);
@@ -16,7 +18,7 @@ const columns: [string, string][] = [["rank", "Rang"], ["username", "Nom"], ["cl
 
 const searchIcon = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
 
-export function FriendsView({ rows, period, sort, dir, basePath, day, season, search }: { rows: FriendRow[]; period: FriendPeriod; sort?: string; dir: "asc" | "desc"; basePath: string; day: number; season?: string; search?: string }) {
+export function FriendsView({ rows, period, sort, dir, basePath, day, season, search, seasons, seasonId }: { rows: FriendRow[]; period: FriendPeriod; sort?: string; dir: "asc" | "desc"; basePath: string; day: number; season?: string; search?: string; seasons?: { id: string; name: string }[]; seasonId?: string }) {
   // Current view as query params: every link and the search form keep the period, sort, matchday, season and search.
   const current: Record<string, string> = { tab: "amis", ...(season ? { season } : {}), ...(period !== "all" ? { period } : {}), ...(sort ? { sort, dir } : {}), ...(period === "day" ? { day: String(day) } : {}), ...(search ? { q: search } : {}) };
   const href = (changes: Record<string, string | undefined>) => {
@@ -30,6 +32,13 @@ export function FriendsView({ rows, period, sort, dir, basePath, day, season, se
         <nav className="pl-sub" aria-label="Période">
           {periods.map(([id, label]) => <Link key={id} href={href({ period: id === "all" ? undefined : id })} className={period === id ? "is-active" : undefined}>{label}</Link>)}
         </nav>
+        {/* Mobile only (Figma "Manager form - Amis"): period dropdown, season dropdown and a search button that shows the two fields below (checkbox toggle, no JS). */}
+        <input type="checkbox" id="gp-fs-toggle" className="gp-fs-toggle" defaultChecked={Boolean(search)} aria-label="Afficher la recherche d’amis" />
+        <div className="gp-fmobile">
+          <PeriodSelect value={period} options={periods.map(([id, label]) => ({ id, label, href: href({ period: id === "all" ? undefined : id }) }))} />
+          {seasons?.length ? <SeasonSelect value={seasonId ?? seasons[0].id} seasons={seasons} short /> : null}
+          <label htmlFor="gp-fs-toggle" className="gp-fs-btn" title="Rechercher">{searchIcon}</label>
+        </div>
         <div className="gp-friends-tools">
           {/* Filters the list by pseudo (GET, works without JS); the "+" form next to it adds a new friend. */}
           <form method="get" action={basePath} className="gp-add gp-fsearch" role="search">
@@ -45,7 +54,7 @@ export function FriendsView({ rows, period, sort, dir, basePath, day, season, se
       </div>
       <section className="gp-ftable" aria-label="Amis">
         <div className="gp-frow gp-fhead">
-          {columns.map(([key, label]) => key === "club" ? <span key={key}>{label}{caret}</span> : <Link key={key} href={href({ sort: key, dir: sort === key && dir === "asc" ? "desc" : "asc" })}>{label}{caret}</Link>)}
+          {columns.map(([key, label]) => key === "club" ? <span key={key}>{label}{caret}</span> : <Link key={key} href={href({ sort: key, dir: sort === key && dir === "asc" ? "desc" : "asc" })}>{key === "squadValue" ? <>Valeur<span className="gp-flong"> effectif</span></> : label}{caret}</Link>)}
           <span aria-hidden="true" />
         </div>
         {rows.length ? rows.map((row) => (

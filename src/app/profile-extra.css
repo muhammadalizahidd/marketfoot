@@ -42,10 +42,10 @@ button.gp-srow { height: 30px; border: 0; background: transparent; font: inherit
 /* ---------- Amis ---------- */
 .gp-friends-top { margin-top: 30px; display: flex; justify-content: space-between; align-items: flex-start; }
 .gp-add { position: relative; display: flex; gap: 8px; }
-.gp-add label { box-sizing: border-box; width: 163px; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid #dedede; border-radius: 8px; background: #fff; color: #777; }
+.gp-add label { box-sizing: border-box; width: 163px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid #dedede; border-radius: 8px; background: #fff; color: #777; }
 .gp-add input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 10px; color: var(--color-ink); }
-.gp-add button { width: 40px; height: 40px; border: 0; border-radius: 8px; background: #0b5fff; color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
-.gp-add p { position: absolute; top: 44px; right: 0; margin: 0; font-size: 10px; white-space: nowrap; }
+.gp-add button { width: 32px; height: 32px; border: 0; border-radius: 8px; background: #0b5fff; color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+.gp-add p { position: absolute; top: 36px; right: 0; margin: 0; font-size: 10px; white-space: nowrap; }
 .gp-ftable { margin-top: 1px; }
 .gp-frow { display: grid; grid-template-columns: 74px 114px repeat(7, 115px) 1fr; align-items: center; padding-left: 12px; box-sizing: border-box; }
 .gp-fhead { height: 40px; background: #f4f4f4; font-size: 10px; color: #7a7a7a; border-top-right-radius: 8px; }
@@ -106,6 +106,7 @@ button.gp-srow { height: 30px; border: 0; background: transparent; font: inherit
 .sp-links { list-style: none; margin: 0; padding: 0; }
 .sp-links li { padding: 12px 0; border-top: 1px solid #ececec; font-size: 10px; }
 .sp-links li:first-child { border-top: 0; padding-top: 4px; }
+.sp-links li:nth-child(n + 3) { border-top: 0; } /* frame: one divider, under "Gérer mes consentements" */
 .sp-links a { color: inherit; text-decoration: none; }
 .sp-links a:hover { color: #0b5fff; }
 .sp-modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); }
@@ -152,15 +153,20 @@ button.gp-srow { height: 30px; border: 0; background: transparent; font: inherit
 /* ---------- Amis: filter by pseudo (B11), next to the add-friend form ---------- */
 .gp-friends-tools { display: flex; align-items: flex-start; gap: 8px; }
 .gp-fsearch input::-webkit-search-cancel-button { display: none; }
-.gp-fsearch-clear { box-sizing: border-box; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid #dedede; border-radius: 8px; background: #fff; color: #777; font-size: 18px; line-height: 1; }
+.gp-fsearch-clear { box-sizing: border-box; width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #dedede; border-radius: 8px; background: #fff; color: #777; font-size: 18px; line-height: 1; }
 .gp-fsearch-clear:hover { border-color: var(--color-primary); color: var(--color-primary); }
+/* Mobile-only Amis row (period / season / search toggle): hidden on desktop, see mobile-pages.css. */
+.gp-fs-toggle, .gp-fmobile { display: none; }
 
 /* ---------- My Space: link to the transaction history (B7), styled like the sign-out button ---------- */
 .sp-menu .sp-history { box-sizing: border-box; display: flex; align-items: center; width: 100%; height: 34px; padding: 0 16px; border: 1px solid #e3e3e3; border-radius: 8px; background: #fff; color: var(--color-ink); font-size: 13px; text-decoration: none; }
 .sp-menu .sp-history:hover { border-color: var(--color-primary); color: var(--color-primary); }
 
 /* ---------- Transaction history filters (B7) ---------- */
-.history-filters { margin-top: 1.5rem; border: 0; border-radius: var(--radius); }
-.history-filter-actions { display: flex; align-items: center; gap: .75rem; align-self: end; }
-.history-filter-actions .primary-action { margin: 0; }
-.history-filter-actions .quiet-link { margin: 0; }
+/* Same content column as Classements (922 px); filters are the Classements dropdown pills, applied on change. */
+.ms-body > .app-page.hist-page, .main-layout-container > .app-page.hist-page { flex: 0 1 922px; width: 922px; max-width: 100%; }
+.hist-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 1.5rem; }
+.hist-filters .rk-season { width: auto; min-width: 160px; font-weight: 400; color: var(--color-ink); }
+.hist-reset { font-size: 12px; color: var(--color-primary); text-decoration: none; }
+.hist-reset:hover { text-decoration: underline; }
+.hist-page .table-wrap { margin-top: 16px; border-radius: var(--radius); }
