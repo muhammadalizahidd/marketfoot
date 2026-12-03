@@ -41,7 +41,7 @@ export function validateMercadoOrder(input: { availableMercadoBudget: number; so
   if (input.transfersAlreadyMade >= marketfootRulesConfig.transfers.quotaPerMatchday) return { ok: false, code: "TRANSFER_QUOTA", message: "Le quota de 4 transferts entre deux journées est atteint." };
   const cost = calculateMercadoOrderCost(input);
   const resultingMercadoBudget = moneySum(input.availableMercadoBudget,cost.netBudgetChange);
-  if (resultingMercadoBudget < 0) return { ok: false, code: "MERCADO_BUDGET", message: "Votre budget Mercado ne couvre pas cet ordre." };
+  if (resultingMercadoBudget < 0) return { ok: false, code: "MERCADO_BUDGET", message: "Ton budget Mercato ne couvre pas cet ordre." };
   return { ok: true, value: { tax: cost.tax, fixedCommission: cost.fixedCommission, resultingMercadoBudget } };
 }
 

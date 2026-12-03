@@ -288,6 +288,10 @@ export function TransferManager({
             <div key={i} className={`transfer-segment ${i < transfersAlreadyMade ? "is-active" : ""}`} />
           ))}
         </div>
+        {/* Figma "Transferts": grey budget strip under the blue header. */}
+        <div className="tm-panel-budget">Budget : {formatCompactEuro(currentBudget)}</div>
+        {/* Mobile only (hidden on desktop): the closed-window notice sits inside the sheet instead of over the header. */}
+        {!mode && <div className="tm-alert tm-alert--info tm-panel-note">Aucune période de transfert n’est actuellement ouverte.</div>}
         {/* PRD §26.1: transfer-limit message once the 4-transfer quota is spent. */}
         {mode && isQuotaReached && <div className="tm-alert tm-alert--info tm-quota-note" role="status">{quotaReachedText}</div>}
 
@@ -536,12 +540,15 @@ export function TransferManager({
         <div className="transfer-drawer-footer">
           <div className="transfer-budget-mint-card">
             <span className="mint-card-label">Budget après transfert :</span>
-            <span
-              className={`mint-card-value ${budgetAfterTransfer >= 0 ? "val-positive" : "val-negative"}`}
-            >
-              {budgetAfterTransfer >= 0 ? "+ " : ""}
-              {formatCompactEuro(budgetAfterTransfer)}
-            </span>
+            {/* Figma "Transferts": the label stands alone until a player is chosen. */}
+            {(soldPlayer || boughtPlayer) && (
+              <span
+                className={`mint-card-value ${budgetAfterTransfer >= 0 ? "val-positive" : "val-negative"}`}
+              >
+                {budgetAfterTransfer >= 0 ? "+ " : ""}
+                {formatCompactEuro(budgetAfterTransfer)}
+              </span>
+            )}
           </div>
 
           <form action={action} className="transfer-form-submit">

@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { HelpTip } from "@/components/team/help-tip";
 
 import { getJerseyImage } from "@/lib/jersey-map";
@@ -22,6 +25,15 @@ export function usesText(uses: number): string {
 
 /** Right-hand Captain panel (Figma "Captain"): starters with checkbox, club chip, usage counter and profile link. */
 export function CaptainPanel({ players, selectedId, onSelect, onOpenPlayer, disabled }: { players: CaptainCandidate[]; selectedId: string; onSelect: (id: string) => void; onOpenPlayer?: (id: string) => void; disabled?: boolean }) {
+  // Desktop (Figma "Captain"): tick a player, then confirm with Valider. Mobile (Figma "Team Captain") has no button:
+  // a tap saves straight away and the confirmation bar shows.
+  const [draftId, setDraftId] = useState(selectedId);
+  useEffect(() => setDraftId(selectedId), [selectedId]);
+  const pick = (id: string) => {
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 1099px)").matches) { onSelect(id); return; }
+    setDraftId(id);
+  };
+  const canValidate = !disabled && !!draftId && draftId !== selectedId;
   return (
     <aside className="tm-panel" aria-label="Capitaine">
       <header className="tm-panel-head">
@@ -33,14 +45,14 @@ export function CaptainPanel({ players, selectedId, onSelect, onOpenPlayer, disa
       </header>
       <ul className="tm-cap-list">
         {players.map((player) => {
-          const selected = player.id === selectedId;
+          const selected = player.id === draftId;
           const exhausted = player.captainUses >= CAPTAIN_MAX_USES;
           const title = exhausted
             ? "Ce joueur a déjà été capitaine 6 fois, ses primes ne seront plus doublées"
             : player.frozen ? "Équipe figée" : `Capitaine ${player.captainUses} fois`;
           return (
             <li key={player.id} className={`tm-cap-row${selected ? " is-selected" : ""}${player.frozen ? " is-frozen" : ""}`}>
-              <button type="button" className="tm-cap-pick" role="checkbox" aria-checked={selected} disabled={disabled || player.frozen} onClick={() => onSelect(player.id)} title={title}>
+              <button type="button" className="tm-cap-pick" role="checkbox" aria-checked={selected} disabled={disabled || player.frozen} onClick={() => pick(player.id)} title={title}>
                 <span className={`tm-check${selected ? " is-checked" : ""}`} aria-hidden="true">{selected && <svg width="9" height="9" viewBox="0 0 12 12"><path d="m2 6.5 3 3 5-6" fill="none" stroke="#fff" strokeWidth="2" /></svg>}</span>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={getJerseyImage(player.clubName)} alt="" />
@@ -60,6 +72,9 @@ export function CaptainPanel({ players, selectedId, onSelect, onOpenPlayer, disa
           );
         })}
       </ul>
+      <div className="tm-cap-foot">
+        <button type="button" className={`tm-cap-submit${canValidate ? " is-enabled" : ""}`} disabled={!canValidate} onClick={() => onSelect(draftId)}>Valider</button>
+      </div>
     </aside>
   );
 }
