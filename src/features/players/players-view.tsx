@@ -40,7 +40,7 @@ const money = (value: number) => (Math.abs(value) >= 1_000_000 ? M(value) : `${M
 const caret = <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg>;
 const arrow = <svg className="pl-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4.5 3 3 3-3 3" /></svg>;
 
-type Col = { key: string; label?: string; /** Mobile header label. */ short?: string; icon?: string; /** Header tooltip. */ title?: string; value: (row: PlayerTableRow) => string; sortable?: boolean };
+type Col = { key: string; label?: string; /** Mobile header label. */ short?: string; icon?: string; /** Header tooltip. */ title?: string; value: (row: PlayerTableRow) => string; /** Compact mobile value. */ mobile?: (row: PlayerTableRow) => string; sortable?: boolean };
 const num = (key: keyof PlayerTableRow) => (row: PlayerTableRow) => String(row[key]);
 /** "Effectifs" = number of squads owning the player (client, 28 Nov). */
 const squads = (row: PlayerTableRow) => `${row.holders}`;
@@ -53,13 +53,13 @@ const generalCols: Col[] = [
   { key: "lastMercato", label: "Dernier mercato", short: "Mercato", value: (r) => money(r.lastMercato), sortable: true },
 ];
 const performanceCols: Col[] = [
-  { key: "value", label: "Valeur", value: (r) => full(r.value), sortable: true },
+  { key: "value", label: "Valeur", value: (r) => full(r.value), mobile: (r) => M(r.value), sortable: true },
   { key: "matches", label: "Matchs", short: "J.", value: num("matches"), sortable: true },
   { key: "starters", label: "Titulaires", short: "Tit.", value: num("starters"), sortable: true },
   { key: "goals", icon: "ball", value: num("goals"), sortable: true },
   { key: "assists", icon: "boot", value: num("assists"), sortable: true },
   { key: "saves", icon: "net", title: "Arrêts", value: num("saves"), sortable: true },
-  { key: "cleanSheets", label: "CS", title: "Clean sheets", value: num("cleanSheets"), sortable: true },
+  { key: "cleanSheets", icon: "cs", title: "Clean sheets", value: num("cleanSheets"), sortable: true },
   { key: "ownGoals", icon: "redball", value: num("ownGoals"), sortable: true },
   { key: "penalties", icon: "rednet", value: num("penalties"), sortable: true },
   { key: "yellow", icon: "yellow", value: num("yellow"), sortable: true },
@@ -86,6 +86,7 @@ const views: [View, string][] = [["general", "Général"], ["performance", "Perf
 function HeadIcon({ name }: { name: string }) {
   if (name === "yellow") return <i className="pl-card pl-card--yellow" />;
   if (name === "red") return <i className="pl-card pl-card--red" />;
+  if (name === "cs") return <i className="pl-cs" aria-hidden="true">CS</i>;
   // eslint-disable-next-line @next/next/no-img-element
   return <img className="pl-icon" src={`/images/players/${name}.png`} alt="" />;
 }
@@ -240,9 +241,9 @@ export function PlayersView({ params, rows, total, clubs, seasonName, basePath =
             <span className="pl-c-rank">{(params.page - 1) * params.size + index + 1}</span>
             <Link href={href({ player: row.id })} className="pl-c-name" title={`Voir la fiche de ${row.name}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={getJerseyImage(row.clubName)} alt="" width={16} height={16} /><b>{clubCode(row.clubName)}</b>{row.name}
+              <img src={getJerseyImage(row.clubName)} alt="" width={16} height={16} /><b>{clubCode(row.clubName)}</b><span className="pl-nm">{row.name}</span>
             </Link>
-            {cols.map((col) => <span key={col.key} data-col={col.key} className="pl-c">{col.value(row)}</span>)}
+            {cols.map((col) => <span key={col.key} data-col={col.key} className="pl-c">{col.mobile ? <><span className="pl-l-long">{col.value(row)}</span><span className="pl-l-short">{col.mobile(row)}</span></> : col.value(row)}</span>)}
           </div>
         )) : <p className="pl-empty">Aucun joueur ne correspond à ces filtres.</p>}
         <footer className="pl-foot">

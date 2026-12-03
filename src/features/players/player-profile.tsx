@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { getJerseyTrimImage } from "@/lib/jersey-map";
+import { clubShortName } from "@/lib/names";
 import type { ActivityEvent, PlayerProfile } from "@/data/repositories/player-profile-repository";
 import { PrimeHistory } from "./prime-history";
 import { ValueChart } from "./value-chart";
@@ -88,7 +89,7 @@ export function PlayerProfileView({ profile, basePath = "/joueurs", query = {}, 
   const time = owned ? new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).format(new Date(owned.acquiredAt)).replace(":", "h") : "";
   return (
     <div className="pf">
-      <Breadcrumb clubId={profile.club.id} club={profile.club.short} player={profile.lastName} playerHref="#" backHref={`${basePath}${rest.size ? `?${rest}` : ""}`} />
+      <Breadcrumb clubId={profile.club.id} club={clubShortName(profile.club.name) || profile.club.short} player={profile.lastName} playerHref="#" backHref={`${basePath}${rest.size ? `?${rest}` : ""}`} />
 
       <header className="pf-banner" style={{ backgroundImage: "url(/images/player/banner.jpg)" }}>
         <Link href={clubHref} title={clubTip} aria-label={clubTip} className="pf-shirt-link">
@@ -177,7 +178,7 @@ const kindOf: Record<ActivityFilter, ActivityEvent["kind"] | null> = { tout: nul
 const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Paris" });
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
-export function PlayerActivityView({ player, filter, basePath = "/joueurs", query = {} }: { player: { id: string; firstName: string; lastName: string; clubId: string; clubShort: string; events: ActivityEvent[] }; filter: ActivityFilter; basePath?: string; query?: Record<string, string | undefined> }) {
+export function PlayerActivityView({ player, filter, basePath = "/joueurs", query = {} }: { player: { id: string; firstName: string; lastName: string; clubId: string; clubName?: string; clubShort: string; events: ActivityEvent[] }; filter: ActivityFilter; basePath?: string; query?: Record<string, string | undefined> }) {
   const events = player.events.filter((event) => !kindOf[filter] || event.kind === kindOf[filter]);
   const href = (next: ActivityFilter) => `${basePath}?${new URLSearchParams({ ...(Object.fromEntries(Object.entries(query).filter(([, v]) => v)) as Record<string, string>), player: player.id, detail: "activity", ...(next === "tout" ? {} : { filter: next }) })}`;
   const groups = new Map<string, ActivityEvent[]>();
@@ -185,7 +186,7 @@ export function PlayerActivityView({ player, filter, basePath = "/joueurs", quer
   const profileHref = `${basePath}?${new URLSearchParams({ ...(Object.fromEntries(Object.entries(query).filter(([, v]) => v)) as Record<string, string>), player: player.id })}`;
   return (
     <div className="pf pf--activity">
-      <Breadcrumb clubId={player.clubId} club={player.clubShort} player={player.lastName} detail playerHref={profileHref} backHref={`${basePath}${Object.keys(query).filter((k) => query[k] && !["variant"].includes(k)).length ? `?${new URLSearchParams(Object.entries(query).filter(([k, v]) => v && k !== "variant") as [string, string][])}` : ""}`} />
+      <Breadcrumb clubId={player.clubId} club={clubShortName(player.clubName ?? "") || player.clubShort} player={player.lastName} detail playerHref={profileHref} backHref={`${basePath}${Object.keys(query).filter((k) => query[k] && !["variant"].includes(k)).length ? `?${new URLSearchParams(Object.entries(query).filter(([k, v]) => v && k !== "variant") as [string, string][])}` : ""}`} />
       <nav className="pl-sub pf-tabs" aria-label="Type de mouvement">
         {tabs.map(([id, label]) => <Link key={id} href={href(id)} className={filter === id ? "is-active" : undefined}>{label}</Link>)}
       </nav>
