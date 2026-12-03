@@ -262,15 +262,37 @@
 
 /* B14 tooltips (PRD §26.1). Same white bubble as the panel help; each anchor keeps the bubble inside its clipping box. */
 /* Captain "3/6" counter: bubble to the left of the counter, vertically centred on the row (never clipped by the panel). */
-.tm-help--cap .tm-help-pop { top: 50%; left: auto; right: calc(100% + 8px); width: 200px; transform: translateY(-50%); }
-.tm-help--cap:hover .tm-help-pop, .tm-help--cap:focus .tm-help-pop, .tm-help--cap:focus-visible .tm-help-pop { transform: translateY(-50%); }
+/* v3b: the bubble opens below the counter, right-aligned, so it never covers the hovered row's jersey, name or club chip. */
+.tm-help--cap { position: relative; }
+.tm-help--cap .tm-help-pop { top: calc(100% + 6px); bottom: auto; left: auto; right: 0; width: 200px; transform: translateY(-4px); }
+.tm-help--cap:hover .tm-help-pop, .tm-help--cap:focus .tm-help-pop, .tm-help--cap:focus-visible .tm-help-pop { transform: none; }
+/* The last rows open upwards so the bubble stays inside the panel's clip. */
+.tm-cap-row:nth-last-child(-n+2) .tm-help--cap .tm-help-pop { top: auto; bottom: calc(100% + 6px); transform: translateY(4px); }
+.tm-cap-row:nth-last-child(-n+2) .tm-help--cap:hover .tm-help-pop, .tm-cap-row:nth-last-child(-n+2) .tm-help--cap:focus .tm-help-pop { transform: none; }
+/* v3b round 2 (desktop): any bubble inside the list hides a neighbouring row, so the bubble leaves the panel. It is anchored on
+   the row and opens to the panel's left (over the bench), vertically centred on the hovered row. The Captain panel and its list
+   no longer clip their overflow; the blue head keeps the panel's rounded top corners itself. */
+@media (min-width: 1100px) {
+  .tm-panel:has(> .tm-cap-list) { overflow: visible; }
+  .tm-panel:has(> .tm-cap-list) > .tm-panel-head { border-radius: var(--radius) var(--radius) 0 0; }
+  .tm-panel .tm-cap-list { overflow: visible; }
+  .tm-cap-row { position: relative; }
+  .tm-help--cap { position: static; }
+  .tm-help--cap .tm-help-pop,
+  .tm-cap-row:nth-last-child(-n+2) .tm-help--cap .tm-help-pop { top: 50%; bottom: auto; left: auto; right: calc(100% + 20px); width: 200px; transform: translate(4px, -50%); }
+  .tm-help--cap:hover .tm-help-pop, .tm-help--cap:focus .tm-help-pop, .tm-help--cap:focus-visible .tm-help-pop,
+  .tm-cap-row:nth-last-child(-n+2) .tm-help--cap:hover .tm-help-pop, .tm-cap-row:nth-last-child(-n+2) .tm-help--cap:focus .tm-help-pop { transform: translate(0, -50%); }
+}
 /* Transfer quota badge, at the right end of the panel head: bubble drops below, right-aligned, inside the 313px panel. */
 .tm-panel-head .tm-help--end { position: relative; }
 .tm-panel-head .tm-help--end .tm-help-pop { left: auto; right: 0; top: calc(100% + 10px); width: 240px; }
 .tm-panel > .tm-quota-note { margin: 12px 8px 0; font-size: 12px; line-height: 16px; }
 /* +/− pill on a pitch card: bubble above the pill, centred (the pitch clips its overflow, so it stays over the card). */
 .tm-help--pill { cursor: inherit; }
-.tm-help--pill .tm-help-pop { top: auto; bottom: calc(100% + 6px); left: 50%; width: 120px; padding: 6px 8px; text-align: center; transform: translate(-50%, 4px); }
+/* v3b: the bubble drops below the pill (under the card) so the card's name and value stay readable; the last row of the
+   pitch and bench opens above instead, where the pitch edge would clip it. */
+.tm-help--pill .tm-help-pop { top: calc(100% + 10px); bottom: auto; left: 50%; width: 120px; padding: 6px 8px; text-align: center; transform: translate(-50%, -4px); }
+.tm-row:last-child .tm-help--pill .tm-help-pop { top: auto; bottom: calc(100% + 6px); transform: translate(-50%, 4px); }
 .tm-help--pill:hover .tm-help-pop, .tm-help--pill:focus .tm-help-pop, .tm-help--pill:focus-visible .tm-help-pop { transform: translate(-50%, 0); }
 /* Frozen player on the transfer pitch (Figma "Hover player no transfert"): only the card fades, the bubble stays opaque. */
 /* Frozen-player bubble (Figma "Hover player no transfert": one line, ~372 px). It is anchored on the row, not the
@@ -287,3 +309,22 @@
 .transfer-slot-name.tm-name-link { color: var(--color-ink); }
 .tm-name-link:hover, .tm-name-link:focus-visible { color: var(--tm-blue); text-decoration: underline; }
 .tm-player-id .tm-name-link:hover, .tm-player-id .tm-name-link:focus-visible { color: inherit; }
+
+/* v3b transfer panel (Figma "Transferts"): nothing in the panel is clipped. The panel keeps its 780px frame height but grows
+   when the content is taller (pending Mercato orders), instead of scrolling step 3 under the footer. The footer is the bottom
+   of the panel itself (white, hairline on top), not a separate rounded card. */
+@media (min-width: 1100px) {
+  .tm-panel--form { height: auto; min-height: 780px; }
+  .tm-panel--form .transfer-drawer-body { overflow: visible; }
+  .tm-panel--form .transfer-drawer-footer { margin-top: auto; border-radius: 0; box-shadow: none; border-top: 1px solid #e6e9ef; }
+  .tm-panel:has(> .tm-cap-foot) { display: flex; flex-direction: column; }
+}
+/* Grey "Budget : 2,21 M€" strip right under the blue header. */
+.tm-panel-budget { flex-shrink: 0; padding: 8px var(--panel-pad-x); background: #e8e8e8; color: var(--color-ink); font-size: 14px; line-height: 18px; font-weight: 700; }
+.tm-panel-note { display: none; }
+
+/* v3b captain panel (Figma "Captain"): full-width Valider at the bottom, grey until a new captain is ticked. */
+.tm-cap-foot { margin-top: auto; padding: 16px var(--panel-pad-x); }
+.tm-cap-submit { width: 100%; height: 32px; border: 0; border-radius: var(--radius); background: #e8e8e8; color: #fff; font-family: inherit; font-size: 12px; font-weight: 700; cursor: not-allowed; }
+.tm-cap-submit.is-enabled { background: var(--tm-blue); cursor: pointer; }
+.tm-cap-submit.is-enabled:hover { background: var(--color-primary-hover); }
