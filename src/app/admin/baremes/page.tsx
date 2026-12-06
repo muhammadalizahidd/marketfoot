@@ -167,7 +167,7 @@ function PrimesTab({ s }: { s: RulesSettings }) {
       <div className="ad-grid-2" style={{ alignItems: "start" }}>
         <Card title="Primes positives" flush>
           <div className="ad-table-scroll"><table className="ad-table ad-primes">{head}<tbody>
-            <PrimeRow title="Titulaire" path="appearance" kind="PB" s={s} />
+            <PrimeRow title="Temps de jeu" path="appearance" kind="PB" s={s} />
             <PrimeRow title="But" path="goal" kind="PH" s={s} />
             <PrimeRow title="Pénalty réussi" path="penaltyScored" kind="PH" s={s} />
             <PrimeRow title="Passe décisive" path="assist" kind="PH" s={s} />
@@ -183,12 +183,12 @@ function PrimesTab({ s }: { s: RulesSettings }) {
             <PrimeRow title="Carton rouge" path="red" kind="PH" s={s} />
             <PrimeRow title="Pénalty raté" path="penaltyMissed" kind="PH" s={s} />
             <PrimeRow title="CSC" path="ownGoal" kind="PH" s={s} />
-            <PrimeRow title="Par but encaissé" path="conceded" kind="PB" s={s} />
+            <PrimeRow title="Par but encaissé" path="conceded" s={s} />
             <tr><td><span className="ad-prime-name">Match non joué</span></td><td colSpan={4}><div style={{ maxWidth: 200 }}><NumberField name="primes.notPlayed" defaultValue={euro(s.primes.notPlayed)} step="1000" hideLabel label="Match non joué" /></div></td></tr>
           </tbody></table></div>
         </Card>
       </div>
-      <p className="ad-muted">Bonus 3 buts : au moins 3 buts dans le match. Bonus 8 arrêts : au moins 8 arrêts dans le match. Les primes sans étiquette ne sont pas pondérées.</p>
+      <p className="ad-muted">Temps de jeu : versé à tout joueur qui joue, titulaire ou entré en jeu (90′ = 100 %, 68′ = 70 %, 42′ = 50 %, 15′ = 20 %). Match non joué : joueur de ta compo qui ne joue pas. Bonus 3 buts : au moins 3 buts dans le match. Bonus 8 arrêts : au moins 8 arrêts dans le match. Les primes sans étiquette ne sont pas pondérées.</p>
     </ActionForm>
   );
 }

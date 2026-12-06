@@ -1,7 +1,7 @@
 import "server-only";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { one } from "@/lib/supabase/relation";
-import { bonusCatalogue } from "@/lib/bonus-catalogue";
+import { bonusEntry } from "@/lib/bonus-catalogue";
 
 /** Ranking card on the profile: rank + change on one line, the metric value underneath; links to that standings tab. */
 export type RankCard = { label: string; metric: "general" | "primes" | "predictions" | "bench" | "speculation" | "honours"; rank: number | null; delta: number | null; value: number | null };
@@ -103,7 +103,7 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
   const { data: bonusPlays } = squad?.id ? await admin.from("bonus_plays").select("matchday_id,bonus_id,succeeded,bonus_amount").eq("squad_id", squad.id).in("matchday_id", [...dayById.keys()]) : { data: [] as { matchday_id: string; bonus_id: string; succeeded: boolean | null; bonus_amount: number | string | null }[] };
   const bonusByDay = new Map<number, BonusResult>();
   for (const play of bonusPlays ?? []) {
-    const entry = bonusCatalogue.find((b) => b.id === play.bonus_id); const d = dayById.get(play.matchday_id);
+    const entry = bonusEntry(play.bonus_id); const d = dayById.get(play.matchday_id);
     if (entry && d !== undefined) bonusByDay.set(d, { id: entry.id, title: entry.title, image: entry.image, text: entry.text, succeeded: play.succeeded, amount: play.bonus_amount === null ? null : Number(play.bonus_amount) });
   }
 

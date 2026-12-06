@@ -55,8 +55,9 @@
 .tm-card-name { max-width: 94px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 16px; }
 .tm-card-value { font-size: 12px; line-height: 16px; font-weight: 700; }
 .tm-pill { margin-top: 0; height: 17px; min-width: 24px; box-sizing: border-box; padding: 0 6px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 700; color: #fff; background: #9aa3b2; }
-.tm-pill.is-up { background: var(--tm-up); }
-.tm-pill.is-down { background: var(--tm-down); }
+/* White text on the coloured pill: wins over the generic `.is-up` / `.is-down` text colours in profile.css. */
+.tm-pill.is-up { background: var(--tm-up); color: #fff; }
+.tm-pill.is-down { background: var(--tm-down); color: #fff; }
 .tm-pill--owners { background: #e8e8e8; color: var(--color-ink); }
 .tm-pill-sep { margin: 0 3px; opacity: 0.5; }
 .tm-slot.is-selected .tm-card { outline: 3px solid var(--tm-blue); }

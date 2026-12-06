@@ -125,7 +125,7 @@ export async function publishMatchday(_: AdminActionState, form: FormData): Prom
   return { error: day.status === "settled" ? "Cette journée est déjà publiée et réglée." : "La journée doit être clôturée (Mercato terminé) avant le règlement." };
 }
 
-const statFields = ["goals", "assists", "penalties_scored", "own_goals", "penalties_missed", "yellow_cards", "red_cards", "saves", "stoppage_time_goals"] as const;
+const statFields = ["goals", "assists", "penalties_scored", "own_goals", "penalties_missed", "yellow_cards", "red_cards", "saves"] as const; // stoppage_time_goals left with Fergie Time (stored values are kept)
 
 /**
  * Saves a whole match sheet. Row fields: `s.<playerId>.started|minutes|<stat>`. `intent` is "draft" or "validate".
@@ -142,7 +142,7 @@ export async function saveMatchSheet(_: AdminActionState, form: FormData): Promi
   if (day?.status === "settled") return { error: "Journée déjà réglée : annulez le règlement (correction historique) avant de modifier la feuille." };
   const rows = new Map<string, Record<string, string>>();
   for (const [key, value] of form.entries()) {
-    const m = /^s\.([0-9a-f-]{36})\.(started|minutes|goals|assists|penalties_scored|own_goals|penalties_missed|yellow_cards|red_cards|saves|stoppage_time_goals)$/.exec(key);
+    const m = /^s\.([0-9a-f-]{36})\.(started|minutes|goals|assists|penalties_scored|own_goals|penalties_missed|yellow_cards|red_cards|saves)$/.exec(key);
     if (m && typeof value === "string") rows.set(m[1], { ...(rows.get(m[1]) ?? {}), [m[2]]: value });
   }
   const records = [];

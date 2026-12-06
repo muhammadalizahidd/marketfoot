@@ -9,3 +9,9 @@ premium-audit.json
 .codex-npm-cache/
 .figma-cache/
 .next-qa
+
+# player import backups (DB snapshots)
+backups/
+
+# extra dev build folders (NEXT_DIST_DIR)
+.next-*/

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;background:#FCFAFA;font-family:"DM Sans",sans-serif;color:#090909}
+.hd{margin:24px 16px 0;height:102px;border-radius:8px;display:flex;align-items:center;padding:0 40px;color:#fff;
+ background:repeating-linear-gradient(90deg,#0b5fff 0 60px,#054ac3 60px 115px,#0b5fff 115px 120px)}
+.logo{font-size:40px;font-weight:800;letter-spacing:.5px}
+.nav{display:flex;gap:44px;margin-left:110px;font-weight:700;font-size:18px;text-transform:uppercase}
+.cd{margin-left:auto;text-align:right;font-size:12px;opacity:.95}.cd b{font-size:13px}
+.hof{margin-left:24px;background:#ffc400;color:#090909;font-weight:800;padding:12px 18px;border-radius:8px;text-transform:uppercase}
+.main{display:grid;grid-template-columns:420px 1fr;gap:24px;padding:28px 16px 0}
+h1{font-size:54px;line-height:1.02;font-weight:800;letter-spacing:-1px}
+h1 span{color:#0b5fff}
+.lead{margin-top:16px;font-size:17px;line-height:1.5;color:#3b4250}
+.card{margin-top:24px;background:#fff;border:1px solid #e3e6ee;border-radius:8px;padding:20px}
+.card label{display:block;font-size:12px;color:#687182;margin:10px 0 4px}
+.in{height:40px;border:1px solid #e3e6ee;border-radius:8px}
+.btn{margin-top:16px;height:44px;border-radius:8px;background:#0b5fff;color:#fff;font-weight:700;display:grid;place-items:center}
+.g{margin-top:8px;height:44px;border-radius:8px;border:1px solid #e3e6ee;display:grid;place-items:center;font-weight:500;font-size:14px}
+.pitch{position:relative;height:720px;border-radius:8px;background:#00a936;overflow:hidden;
+ background-image:repeating-linear-gradient(0deg,#00a936 0 72px,#009c32 72px 144px)}
+.pitch:before{content:"";position:absolute;inset:22px;border:2px solid rgba(255,255,255,.6);border-radius:2px}
+.pitch:after{content:"";position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px;border:2px solid rgba(255,255,255,.6);border-radius:50%}
+.p{position:absolute;width:112px;text-align:center;z-index:2}
+.j{width:44px;height:44px;margin:0 auto -6px;border-radius:10px 10px 4px 4px;background:var(--c);box-shadow:inset 0 -6px 0 rgba(0,0,0,.12)}
+.n{background:#fff;border-radius:8px;padding:8px 4px;font-size:13px;font-weight:700}
+.v{font-size:12px;font-weight:700;margin-top:2px}
+.up{color:#00a936}.dn{color:#ff2b2b}
+.tag{position:absolute;right:20px;top:18px;z-index:3;background:#fff;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:700}
+.tag small{display:block;color:#687182;font-weight:400}
+</style></head><body>
+<div class="hd"><div class="logo">MarketFoot</div>
+<div class="nav"><span>Le jeu</span><span>Ligue 1</span><span>Classements</span></div>
+<div class="cd">Prochain match dans <b>02 h 27 min</b><br>Troyes – Lyon · J13</div><div class="hof">♛ Hall of Fame</div></div>
+<div class="main">
+<div><h1>Votre équipe<br>de Ligue 1 a une<br><span>valeur de marché.</span></h1>
+<p class="lead">Recrutez 19 vrais joueurs avec 100 M€ virtuels. Chaque match réel fait monter ou baisser leur valeur. Gratuit, sans argent réel.</p>
+<div class="card"><b>Créer mon équipe</b><label>Pseudo</label><div class="in"></div><label>Adresse e-mail</label><div class="in"></div><label>Mot de passe</label><div class="in"></div>
+<div class="btn">Créer mon compte</div><div class="g">Continuer avec Google</div></div></div>
+<div class="pitch"><div class="tag">Exemple d'équipe · valeurs réelles<small>Valeur effectif 168,4 M€</small></div>
+<div class="p" style="left:14%;top:12%;--c:#1d3b8f"><div class="j"></div><div class="n">O. Dembélé<div class="v up">18,862 M€ ▲</div></div></div>
+<div class="p" style="left:44%;top:9%;--c:#d71920"><div class="j"></div><div class="n">K. Kvaratskhelia<div class="v up">16,638 M€ ▲</div></div></div>
+<div class="p" style="left:74%;top:12%;--c:#ffd200"><div class="j"></div><div class="n">F. Thauvin<div class="v up">16,076 M€ ▲</div></div></div>
+<div class="p" style="left:20%;top:38%;--c:#1d3b8f"><div class="j"></div><div class="n">V. Ferreira<div class="v up">17,182 M€ ▲</div></div></div>
+<div class="p" style="left:44%;top:41%;--c:#5b2d8e"><div class="j"></div><div class="n">C. Tolisso<div class="v up">14,579 M€ ▲</div></div></div>
+<div class="p" style="left:68%;top:38%;--c:#c8102e"><div class="j"></div><div class="n">E. Lepaul<div class="v dn">16,123 M€ ▼</div></div></div>
+<div class="p" style="left:8%;top:64%;--c:#1d3b8f"><div class="j"></div><div class="n">A. Hakimi<div class="v dn">9,785 M€ ▼</div></div></div>
+<div class="p" style="left:31%;top:66%;--c:#1d3b8f"><div class="j"></div><div class="n">N. Mendes<div class="v dn">12,322 M€ ▼</div></div></div>
+<div class="p" style="left:56%;top:66%;--c:#c8102e"><div class="j"></div><div class="n">J-C. Todibo<div class="v up">9,360 M€ ▲</div></div></div>
+<div class="p" style="left:79%;top:64%;--c:#1d3b8f"><div class="j"></div><div class="n">Marquinhos<div class="v dn">7,680 M€ ▼</div></div></div>
+<div class="p" style="left:44%;top:84%;--c:#1d3b8f"><div class="j"></div><div class="n">L. Chevalier<div class="v up">10,160 M€ ▲</div></div></div>
+</div></div></body></html>

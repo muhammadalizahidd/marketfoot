@@ -34,11 +34,14 @@
   .league-page .lf-bar { display: none; }
   .league-page .position-tabs { display: flex; width: 100%; margin: 0 0 12px; border-radius: 10px; overflow: hidden; }
   .league-page .position-tabs a { min-width: 0; flex: 1 1 0; padding: 10px 4px; font-size: 14px; }
-  .league-page .table-wrap { margin-top: 0; border-radius: 10px; overflow-x: auto; }
-  .league-page .table-wrap table { min-width: 0; }
-  .league-page th, .league-page td { padding: 10px 4px; font-size: 14px; }
-  .league-page th { font-size: 11px; letter-spacing: 0; }
-  .league-page th:first-child, .league-page td:first-child { padding-left: 10px; }
+  .league-page .l1-table { margin-top: 0; border-radius: 10px; overflow-x: auto; }
+  .league-page .l1-table table { min-width: 0; table-layout: auto; }
+  .league-page .l1-move { display: none; }
+  .league-page .l1-table th a { font-size: 11px; }
+  .league-page .l1-table th a svg { display: none; }
+  .league-page th, .league-page td, .league-page .l1-table th, .league-page .l1-table td { height: auto; padding: 10px 4px; font-size: 14px; }
+  .league-page th, .league-page .l1-table th { font-size: 11px; letter-spacing: 0; }
+  .league-page th:first-child, .league-page td:first-child, .league-page .l1-table th:first-child, .league-page .l1-table td:first-child { padding-left: 10px; }
   .league-page--ranking th:nth-child(8), .league-page--ranking td:nth-child(8), .league-page--ranking th:nth-child(9), .league-page--ranking td:nth-child(9) { display: none; } /* Pour / Contre */
   .league-page .team-form { gap: 2px; }
   .league-page .team-form span { min-width: 18px; height: 18px; font-size: 10px; }
