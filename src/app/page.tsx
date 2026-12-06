@@ -6,9 +6,12 @@ import { PublicHeader } from "@/components/layout/public-header";
 import { PitchMarkings } from "@/components/team/pitch";
 import { getLandingData, type LandingPlayer } from "@/data/repositories/landing-repository";
 import { AuthForm } from "@/features/auth/auth-form";
+import { bonusCatalogue } from "@/lib/bonus-catalogue";
 import { getJerseyImage } from "@/lib/jersey-map";
 import { clubShortName } from "@/lib/names";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { marketfootRulesConfig } from "@/rules/config";
+import { defaultRulesSettings } from "@/rules/settings";
 
 import "./landing.css";
 
@@ -18,8 +21,25 @@ export const metadata: Metadata = {
 };
 
 const mEuro = (v: number, digits = 3) => `${(v / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits })} M€`;
+const kEuro = (v: number) => `${Math.round(v / 1_000).toLocaleString("fr-FR")} k€`;
 const kickoffShort = (iso: string) => new Intl.DateTimeFormat("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).format(new Date(iso)).replace(".", "").toUpperCase();
 const POSITION: Record<LandingPlayer["position"], string> = { GK: "G", DF: "D", MF: "M", FW: "A" };
+const BONUS_SHORT: Record<string, string> = {
+  "football-champagne": "Au moins 4 buts de vos titulaires",
+  "caviar-en-stock": "Au moins 3 passes décisives",
+  "la-chatte-a-dede": "Un titulaire marque sur pénalty",
+  "here-we-go": "Une recrue du dernier mercato marque",
+};
+const FEATURED_BONUSES = bonusCatalogue.slice(0, 4).map((b) => ({ ...b, short: BONUS_SHORT[b.id] ?? b.text }));
+const { primes, bonus: bonusRules, captain: captainRules } = defaultRulesSettings;
+const { squad: squadRules, freeze: freezeRules, market: marketRules } = marketfootRulesConfig;
+
+const MARKET_DRIVERS = [
+  { icon: "/images/admin/events/goal.png", label: "But inscrit", value: `+${kEuro(primes.goal.FW)} à +${kEuro(primes.goal.GK)}` },
+  { icon: "/images/admin/events/assist.png", label: "Passe décisive", value: `+${kEuro(primes.assist.FW)} à +${kEuro(primes.assist.GK)}` },
+  { icon: "/images/admin/events/saves.png", label: "Clean sheet & arrêts", value: `+${kEuro(primes.cleanSheet.GK)} · +${kEuro(primes.save.GK)} / arrêt` },
+  { icon: "/images/admin/events/red.png", label: "Cartons & malus", value: `${kEuro(primes.notPlayed)} à ${kEuro(primes.yellow.DF)}` },
+];
 
 const STEPS = [
   { title: "Recruter", when: "Une fois", text: "Choisissez 19 joueurs réels (3 G, 6 D, 5 M, 5 A) avec 100 M€ virtuels, 4 par club au maximum." },
@@ -92,9 +112,63 @@ export default async function HomePage() {
             <p className="lp-lead">Recrutez 19 vrais joueurs avec {mEuro(data.initialBudget, 0)} virtuels. Les vrais matchs et les achats de tous les managers font monter ou baisser leur prix. Gratuit, sans argent réel.</p>
           </div>
 
-          {/* Sign-in card: its own column at the top of the hero so it is fully visible in the first viewport. */}
+          {/* Right column spans full hero height: auth card + app-style matchday & bonus panel below it. */}
           <div id="inscription" className="lp-auth">
             <AuthForm initialMode="signin" headingLevel="h2" />
+
+            <aside className="lp-auth-panel" aria-label="Aperçu tactique et règles clés">
+              <div className="lp-panel-head">
+                <strong>Préparez votre journée</strong>
+                <span className="tm-badge">{data.matchday ? `J${data.matchday} · ` : ""}{mEuro(data.initialBudget, 0)}</span>
+              </div>
+              <div className="lp-panel-body">
+                {data.nextMatch && (
+                  <div className="lp-next-match">
+                    <div className="lp-next-clubs">
+                      <span>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={getJerseyImage(data.nextMatch.home)} alt="" width={20} height={20} />
+                        <b>{clubShortName(data.nextMatch.home)}</b>
+                      </span>
+                      <i>–</i>
+                      <span>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={getJerseyImage(data.nextMatch.away)} alt="" width={20} height={20} />
+                        <b>{clubShortName(data.nextMatch.away)}</b>
+                      </span>
+                    </div>
+                    <small>Coup d’envoi {kickoffShort(data.nextMatch.kickoffAt)} · gel {freezeRules.hoursBeforeKickoff} h avant</small>
+                  </div>
+                )}
+
+                <ul className="lp-facts">
+                  <li><b>{squadRules.size} joueurs</b><span>{squadRules.maxPlayersPerClub} max par club</span></li>
+                  <li><b>Capitaine ×{captainRules.multiplier}</b><span>Primes doublées</span></li>
+                  <li><b>Pronostics</b><span>Grille 1 / N / 2</span></li>
+                </ul>
+
+                <div className="lp-bonus-box">
+                  <div className="lp-bonus-head">
+                    <b>{bonusCatalogue.length} bonus tactiques</b>
+                    <span>+{bonusRules.gainPct} % sur les primes</span>
+                  </div>
+                  <ul className="lp-bonus-grid">
+                    {FEATURED_BONUSES.map((b) => (
+                      <li key={b.id}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={`/images/bonus/${b.image}.png`} alt="" width={40} height={40} />
+                        <span>
+                          <b>{b.title}</b>
+                          <small>{b.short}</small>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <p className="lp-panel-foot">Gratuit et récréatif · aucun argent réel · classement par richesse totale</p>
+              </div>
+            </aside>
           </div>
 
           <figure className="lp-squad">
@@ -128,9 +202,16 @@ export default async function HomePage() {
         </section>
 
         <section id="le-jeu" className="lp-section" aria-labelledby="lp-loop-title">
-          <div className="lp-section-head">
-            <h2 id="lp-loop-title">Une saison, 34 journées, le même rythme</h2>
-            <p>Chaque journée de Ligue 1 se joue en cinq temps, du recrutement au classement.</p>
+          <div className="lp-section-head lp-section-head--split">
+            <div>
+              <h2 id="lp-loop-title">Une saison, 34 journées, le même rythme</h2>
+              <p>Chaque journée de Ligue 1 se joue en cinq temps, du recrutement au classement.</p>
+            </div>
+            <ul className="lp-section-pills" aria-label="Repères de la saison">
+              <li><b>{data.standings.length || 18}</b><span>clubs de Ligue 1</span></li>
+              <li><b>{squadRules.size}</b><span>joueurs / effectif</span></li>
+              <li><b>+{bonusRules.gainPct} %</b><span>par bonus réussi</span></li>
+            </ul>
           </div>
           <ol className="lp-loop">
             {STEPS.map((step, i) => (
@@ -145,9 +226,25 @@ export default async function HomePage() {
         </section>
 
         <section id="marche" className="lp-section lp-market" aria-labelledby="lp-market-title">
-          <div className="lp-section-head">
-            <h2 id="lp-market-title">Un marché de {data.playerCount} joueurs réels</h2>
-            <p>Les primes et malus des vrais matchs, puis les achats et ventes de tous les managers, fixent le prix de chaque joueur. Achetez avant la hausse, vendez avant la baisse.</p>
+          <div className="lp-market-copy">
+            <div className="lp-section-head">
+              <h2 id="lp-market-title">Un marché de {data.playerCount} joueurs réels</h2>
+              <p>Les primes et malus des vrais matchs, puis les achats et ventes de tous les managers, fixent le prix de chaque joueur. Achetez avant la hausse, vendez avant la baisse.</p>
+            </div>
+            <div className="lp-drivers">
+              <p className="lp-drivers-title">Ce qui fait bouger primes et valeurs</p>
+              <ul>
+                {MARKET_DRIVERS.map((d) => (
+                  <li key={d.label}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={d.icon} alt="" width={20} height={20} />
+                    <span>{d.label}</span>
+                    <b>{d.value}</b>
+                  </li>
+                ))}
+              </ul>
+              <p className="lp-drivers-foot">Plancher de cote : {mEuro(marketRules.valueFloor, 1)} · Jusqu’à {marketfootRulesConfig.transfers.quotaPerMatchday} transferts gratuits par journée.</p>
+            </div>
             <Link href="/connexion?mode=inscription" className="lp-button">Commencer mon recrutement</Link>
           </div>
           <div className="lp-table">
@@ -204,7 +301,13 @@ export default async function HomePage() {
           </div>
 
           <div className="lp-podium-card">
-            <p className="lp-table-title">Les meilleurs managers</p>
+            <div className="lp-podium-head">
+              <div>
+                <p className="lp-table-title">Les meilleurs managers</p>
+                <p className="lp-podium-sub">Top 3 du classement général · richesse totale</p>
+              </div>
+              <span className="lp-podium-badge">Hall of Fame</span>
+            </div>
             {data.managers.length ? (
               <ol className="lp-podium">
                 {[data.managers[1], data.managers[0], data.managers[2]].filter(Boolean).map((m) => (
@@ -215,12 +318,19 @@ export default async function HomePage() {
                     </span>
                     <span className="lp-podium-name">{m.username}</span>
                     <span className="lp-podium-wealth">{mEuro(m.wealth, 2)}</span>
-                    <span className="lp-podium-block"><span className="sr-only">Rang </span>{m.rank}</span>
+                    <span className="lp-podium-block">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/images/trophies/overall-${m.rank}.png`} alt="" width={28} height={28} className="lp-podium-trophy" />
+                      <span><span className="sr-only">Rang </span>{m.rank}</span>
+                    </span>
                   </li>
                 ))}
               </ol>
             ) : <p className="lp-empty">Le classement des managers apparaît après la première journée réglée.</p>}
-            <p className="lp-podium-note">Classés par richesse totale : valeur de l’effectif + budget + compte bloqué.</p>
+            <div className="lp-podium-note">
+              <span>Richesse = effectif + budget + compte bloqué</span>
+              <Link href="/connexion?mode=inscription">Viser le classement →</Link>
+            </div>
           </div>
         </section>
 
