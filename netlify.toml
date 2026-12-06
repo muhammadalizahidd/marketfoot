@@ -1,3 +1,9 @@
 [build]
   command = "npm run build"
   publish = ".next"
+
+[build.environment]
+  # These values are public by design: NEXT_PUBLIC_* vars are inlined into the
+  # browser bundle by Next.js, and APP_URL is the public site origin.
+  # Real secrets (SUPABASE_SERVICE_ROLE_KEY, DATABASE_URL) are still scanned.
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,APP_URL"
