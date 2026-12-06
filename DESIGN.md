@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: "MARKETFOOT"
-description: "A French-first football management and virtual trading product with a focused, high-contrast matchday feel."
+description: "A French-first football management and virtual trading product with a focused, high-contrast matchday feel"
 colors:
   canvas: "#05070B"
   surface: "#FFFFFF"
