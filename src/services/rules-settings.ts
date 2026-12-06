@@ -11,9 +11,10 @@ const TTL_MS = 15_000;
 /**
  * Loads the active Barèmes and installs them for the rule functions. Call it at the start of every server flow that
  * computes money (settlement, transfers, Mercato, onboarding). Falls back to the PRD reference values when none exist.
+ * `fresh` skips the per-process cache (another server instance may have saved new Barèmes within the TTL).
  */
-export async function ensureRulesSettings(): Promise<{ version: number; settings: RulesSettings }> {
-  if (cache && Date.now() - cache.at < TTL_MS) { setRulesSettings(cache.settings); return cache; }
+export async function ensureRulesSettings(options: { fresh?: boolean } = {}): Promise<{ version: number; settings: RulesSettings }> {
+  if (!options.fresh && cache && Date.now() - cache.at < TTL_MS) { setRulesSettings(cache.settings); return cache; }
   const { data } = await createSupabaseAdminClient().from("rules_settings").select("version,settings").eq("is_active", true).maybeSingle();
   const settings = data ? mergeWithDefaults(data.settings) : defaultRulesSettings;
   cache = { at: Date.now(), version: data?.version ?? 0, settings };

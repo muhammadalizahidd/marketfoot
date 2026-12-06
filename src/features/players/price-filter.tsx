@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 /** Min / max price (typed in M€). Applies itself shortly after typing stops: no "Appliquer" button. */
-export function PriceFilter({ min, max }: { min?: number; max?: number }) {
+export function PriceFilter({ min, max, openKey = "prix" }: { min?: number; max?: number; /** Value of `open` kept in the URL while typing ("filtres" = the mobile filter sheet). */ openKey?: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -18,7 +18,7 @@ export function PriceFilter({ min, max }: { min?: number; max?: number }) {
       const next = new URLSearchParams(search.toString());
       for (const [key, value] of [["min", low], ["max", high]] as const) { if (value.trim() && Number(value) >= 0) next.set(key, value.trim()); else next.delete(key); }
       next.delete("page");
-      next.set("open", "prix");
+      next.set("open", openKey);
       router.replace(`${pathname}?${next.toString()}`, { scroll: false });
     }, 450);
     return () => clearTimeout(timer);

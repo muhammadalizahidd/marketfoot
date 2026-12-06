@@ -2,7 +2,7 @@
 import { useRef, useState, useTransition } from "react";
 import { saveLineup, type LineupActionState } from "./actions";
 import { Bench, DisplayModeSwitch, Pitch, PlayerCard, type DisplayMode, type PitchPlayer } from "@/components/team/pitch";
-import { TeamTabs } from "@/components/team/team-tabs";
+import { SheetBackdrop, TeamTabs } from "@/components/team/team-tabs";
 import { BonusPanel, type BonusState } from "@/components/team/bonus-panel";
 import { CaptainPanel } from "@/components/team/captain-panel";
 import { PlayerPanel } from "@/components/team/player-panel";
@@ -139,9 +139,9 @@ export function LineupManager({
   });
 
   return (
-    <div className={`tm-workspace${openPlayer?" tm-workspace--with-player":""}`}>
+    <div className={`tm-workspace tm-workspace--${activeTab==="capitaine"?"capitaine":activeTab==="bonus"?"bonus":"composition"}${activeTab==="capitaine"||activeTab==="bonus"?" tm-workspace--sheet":""}${openPlayer?" tm-workspace--with-player":""}`}>
       <div className="tm-main">
-        <TeamTabs active={activeTab==="capitaine"?"capitaine":"composition"}/>
+        <TeamTabs active={activeTab==="capitaine"?"capitaine":activeTab==="bonus"?"bonus":"composition"}/>
 
         <form onSubmit={(event)=>{event.preventDefault();persistLineup(new Set(starters),captainId);}} noValidate id="lineup-form">
           <input type="hidden" name="lineup" value={JSON.stringify({ starterIds: [...starters], captainId, matchdayId })}/>
@@ -174,6 +174,7 @@ export function LineupManager({
 
       </div>
 
+      {(activeTab==="capitaine"||activeTab==="bonus")&&<SheetBackdrop/>}
       <div className="tm-aside">
         {openPlayer&&<PlayerPanel player={{id:openPlayer.id,name:openPlayer.name,clubName:openPlayer.clubName,clubId:openPlayer.clubId,position:openPlayer.position,value:openPlayer.value,acquiredValue:openPlayer.acquiredValue,owners:openPlayer.owners,starters:openPlayer.starters}} onClose={()=>setOpenPlayerId(null)}/>}
         {activeTab === "capitaine" ? (

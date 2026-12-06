@@ -213,3 +213,14 @@ Implemented on branch `admin-feedback-nov29`, one commit per phase: 1–3 `6940e
 **Not clicked through:** the trophy image upload. The headless screenshots cannot attach a file, and the first upload creates the first stored Barèmes version.
 
 **Known limitation:** the player-profile per-match prime list recomputes past matches with the current barème. Settled totals (stored) do not change.
+
+## Client answers (6 Dec 2026) and what changed
+
+| # | Client answer | Status before | Change |
+|---|---|---|---|
+| 1 | "Erreur" means a data-entry slip, from inattention or something forgotten. | Only flagged when total goals ≠ score. | `src/features/admin/sheet-issues.ts` checks each team: goals vs score (own goals count for the opponent), 11 starters, a starting goalkeeper, assists ≤ goals, penalties ≤ goals, no action with 0 minutes, no starter without minutes, no team left empty. The Saisie button's tooltip and a banner on the sheet list the slips. |
+| 2 | New list of 8 bonuses: Football champagne, Caviar en stock, La chatte à Dédé, Here we go, Sorti du frigo, Prime time, Draps propres, Le Cholismo. | 6 old bonuses (Le Turpin, Clean Sheets, Fergie Time…). | Catalogue, rules (`isBonusSuccessful`), settings and settlement inputs updated. Migration 043 widens `bonus_plays` ids; retired ids stay valid for history. Fergie Time is gone, so the stopwatch column left the match sheet (stored values kept). "Prime time" = Sunday kick-off at 19:00 or later, Paris time. "Here we go" = bought in the squad's executed orders of the latest completed Mercato up to that matchday. |
+| 3 | A squad pushed above 4 players of a club by real transfers keeps them, can't add another from that club, and must drop to 3 before buying one. | SQL and the transfer screen were right; the direct-transfer server action refused every transfer when any club was above 4. | `validateReplacementClubLimit` now counts only the bought player's club. |
+| 4 | Weighting examples (Godts +108 000, Dembélé +321 000, Alexsandro −72 000). | Godts and Dembélé matched; Alexsandro gave −64 000 because goals conceded were PB-weighted. | Goals conceded are no longer weighted. All three examples are tests. |
+| 5 | No starter / substitute prime: one playing-time prime with PB. | Already one prime for everybody, labelled "Titulaire". | Renamed "Temps de jeu" (Barèmes, breakdowns); 90′/68′/42′/15′ examples are tests. |
+| 6 | "Non joué" stays at −200 k€. | Default 0. | Default −200 000 € (no stored Barèmes row, so it is live). |

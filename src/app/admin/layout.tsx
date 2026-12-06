@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { AdminNavigation } from "@/features/admin/admin-navigation";
 import { FlashHost } from "@/components/admin/flash";
 import "./admin.css";
+import "./admin-mobile.css";
 
 export default async function AdminLayout({ children }: Readonly<{ children: ReactNode }>) {
   await requireAdmin();

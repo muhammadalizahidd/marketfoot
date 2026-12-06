@@ -26,3 +26,133 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--color-focus);ou
 /* Glass table headings: translucent + blurred, sticky so rows scroll beneath them (no drop shadow). */
 .pl-head, .cp-head, .pf-mhead, .gp-hhead, .gp-shead, .pl-sub { background: rgba(244, 244, 244, 0.72); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.6); }
 .pl-head, .cp-head { position: sticky; top: 0; z-index: 2; }
+
+/* Public match page (B2, Figma "Ligue 1 - Results page" 1:20558): score header, both line-ups, events and primes. */
+.lm { font-family: var(--mf-font); box-shadow: 0 2px 14px rgba(18, 18, 18, 0.07); }
+.lm > .lm-head { position: relative; padding: 22px 16px 37px; }
+.lm > .lm-head time { display: block; color: var(--color-ink); font-size: 10px; line-height: 13px; }
+.lm.match-detail h1 { margin-top: 6px; gap: 24px; font-size: 20px; font-weight: 400; }
+.lm.match-detail h1 strong { font-weight: 700; }
+.lm-club { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.lm-club.is-away { flex-direction: row-reverse; }
+.lm-club:hover span { color: var(--mf-blue); }
+.lm-club img { width: 24px; height: 24px; object-fit: contain; }
+.lm-tabs { display: none; }
+.lm-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding-bottom: 12px; }
+.lm-team { min-width: 0; }
+.lm-group { display: flex; align-items: center; justify-content: space-between; height: 18px; margin: 0; padding: 0 8px; background: #eeeeee; color: var(--color-ink); font-size: 8px; font-weight: 400; }
+.lm-list + .lm-group, .lm-empty + .lm-group, .lm-out { margin-top: 12px; }
+.lm-out summary { cursor: pointer; list-style: none; }
+.lm-out summary::-webkit-details-marker { display: none; }
+.lm-out summary svg { color: var(--mf-blue); transition: transform .15s; }
+.lm-out[open] summary svg { transform: rotate(180deg); }
+.lm-list { margin: 0; padding: 0; list-style: none; }
+/* Figma columns (452 px team): badge 16, name 18 px after it, minutes at +162, icons at +202, prime right. */
+.lm-row { display: grid; grid-template-columns: 16px minmax(0, 138px) 40px minmax(0, 1fr) auto; align-items: center; gap: 0; height: 24px; padding: 0 8px; font-size: 10px; }
+.lm-row:hover { background: #e8f0ff; }
+.lm-row .cp-pos { width: 16px; height: 16px; border-radius: 4px; font-size: 11px; }
+.lm-name { padding-left: 18px; overflow: hidden; color: var(--color-ink); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.lm-name:hover { color: var(--mf-blue); }
+.lm-min { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.lm-icons { gap: 6px; min-width: 0; overflow: hidden; }
+.lm-count { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.lm-icons .pf-card--yellow { border: 0; } /* Figma: flat yellow card, no outline */
+.lm-icons .lm-glove { width: 12px; height: 12px; color: var(--color-ink); }
+.lm-prime { justify-self: end; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; font-weight: 600; white-space: nowrap; }
+.lm-prime.is-up { color: #10c64a; } .lm-prime.is-down { color: #ff2b2b; }
+.lm-row:hover .lm-prime.is-up { border-color: #10c64a; background: #f0fff4; }
+.lm-row:hover .lm-prime.is-down { border-color: #ff2b2b; background: #fff3f3; }
+.lm-empty { margin: 0; padding: 6px 8px; color: var(--color-muted); font-size: 10px; }
+.lm > .lm-none { padding: 16px; }
+
+/* Ligue 1 fixture strip (Figma "Ligue 1 - Results page" / "Ranking"): jersey + club name + bold score per line. */
+.fixture-card > span { justify-content: flex-start; align-items: center; }
+.fixture-card > span > i { font-style: normal; }
+.fixture-card > span > b { margin-left: auto; }
+.fixture-card > span > img { flex: none; object-fit: contain; }
+.fixture-card .fx-code { display: none; }
+
+/* Results view: "Voir le classement" on the left, season dropdown + matchday stepper on the right, above the card. */
+.lf-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 922px; height: 30px; margin-bottom: 17px; font-family: var(--mf-font); }
+.lf-back { color: var(--mf-blue); font-size: 10px; text-decoration: none; }
+.lf-back:hover { text-decoration: underline; }
+.lf-controls { display: flex; gap: 8px; height: 100%; }
+.lf-season { position: relative; }
+.lf-season summary, .lf-day { display: flex; align-items: center; box-sizing: border-box; height: 30px; padding: 0 10px; border: 1px solid var(--mf-line); border-radius: var(--radius); background: var(--color-surface); color: var(--color-muted); font-size: 10px; white-space: nowrap; }
+.lf-season summary { gap: 8px; cursor: pointer; list-style: none; }
+.lf-season summary::-webkit-details-marker { display: none; }
+.lf-season summary svg { color: var(--mf-blue); }
+.lf-season summary:hover, .lf-day a:hover { color: var(--mf-blue); }
+.lf-season ul { position: absolute; top: calc(100% + 4px); right: 0; z-index: 5; min-width: 100%; margin: 0; padding: 4px 0; list-style: none; border: 1px solid var(--mf-line); border-radius: var(--radius); background: var(--color-surface); box-shadow: 0 2px 14px rgba(18, 18, 18, 0.07); }
+.lf-season ul a { display: block; padding: 6px 12px; color: var(--color-ink); font-size: 10px; text-decoration: none; white-space: nowrap; }
+.lf-season ul a:hover, .lf-season ul a[aria-current] { color: var(--mf-blue); }
+.lf-day { gap: 12px; }
+.lf-day b { font-weight: 400; }
+.lf-day a { color: var(--color-ink); text-decoration: none; }
+.lf-day span { opacity: .35; }
+
+@media (min-width: 1100px) {
+  /* The strip spans the whole page on a grey band under the header; sidebar and content start below it. */
+  .ms-body:has(> .league-page) { --l1-band: #f4f4f4; position: relative; padding-top: 85px; }
+  .ms-body > .app-page.league-page { margin-top: 19px; }
+  .league-page .fixture-strip { position: absolute; top: 2px; right: 0; left: 0; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 100px; margin: 0; padding: 0 16px; overflow-x: auto; background: var(--l1-band); }
+  .league-page .fixture-card { position: relative; flex: 1 1 0; min-width: 120px; max-width: 152px; box-sizing: border-box; height: 68px; padding: 8px 22px 7px; border: 1px solid var(--mf-line); border-radius: var(--radius); background: var(--color-surface); color: var(--color-ink); font-family: var(--mf-font); }
+  .league-page .fixture-card.is-active, .league-page .fixture-card:hover { border-color: var(--mf-blue); background: #f1f6ff; }
+  .league-page .fixture-card time { margin: 0 0 5px; color: var(--color-ink); font-size: 6px; line-height: 8px; }
+  .league-page .fixture-card > span { gap: 6px; height: 20px; margin: 0; font-size: 11px; }
+  .league-page .fixture-card > span > img { width: 12px; height: 12px; }
+  .league-page .fixture-card .fx-full { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .league-page .fixture-card small { position: absolute; top: 8px; right: 22px; margin: 0; font-size: 6px; line-height: 8px; }
+  .league-page--results .competition-toolbar { display: none; } /* Figma: no filters or tabs on the results view */
+  .league-page--results .lm { max-width: 922px; box-sizing: border-box; border: 1px solid var(--mf-line); box-shadow: none; }
+}
+
+/* ===================== Ligue 1 – Classement (Figma "Ligue 1 - Ranking") ===================== */
+.l1-table { overflow-x: auto; background: var(--color-surface); color: var(--color-ink); font-family: var(--mf-font); }
+.l1-table table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.league-page .l1-table th, .league-page .l1-table td { border: 0; vertical-align: middle; letter-spacing: 0; text-transform: none; }
+.league-page .l1-table th { height: 40px; padding: 0 0 0 16px; background: #f5f5f5; text-align: left; font-weight: 400; }
+.l1-table th a { display: inline-flex; align-items: center; gap: 6px; height: 20px; margin-left: -6px; padding: 0 6px; border-radius: 4px; color: #8a8a8a; font-size: 10px; text-decoration: none; white-space: nowrap; }
+.l1-table th a svg { flex: none; color: var(--mf-blue); transition: transform .15s ease; }
+.l1-table th a:hover { color: var(--color-ink); }
+.l1-table th a.is-sorted { background: #fff; color: #7a7a7a; }
+.l1-table th a.is-sorted.is-desc svg { transform: rotate(90deg); }
+.l1-table th a.is-sorted.is-asc svg { transform: rotate(-90deg); }
+.l1-table th:first-child a.is-sorted.is-asc svg { transform: none; } /* default order keeps the plain "›" of the frame */
+.league-page .l1-table td { height: 32px; padding: 0 0 0 16px; border-top: 1px solid var(--mf-line); font-size: 12px; white-space: nowrap; }
+.l1-rank { display: flex; align-items: center; gap: 6px; }
+.l1-table td strong { font-weight: 700; }
+.l1-pos { min-width: 14px; }
+.l1-move { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
+.l1-move::before { content: ""; width: 0; height: 0; border-style: solid; }
+.l1-move.is-same::before { border-width: 4.5px 0 4.5px 6px; border-color: transparent transparent transparent #7a7a7a; }
+.l1-move.is-up { color: #0cca4a; }
+.l1-move.is-up::before { border-width: 0 5px 6px; border-color: transparent transparent #0cca4a; }
+.l1-move.is-down { color: #ff1b1c; }
+.l1-move.is-down::before { border-width: 6px 5px 0; border-color: #ff1b1c transparent transparent; }
+.l1-club { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; color: inherit; text-decoration: none; }
+.l1-club:hover span { color: var(--mf-blue); }
+.l1-club img { flex: none; width: 12px; height: 12px; object-fit: contain; }
+.l1-club span { overflow: hidden; text-overflow: ellipsis; }
+.l1-table .team-form { gap: 4px; }
+.l1-table .team-form span { min-width: 14px; height: 14px; border-radius: 2px; background: #7a7a7a; font-size: 8px; line-height: 14px; }
+.l1-table .team-form .result-V { background: #0cca4a; }
+.l1-table .team-form .result-D { background: #ff1b1c; }
+
+@media (min-width: 1100px) {
+  .league-page--ranking .competition-toolbar { display: none; } /* Figma: season + matchday pickers sit top-right, no Résultats/Classement tabs */
+  .league-page--ranking .table-footer { max-width: 922px; }
+  .l1-ranking { max-width: 922px; }
+  .league-page--ranking .lf-bar { margin-bottom: 1px; }
+  .lf-day a { color: var(--mf-blue); }
+  .l1-ranking .position-tabs { display: flex; width: 290px; max-width: none; margin: 0; padding: 0; gap: 0; border-radius: 8px 0 0 0; background: #f9f7f7; box-shadow: 0 0 14px rgb(0 0 0 / 6%); overflow: hidden; }
+  .l1-ranking .position-tabs a { flex: 1 1 0; min-width: 0; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 0; background: none; box-shadow: none; color: #7a7a7a; font-family: var(--mf-font); font-size: 11px; font-weight: 400; }
+  .l1-ranking .position-tabs a:hover { color: var(--color-ink); }
+  .l1-ranking .position-tabs a.is-active { background: #085eff; color: #fff; font-weight: 700; }
+  .l1-ranking .l1-table { border-radius: 0 8px 0 0; }
+  /* Column starts from the frame: 0, 46, 196, then every 77.5px; Forme takes the rest of the 922px. */
+  .l1-table th { box-sizing: border-box; }
+  .l1-table th:nth-child(1) { width: 46px; }
+  .l1-table th:nth-child(2) { width: 150px; }
+  .l1-table th:nth-child(n+3):nth-child(-n+10) { width: 77.5px; }
+}

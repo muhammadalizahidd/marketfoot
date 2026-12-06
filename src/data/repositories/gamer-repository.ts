@@ -81,8 +81,11 @@ export type FriendRow = {
 };
 export type FriendPeriod = "all" | "first" | "second" | "day";
 
-/** Friends of the signed-in gamer (plus themselves), ranked like the general ranking for the chosen period. */
-export async function getFriends(ownerId: string, seasonId: string | undefined, period: FriendPeriod, day: number, sort?: string, dir: "asc" | "desc" = "asc"): Promise<{ rows: FriendRow[]; count: number; seasonId: string | null; days: number[] }> {
+/**
+ * Friends of the signed-in gamer (plus themselves), ranked like the general ranking for the chosen period.
+ * `search` (Amis tab search, PRD §17): part of a pseudo, matched case-insensitively server-side with `ilike`.
+ */
+export async function getFriends(ownerId: string, seasonId: string | undefined, period: FriendPeriod, day: number, sort?: string, dir: "asc" | "desc" = "asc", search?: string): Promise<{ rows: FriendRow[]; count: number; seasonId: string | null; days: number[] }> {
   const user = await createSupabaseServerClient();
   const admin = createSupabaseAdminClient();
   const { data: links } = await user.from("friendships").select("followed_id").eq("follower_id", ownerId);
@@ -92,8 +95,13 @@ export async function getFriends(ownerId: string, seasonId: string | undefined, 
   if (!season) return { rows: [], count: friendIds.length, seasonId: null, days: [] };
   const { data: days } = await admin.from("matchdays").select("number").eq("season_id", season).order("number");
   const dayNumbers = (days ?? []).map((item) => item.number as number);
-  const ids = [ownerId, ...friendIds];
-  const { data: profiles } = await admin.from("profiles").select("id,username,avatar_url,clubs:favorite_club_id(name)").in("id", ids);
+  // Escape the LIKE wildcards so "a_b" or "50%" match literally.
+  const term = search?.trim().slice(0, 32).replace(/[\\%_]/g, (c) => `\\${c}`);
+  let profileQuery = admin.from("profiles").select("id,username,avatar_url,clubs:favorite_club_id(name)").in("id", [ownerId, ...friendIds]);
+  if (term) profileQuery = profileQuery.ilike("username", `%${term}%`);
+  const { data: profiles } = await profileQuery;
+  const ids = (profiles ?? []).map((p) => p.id as string);
+  if (!ids.length) return { rows: [], count: friendIds.length, seasonId: season, days: dayNumbers };
   const byId = new Map((profiles ?? []).map((p) => [p.id as string, p]));
   const { data: honours } = await admin.from("gamer_honours").select("gamer_id,points").in("gamer_id", ids);
   const points = new Map<string, number>();

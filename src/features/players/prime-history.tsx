@@ -57,7 +57,7 @@ export function PrimeHistory({ rows, chart, matchdays = 34, defaultOpen }: { row
               const h = amount === undefined ? 0 : barHeight(amount);
               return (
                 <span key={i} className="pf-col">
-                  {amount !== undefined && (
+                  {amount !== undefined && amount !== 0 && (
                     <button type="button" aria-label={`J${i + 1} : ${kilo(amount)}`} onClick={() => rowsOpen.toggle(i + 1)}
                       className={`pf-bar ${amount >= 0 ? "is-up" : "is-down"}${rowsOpen.isOpen(i + 1) ? " is-selected" : ""}`}
                       style={amount >= 0 ? { bottom: height - zero, height: h } : { top: zero, height: h }} />
@@ -67,7 +67,7 @@ export function PrimeHistory({ rows, chart, matchdays = 34, defaultOpen }: { row
             })}
           </div>
         </div>
-        <div className="pf-xaxis" style={{ top: height + 39 }}><span>Gains</span><div style={{ gridTemplateColumns: `repeat(${days}, 1fr)` }}>{Array.from({ length: days }, (_, i) => <b key={i}>J{i + 1}</b>)}</div></div>
+        <div className="pf-xaxis" style={{ top: height + 31 }}><span>Gains</span><div style={{ gridTemplateColumns: `repeat(${days}, 1fr)` }}>{Array.from({ length: days }, (_, i) => <b key={i}>J{i + 1}</b>)}</div></div>
       </div>
 
       <div className="pf-matches">
@@ -82,7 +82,7 @@ export function PrimeHistory({ rows, chart, matchdays = 34, defaultOpen }: { row
                 <span className="c-match"><Link className="pf-team" href={`/ligue-1/clubs/${row.homeId}`} title={`Voir la page de ${row.home}`}>{row.home}</Link><Link className={`pf-score is-${row.result}`} href={row.matchHref} title="Voir la feuille de match">{row.homeScore}-{row.awayScore}</Link><Link className="pf-team" href={`/ligue-1/clubs/${row.awayId}`} title={`Voir la page de ${row.away}`}>{row.away}</Link></span>
                 <span className="c-min" title={!row.played ? "Non joué" : !row.started ? "Entré en jeu" : row.substitutedOut ? "Remplacé" : "Match complet"}>{!row.played ? "NJ" : row.started && !row.substitutedOut ? null : <>{row.started ? arrowDown : arrowUp}{row.minutes}&apos;</>}</span>
                 <span className="c-ico"><Icons row={row} /></span>
-                <span className={`c-dot ${row.total >= 0 ? "is-up" : "is-down"}`}>{kilo(row.total)}<button type="button" className="pf-chev" aria-expanded={expanded} aria-label={`Détail de la journée ${row.day}`} onClick={() => rowsOpen.toggle(row.day)}>{chevron(expanded)}</button></span>
+                <span className={`c-dot${row.total > 0 ? " is-up" : row.total < 0 ? " is-down" : ""}`} title={row.settled === false ? "Provisoire : journée pas encore réglée (barème actuel)" : undefined}>{kilo(row.total)}<button type="button" className="pf-chev" aria-expanded={expanded} aria-label={`Détail de la journée ${row.day}`} onClick={() => rowsOpen.toggle(row.day)}>{chevron(expanded)}</button></span>
               </div>
               {expanded && (
                 <ul className="pf-lines">{row.lines.map((line) => <li key={line.key}><span>{line.label}</span><b>{kilo(line.amount)}</b></li>)}</ul>

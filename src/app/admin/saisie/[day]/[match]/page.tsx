@@ -10,6 +10,7 @@ import { prefillMatchSheet } from "@/features/admin/saisie-actions";
 import { MatchSheet, type SheetCandidate, type SheetRow } from "@/features/admin/match-sheet";
 import { ensureRulesSettings } from "@/services/rules-settings";
 import { clubShortName } from "@/lib/names";
+import { sheetIssues } from "@/features/admin/sheet-issues";
 
 export default async function MatchSheetPage({ params }: { params: Promise<{ day: string; match: string }> }) {
   const { day, match: matchId } = await params;
@@ -38,6 +39,11 @@ export default async function MatchSheetPage({ params }: { params: Promise<{ day
   });
   const candidates: SheetCandidate[] = (roster ?? []).map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name}`.trim(), position: p.position, clubId: p.club_id }));
   const date = formatDate(match.kickoff_at);
+  // "Erreur" (client, 6 Dec): slips in a saved sheet, same checks as the Saisie list.
+  const issues = match.sheet_status !== "none" && match.home_score !== null && match.away_score !== null
+    ? sheetIssues({ homeClubId: home.id, awayClubId: away.id, homeScore: match.home_score, awayScore: match.away_score, homeName: clubShortName(home.name), awayName: clubShortName(away.name) },
+      (stats ?? []).flatMap((row) => { const player = one(row.players); return player ? [{ clubId: player.club_id, position: player.position, started: row.started, minutes: row.minutes_played, goals: row.goals, assists: row.assists, ownGoals: row.own_goals, penaltiesScored: row.penalties_scored, yellowCards: row.yellow_cards, redCards: row.red_cards, saves: row.saves }] : []; }))
+    : [];
 
   return (
     <main>
@@ -55,6 +61,7 @@ export default async function MatchSheetPage({ params }: { params: Promise<{ day
       </Card></div>
       <div className="ad-section">
         <p className="ad-muted" style={{ marginBottom: 8 }}>{date} · {toTimeInput(match.kickoff_at)}{match.is_postponed ? " · reporté" : ""}</p>
+        {issues.length > 0 && <div className="ad-note ad-note--err" role="alert" style={{ marginBottom: 12 }}><b>Erreur de saisie à vérifier :</b><ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div>}
         {matchday.status !== "settled" && (
           <div style={{ marginBottom: 12 }}>
             <ActionForm action={prefillMatchSheet} className="ad-inline-form" submitLabel="Pré-remplir avec les joueurs des deux clubs" submitClassName="ad-btn ad-btn--ghost ad-btn--sm"><input type="hidden" name="matchId" value={matchId} /></ActionForm>

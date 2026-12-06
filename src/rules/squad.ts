@@ -16,8 +16,15 @@ export function validateInitialSquad(players: InitialSquadPlayer[], availableBud
   return { ok: true, value: players };
 }
 
-export function validateReplacementClubLimit(playersAfterReplacement: Array<{ clubId: string }>): RuleResult<true> {
-  const counts = playersAfterReplacement.reduce<Record<string, number>>((current, player) => ({ ...current, [player.clubId]: (current[player.clubId] ?? 0) + 1 }), {});
-  if (Object.values(counts).some((count) => count > marketfootRulesConfig.squad.maxPlayersPerClub)) return { ok: false, code: "CLUB_LIMIT", message: "Ce transfert dépasserait la limite de 4 joueurs du même club." };
+/**
+ * Club limit on a transfer: only the BOUGHT player's club is counted, after the sale (client, 6 Dec; same rule as the
+ * SQL `assert_transfer_allowed`). A squad can hold more than 4 players of a club when real-life transfers moved them
+ * there (e.g. 6 PSG players after the summer window). It can still trade other clubs freely, but it cannot bring in a
+ * PSG player until it is back under the limit: with 6, selling one PSG player for another PSG player still makes 6, so
+ * it has to sell 3 of them before buying one.
+ */
+export function validateReplacementClubLimit(playersAfterReplacement: Array<{ clubId: string }>, boughtClubId: string): RuleResult<true> {
+  const count = playersAfterReplacement.filter((player) => player.clubId === boughtClubId).length;
+  if (count > marketfootRulesConfig.squad.maxPlayersPerClub) return { ok: false, code: "CLUB_LIMIT", message: "Ce transfert dépasserait la limite de 4 joueurs du même club." };
   return { ok: true, value: true };
 }

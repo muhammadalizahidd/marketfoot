@@ -45,7 +45,7 @@ async function loadTransferContext(formData: FormData) {
   const bought = players.find((player) => player.id === parsed.data.boughtPlayerId);
   if (!sold || !bought) return { error: "Un joueur sélectionné n’est plus disponible." } as const;
   if (sold.position !== bought.position) return { error: "Un transfert doit remplacer un joueur par un joueur du même poste." } as const;
-  const clubCheck = validateReplacementClubLimit([...squad.squad_members.filter((member) => member.player_id !== sold.id).map((member) => ({ clubId: one(member.players)?.club_id ?? "" })), { clubId: bought.club_id }]);
+  const clubCheck = validateReplacementClubLimit([...squad.squad_members.filter((member) => member.player_id !== sold.id).map((member) => ({ clubId: one(member.players)?.club_id ?? "" })), { clubId: bought.club_id }], bought.club_id);
   if (!clubCheck.ok) return { error: clubCheck.message } as const;
   return { user, squad, finance, matchday, sold, bought } as const;
 }
@@ -67,11 +67,11 @@ export async function submitMercadoTransfer(_: TransferActionState, formData: Fo
   if (await siteFrozenReason()) return { error: SITE_FROZEN_MESSAGE };
   const context = await loadTransferContext(formData);
   if ("error" in context) return context;
-  if (context.matchday.status !== "mercado") return { error: "Les ordres Mercado sont possibles uniquement pendant la fenêtre Mercado." };
+  if (context.matchday.status !== "mercado") return { error: "Les ordres Mercato sont possibles uniquement pendant la fenêtre Mercato." };
   const supabase = await createSupabaseServerClient();
   const { count } = await supabase.from("mercado_orders").select("id", { count: "exact", head: true }).eq("squad_id", context.squad.id).eq("matchday_id", context.matchday.id).eq("status", "pending");
   const result = await submitMercadoOrder({ squadId: context.squad.id, matchdayId: context.matchday.id, matchdayNumber: context.matchday.number, soldPlayerId: context.sold.id, boughtPlayerId: context.bought.id, soldValue: Number(context.sold.marketfoot_value), boughtValue: Number(context.bought.marketfoot_value), availableMercadoBudget: Number(context.finance.budget), transfersAlreadyMade: count ?? 0 });
   if (!result.ok) return { error: result.message };
   revalidatePath("/transferts");
-  return { success: "Ordre Mercado enregistré. Il sera exécuté à la fermeture de la fenêtre." };
+  return { success: "Ordre Mercato enregistré. Il sera exécuté à la fermeture de la fenêtre." };
 }

@@ -2,7 +2,7 @@ import "server-only";
 import { ensureRulesSettings } from "@/services/rules-settings";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { calculateMercadoDemandDelta } from "@/rules";
+import { applyMercadoClosingPrice, calculateMercadoDemandDelta } from "@/rules";
 import { one } from "@/lib/supabase/relation";
 import { moneyRatio, moneySum, cents } from "@/rules/money";
 
@@ -15,7 +15,7 @@ export async function buildMercadoReview(matchdayId: string): Promise<MercadoRev
     admin.from("matchdays").select("id,status").eq("id", matchdayId).single(),
     admin.from("mercado_orders").select("id,squad_id,sold_player_id,bought_player_id,submitted_sold_value,submitted_bought_value,submitted_tax,fixed_commission,created_at,squads(name,gamer_id),sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name)").eq("matchday_id", matchdayId).eq("status", "pending").order("created_at").order("id"),
   ]);
-  if (!matchday || matchday.status !== "mercado") throw new Error("La journée n’est pas dans la phase Mercado.");
+  if (!matchday || matchday.status !== "mercado") throw new Error("La journée n’est pas dans la phase Mercato.");
   const playerIds = [...new Set((orders??[]).flatMap(o=>[o.sold_player_id,o.bought_player_id]))];
   const squadIds = [...new Set((orders??[]).map(o=>o.squad_id))];
   const [{data:players,error:playerError},{data:members,error:memberError}] = await Promise.all([
@@ -32,7 +32,7 @@ export async function buildMercadoReview(matchdayId: string): Promise<MercadoRev
     if(!member.is_initial) sellCount.set(order.sold_player_id,(sellCount.get(order.sold_player_id)??0)+1);
   }
   const values = playerIds.map(playerId=>({playerId,purchases:buyCount.get(playerId)??0,sales:sellCount.get(playerId)??0,beforeValue:before.get(playerId)??0,delta:calculateMercadoDemandDelta(buyCount.get(playerId)??0,sellCount.get(playerId)??0)}));
-  const closing=new Map(values.map(p=>[p.playerId,Math.max(500000,p.beforeValue+p.delta)]));
+  const closing=new Map(values.map(p=>[p.playerId,applyMercadoClosingPrice(p.beforeValue,p.delta)]));
   const reviewOrders=(orders??[]).map(order=>{
     const bought=closing.get(order.bought_player_id)!;const sold=closing.get(order.sold_player_id)!;
     const tax=moneyRatio(bought,Number(cents(Number(order.submitted_tax))),Number(cents(Number(order.submitted_bought_value))));
@@ -45,6 +45,6 @@ export async function executeMercado(actorId: string, matchdayId: string) {
   await ensureRulesSettings();
   const review = await buildMercadoReview(matchdayId);
   const { error } = await createSupabaseAdminClient().rpc("commit_mercado_run", { p_actor_id: actorId, p_matchday_id: matchdayId, p_orders: review.orders.map((order) => ({ orderId: order.orderId, outcome: order.outcome, reason: order.reason })), p_value_changes: review.values });
-  if (error) throw new Error("L’exécution atomique du Mercado a échoué.");
+  if (error) throw new Error("L’exécution atomique du Mercato a échoué.");
   return review;
 }

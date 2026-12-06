@@ -1,0 +1,353 @@
+/* Responsive: Ligue 1, club page, player form, manager form, Hall of Fame, My Space, legal pages. Desktop untouched (see mobile.css). */
+.cp-hero, .gp-hero { display: none; }
+
+@media (max-width: 1099px) {
+  /* Pages that draw their own blue hero hide the generic "MarketFoot" header (as in the Figma frames). */
+  .ms-shell:has(.cp-hero, .gp-hero, .pf-banner, .sp-main) .mh { display: none; }
+
+  /* Shared hero look: blue gradient, full bleed, rounded bottom. */
+  .cp-hero, .gp-hero, .pf .pf-banner {
+    margin: -16px calc(var(--mb-gutter) * -1) 0; padding: calc(16px + env(safe-area-inset-top)) var(--mb-gutter) 0;
+    background: linear-gradient(180deg, var(--mb-blue-top), var(--mb-blue-bottom)); color: #fff;
+  }
+
+  /* ========================================== Ligue 1 ========================================== */
+  .league-page .competition-toolbar { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+  .league-page .competition-toolbar .section-tabs { order: -1; width: calc(100% + var(--mb-gutter) * 2); max-width: none; min-width: 0; box-sizing: border-box; flex-direction: row-reverse; height: 52px; padding: 0 var(--mb-gutter); gap: 0; margin: -16px calc(var(--mb-gutter) * -1) 4px; border-radius: 0 0 16px 16px; background: linear-gradient(180deg, var(--mb-blue-top), var(--mb-blue-bottom)); }
+  .league-page .section-tabs a { flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border-radius: 0; color: #fff; font-size: 15px; font-weight: 400; background: none !important; box-shadow: none; box-shadow: inset 0 -3px 0 transparent; box-sizing: border-box; }
+  .league-page .section-tabs a.is-active { color: #fff !important; font-weight: 700; box-shadow: inset 0 -3px 0 #fff; }
+  .league-page .competition-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+  .league-page .competition-filters label { gap: 4px; color: #687182; font-size: 12px; }
+  .league-page .competition-filters select { width: 100%; min-width: 0; height: 44px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; font-size: 15px; }
+  .league-page .competition-filters button { grid-column: auto; height: 44px; min-height: 44px; padding: 0 14px; border-radius: 10px; font-weight: 700; }
+  .league-page--ranking .fixture-strip { display: none; }
+  .league-page--results .fixture-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; overflow: visible; margin-bottom: 16px; padding: 0; }
+  .league-page .fixture-card { flex: none; min-width: 0; padding: 6px 8px; border: 1.5px solid #e6e6e6; }
+  .league-page .fixture-card.is-active { border-color: var(--mf-blue); background: #f1f6ff; }
+  .league-page .fixture-card time { margin-bottom: 4px; font-size: 10px; }
+  .league-page .fixture-card > span { margin-top: 2px; gap: 4px; font-size: 14px; }
+  .league-page--results .fixture-strip { gap: 8px; margin-inline: calc(8px - var(--mb-gutter)); }
+  .league-page .fixture-card { box-sizing: border-box; height: 66px; }
+  .league-page .fixture-card > span > img { width: 12px; height: 12px; }
+  .league-page .fixture-card .fx-full { display: none; }
+  .league-page .fixture-card .fx-code { display: inline; }
+  .league-page .lf-bar { display: none; }
+  .league-page .position-tabs { display: flex; width: 100%; margin: 0 0 12px; border-radius: 10px; overflow: hidden; }
+  .league-page .position-tabs a { min-width: 0; flex: 1 1 0; padding: 10px 4px; font-size: 14px; }
+  .league-page .l1-table { margin-top: 0; border-radius: 10px; overflow-x: auto; }
+  .league-page .l1-table table { min-width: 0; table-layout: auto; }
+  .league-page .l1-move { display: none; }
+  .league-page .l1-table th a { font-size: 11px; }
+  .league-page .l1-table th a svg { display: none; }
+  .league-page th, .league-page td, .league-page .l1-table th, .league-page .l1-table td { height: auto; padding: 10px 4px; font-size: 14px; }
+  .league-page th, .league-page .l1-table th { font-size: 11px; letter-spacing: 0; }
+  .league-page th:first-child, .league-page td:first-child, .league-page .l1-table th:first-child, .league-page .l1-table td:first-child { padding-left: 10px; }
+  .league-page--ranking th:nth-child(8), .league-page--ranking td:nth-child(8), .league-page--ranking th:nth-child(9), .league-page--ranking td:nth-child(9) { display: none; } /* Pour / Contre */
+  .league-page .team-form { gap: 2px; }
+  .league-page .team-form span { min-width: 18px; height: 18px; font-size: 10px; }
+  .league-page .table-footer { font-size: 12px; padding: 0 4px; }
+  /* Match page (Figma "Ligue 1 - results" 393): club tabs instead of the score header, one line-up at a time. */
+  /* Figma: the line-up sits on a flat white page area, edge to edge (no inner card). */
+  .league-page .lm { margin: 0 calc(var(--mb-gutter) * -1); padding: 8px var(--mb-gutter) 0; border: 0; border-radius: 0; background: var(--color-surface); box-shadow: none; }
+  .league-page .lm > .lm-head { display: none; }
+  .league-page .lm-tabs { display: flex; gap: 8px; padding: 0 0 12px; }
+  .league-page .lm-tabs a { flex: 1 1 0; display: grid; place-items: center; min-width: 0; height: 32px; border-radius: 8px; color: var(--color-ink); font-size: 14px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .league-page .lm-tabs a.is-active { flex: 0 0 min(189px, 52%); background: var(--mf-blue); color: #fff; font-weight: 700; }
+  .league-page .lm-teams { grid-template-columns: 1fr; gap: 0; }
+  .league-page .lm-team:not(.is-shown) { display: none; }
+  .league-page .lm-team > .lm-group:first-child { display: none; } /* "Titulaires" is implicit on the phone frame */
+  .league-page .lm-group { height: 32px; margin: 0 8px; padding: 0; background: none; border-bottom: 1px solid #e6e6e6; color: var(--color-ink); font-size: 9px; }
+  .league-page .lm-list + .lm-group, .league-page .lm-empty + .lm-group, .league-page .lm-out { margin-top: 8px; }
+  /* Figma: minutes at x 162 and icons at x 195 (after the name), prime right-aligned. */
+  .league-page .lm-row { grid-template-columns: 20px minmax(0, 118px) 33px minmax(0, 1fr) auto; gap: 0; height: 36px; padding: 0 8px; font-size: 13px; }
+  .league-page .lm-row .cp-pos { width: 20px; height: 20px; font-size: 13px; }
+  .league-page .lm-name { padding-left: 6px; font-size: 11px; font-weight: 700; }
+  .league-page .lm-icons { gap: 4px; }
+  .league-page .lm-prime { font-size: 13px; font-weight: 700; }
+  .league-page .lm-empty { font-size: 13px; }
+
+  /* ========================================== Club page ("Team Form") ========================================== */
+  .cp { width: auto; padding-top: 0; }
+  .cp-hero { display: grid; grid-template-columns: minmax(0, 1fr) 96px; grid-template-rows: auto auto; border-radius: 0 0 16px 16px; position: relative; overflow: hidden; }
+  .cp-hero h1 { margin: 4px 0 0; font-size: 26px; line-height: 32px; font-weight: 700; text-transform: uppercase; overflow-wrap: anywhere; }
+  .cp-hero img { grid-row: 1 / span 2; grid-column: 2; width: 96px; height: 96px; object-fit: contain; align-self: start; margin-top: -8px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.25)); }
+  .cp-hero nav { grid-column: 1 / -1; display: flex; margin-top: 12px; }
+  .cp-hero nav a { flex: 1 1 0; display: grid; place-items: center; height: 48px; color: #fff; font-size: 15px; text-decoration: none; }
+  .cp-hero nav a:first-child { font-weight: 700; box-shadow: inset 0 -3px 0 #fff; }
+  .cp-table { margin-top: 16px; border-radius: 10px; overflow: hidden; }
+  .cp-head, .cp-row, .cp-all { min-width: 0 !important; padding: 0 10px; }
+  .cp-head > :nth-child(7), .cp-head > :nth-child(8), .cp-head > :nth-child(9), .cp-head > :nth-child(11), .cp-head > :nth-child(12),
+  .cp-row > :nth-child(7), .cp-row > :nth-child(8), .cp-row > :nth-child(9), .cp-row > :nth-child(11), .cp-row > :nth-child(12), .cp-row > .cp-eye { display: none !important; }
+  .cp-head .cp-c-name { visibility: hidden; }
+  .cp-c-name { flex: 1 1 auto !important; width: auto; min-width: 0; }
+  .cp-c-pos { width: 26px; }
+  .cp-c-num { width: 26px; justify-content: center; text-align: center; }
+  .cp-head .cp-c-num .cp-chev, .cp-head .cp-c-value .cp-chev { display: none; }
+  .cp-c-value { width: 82px; }
+  .cp-head .cp-c-value { justify-content: flex-end; }
+  .cp-head { height: 40px; font-size: 12px; }
+  .cp-all { height: 48px; font-size: 15px; }
+  .cp-check { width: 14px; height: 14px; }
+  .cp-row { height: 52px; font-size: 14px; border-top: 2px solid var(--mb-bg); }
+  .cp-row .cp-c-name img { width: 20px; height: 20px; }
+  .cp-calendar { margin-top: 16px; scroll-margin-top: 8px; }
+  .cp-calendar .cp-cal-head { height: 40px; padding: 0 12px; font-size: 15px; border-radius: 10px 10px 0 0; }
+  .cp-grid { grid-template-columns: 1fr; gap: 8px; }
+  .cp-match { height: auto; padding: 10px 14px; border-radius: 10px; }
+  .cp-match-meta { height: 18px; font-size: 11px; justify-content: center; }
+  .cp-match-meta b { height: 18px; font-size: 11px; }
+  .cp-team { height: 24px; font-size: 15px; }
+  .cp-team img { width: 20px; height: 20px; }
+  .cp-team strong { width: auto; min-width: 12px; }
+  .cp-drawer { position: static; }
+
+  /* ========================================== Player form ========================================== */
+  .pf { width: auto; padding-top: 0; }
+  .pf-crumbs { display: none; }
+  .pf .pf-banner { position: relative; height: auto; min-height: 0; margin-top: -16px; padding-bottom: 16px; border-radius: 0 0 16px 16px; overflow: hidden; background-size: cover !important; }
+  .pf-shirt-link { inset: 0 0 0 auto; width: 140px; z-index: 0; }
+  .pf-shirt { left: auto; right: -24px; top: -16px; width: 170px; }
+  .pf-name, .pf-tags, .pf-form, .pf-price { position: relative; left: auto; right: auto; top: auto; z-index: 1; max-width: calc(100% - 120px); }
+  .pf-name span { font-size: 18px; line-height: 22px; }
+  .pf-name h1 { font-size: 24px; line-height: 28px; text-transform: uppercase; overflow-wrap: anywhere; }
+  .pf-tags { margin-top: 8px; }
+  .pf-tags b, .pf-tags a { height: 24px; padding: 0 9px; font-size: 13px; }
+  .pf-form { margin-top: 8px; }
+  .pf-price { margin-top: 10px; padding: 0; text-align: left; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pf-price strong { font-size: 26px; line-height: 32px; }
+  .pf-delta { margin-top: 0; height: 26px; font-size: 15px; }
+  .pf-left { font-size: 14px; }
+  .pf-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 16px; }
+  .pf-stats li { height: auto; min-height: 84px; padding: 10px 8px; box-sizing: border-box; display: flex; flex-direction: column; }
+  .pf-stats .pf-sico { display: none; }
+  .pf-stats b, .pf-stats b + span { position: static; }
+  .pf-stats b { font-size: 22px; line-height: 26px; }
+  .pf-stats b + span { margin-top: 6px; font-size: 12px; line-height: 15px; white-space: normal; }
+  .pf-stat-cards { flex-direction: row !important; flex-wrap: wrap; align-content: flex-start; column-gap: 6px; }
+  .pf-stat-cards b + span { width: auto; }
+  .pf-pair, .pf-owned { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+  .pf-cards { grid-template-columns: minmax(0, 1fr); }
+  .pf-cards .pf-card-box { height: auto; }
+  .pf-card-box { border-radius: 12px; }
+  .pf-pair .pf-card-head, .pf-owned .pf-card-head, .pf-card-head { height: 40px; padding: 0 14px; font-size: 16px; background: #fff; }
+  .pf-pair .pf-card-head a, .pf-owned .pf-card-head a, .pf-card-head a { font-size: 13px; }
+  .pf-pair dl, .pf-owned dl, .pf-card-box dl { padding: 0 14px 6px; }
+  .pf-card-box dl > div { height: 44px; }
+  .pf-pair dt, .pf-owned dt, .pf-card-box dt { font-size: 14px; }
+  .pf-pair dd, .pf-owned dd, .pf-card-box dd { font-size: 15px; }
+  .pf-today-box { height: auto; padding: 8px 14px 10px; }
+  .pf-today-box h3 { height: auto; font-size: 13px; }
+  .pf-flow li { height: 30px; font-size: 13px; }
+  .pf-flow li b { font-size: 14px; }
+  .pf-flux { height: auto; padding-bottom: 8px; }
+  .pf-counts { font-size: 14px; height: auto; }
+  .pf-vchart { min-height: 0; }
+  .pf-history { overflow: hidden; }
+  .pf-chart { overflow: hidden; }
+  .pf-plot, .pf-xaxis > div { width: calc(100% - 60px); }
+  .pf-plot { left: 52px; }
+  .pf-yaxis { width: 44px; }
+  .pf-yaxis li { font-size: 9px; }
+  .pf-xaxis > div { left: 36px; }
+  .pf-xaxis b { font-size: 0; }
+  .pf-xaxis b:first-child, .pf-xaxis b:nth-child(5n) { font-size: 8px; }
+  .pf-bar { width: 60%; max-width: 12px; }
+  .pf-matches { margin: 0 8px 12px; overflow-x: visible; }
+  .pf-mhead, .pf-mline { min-width: 0 !important; grid-template-columns: 30px minmax(0, 1fr) 44px 0 auto; font-size: 13px; }
+  .pf-mhead { font-size: 10px; height: 26px; }
+  .pf-mline { height: 44px; }
+  .pf-mhead > :nth-child(5), .pf-mline > .c-ico { display: none !important; overflow: hidden; }
+  .pf-mline .c-match em, .pf-team { width: auto; max-width: 64px; }
+  .pf-score { width: 34px; height: 18px; font-size: 12px; }
+  .pf-lines { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  .pf-lines li { height: auto; min-height: 48px; padding: 6px 10px; gap: 4px; font-size: 12px; line-height: 15px; }
+  .pf-lines b { font-size: 13px; }
+  .pf-ledger { overflow-x: auto; }
+  .pf-lhead, .pf-event { min-width: 640px; }
+  .pf .pl-sub { overflow-x: auto; max-width: 100%; }
+
+  /* ========================================== Manager form ========================================== */
+  .gp { width: auto; padding-top: 0; }
+  .gp-hero { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; padding-bottom: 8px; align-items: center; }
+  .gp-hero-avatar { width: 96px; height: 96px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #5b7fb8; color: #fff; font-size: 36px; font-weight: 700; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9); }
+  .gp-hero-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .gp-hero-body { min-width: 0; }
+  .gp-hero h1 { margin: 0; font-size: 20px; line-height: 24px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gp-hero-rank { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 10px; background: #fff; color: var(--color-ink); font-size: 13px; font-weight: 600; }
+  .gp-hero dl { margin: 8px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .gp-hero dl > div { padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); min-width: 0; }
+  .gp-hero dt { font-size: 12px; opacity: 0.9; }
+  .gp-hero dd { margin: 2px 0 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gp-top { flex-direction: column; align-items: stretch; height: auto; gap: 12px; }
+  .gp-tabs { width: auto !important; height: 52px; padding: 0 var(--mb-gutter); margin: 0 calc(var(--mb-gutter) * -1); border: 0; border-radius: 0 0 16px 16px; background: linear-gradient(180deg, var(--mb-blue-mid), var(--mb-blue-bottom)); }
+  .gp-tabs a { height: 100%; border-radius: 0; color: #fff !important; font-size: 15px; background: none; box-shadow: inset 0 -3px 0 transparent; box-sizing: border-box; }
+  .gp-tabs a.is-active { background: none; color: #fff; box-shadow: inset 0 -3px 0 #fff; }
+  .gp-tabs i { background: rgba(255, 255, 255, 0.2); color: #fff; }
+  .gp-season { align-self: flex-start; height: 40px; font-size: 14px; border: 0; border-radius: 10px; }
+  .gp-ranks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .gp-rank { height: auto; min-height: 92px; padding: 10px; border-radius: 10px; }
+  .gp-rank h3 { font-size: 12px; }
+  .gp-rank b { font-size: 22px; }
+  .gp-rank-value { font-size: 12px; }
+  .gp-box { border-radius: 12px; }
+  .gp-head { height: 44px; font-size: 16px; background: #fff; }
+  .gp-evo { height: auto; padding-bottom: 12px; }
+  .gp-evo-plot { padding-left: 52px; padding-right: 8px; overflow: hidden; }
+  .gp-evo-plot svg { width: 100%; height: auto; }
+  .gp-pair { grid-template-columns: minmax(0, 1fr); }
+  .gp-value, .gp-results { height: auto; padding-bottom: 8px; }
+  .gp-box dl > div { height: 44px; font-size: 14px; }
+  .gp-table { padding: 8px; overflow-x: auto; }
+  .gp-hrow { min-width: 560px; font-size: 13px; }
+  .gp-hhead { font-size: 10px; }
+  button.gp-hrow { height: 44px; font-size: 13px; }
+  .gp-detail { padding: 6px 4px 14px; min-width: 0; }
+  .gp-dcards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gp-dcard h3, .gp-dcard-sub { white-space: normal; }
+  .gp-sub { padding: 12px; }
+  .gp-sub li { height: auto; min-height: 36px; flex-wrap: wrap; padding: 4px 0; font-size: 13px; }
+  .gp-transfers li > span { min-width: 0; flex: 1 1 100%; }
+  .gp-two { grid-template-columns: minmax(0, 1fr); }
+  .gp-lineup .gp-pitch { zoom: 1; overflow-x: auto; }
+  .gp-ptable { font-size: 13px; }
+  /* Palmarès */
+  .gp-info { font-size: 13px; line-height: 1.4; align-items: flex-start; }
+  .gp-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .gp-stat { height: auto; min-height: 84px; }
+  .gp-trophies { padding: 12px; border-radius: 12px; }
+  .gp-tsection h3 { font-size: 14px; }
+  .gp-tgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .gp-tile { height: 108px; }
+  .gp-tile img { height: 46px; }
+  .gp-tile strong { font-size: 14px; }
+  .gp-srow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 60px 24px; padding: 0 12px; font-size: 13px; }
+  button.gp-srow { height: 44px; font-size: 13px; }
+  .gp-sitem li { height: auto; min-height: 36px; font-size: 13px; }
+  /* Amis */
+  .gp-friends-top { flex-direction: column; gap: 12px; margin-top: 16px; }
+  .gp-friends-top .pl-sub { overflow-x: auto; max-width: 100%; }
+  .gp-add label { width: auto; flex: 1; height: 44px; }
+  .gp-add input { font-size: 16px; }
+  .gp-add button { width: 44px; height: 44px; }
+  .gp-add p { position: static; white-space: normal; }
+  .gp-ftable { overflow-x: auto; border-radius: 10px; }
+  /* Columns of the frame: Rang, Nom, Dernières primes, Valeur (+ the remove button). */
+  .gp-frow { min-width: 0 !important; grid-template-columns: 44px minmax(0, 1fr) 64px 78px 20px !important; padding: 0 8px; column-gap: 4px; }
+  .gp-frow > :nth-child(3), .gp-frow > :nth-child(5), .gp-frow > :nth-child(6), .gp-frow > :nth-child(8) { display: none !important; }
+  .gp-frow > :nth-child(7) { order: 1; } .gp-frow > :nth-child(4) { order: 2; } .gp-frow > :last-child { order: 3; }
+  .gp-fhead > a { white-space: nowrap; overflow: hidden; }
+  .gp-fhead > a:nth-child(7) { white-space: normal; line-height: 1.15; }
+  .gp-fhead .gp-flong { display: none; }
+  .gp-fbody { font-size: 13px; }
+  .gp-fbody .rk { gap: 3px; } .gp-fbody .rk i { font-size: 9px; white-space: nowrap; }
+  .gp-fbody .nm { overflow: hidden; white-space: nowrap; }
+  .gp-fbody > span { white-space: nowrap; }
+  .gp-friends-top > .gp-fmobile { align-self: stretch; }
+  .gp-fbody { height: 56px; }
+  .gp-fbody .nm { min-width: 0; }
+  .gp-fbody .nm img, .gp-fbody .nm b { flex: none; width: 28px; height: 28px; }
+  /* Amis search (B11): filter field then add field, each full width. */
+  .gp-friends-tools { flex-direction: column; align-items: stretch; gap: 8px; width: 100%; }
+  .gp-fsearch-clear { width: 44px; height: 44px; border: 0; border-radius: 10px; }
+  .gp-friends-tools .gp-add label { border: 0; border-radius: 10px; }
+  /* Frame "Manager form - Amis": one row (period dropdown, season dropdown, search button) replaces the tab-row season pill and the segmented periods. */
+  .gp:has(.gp-friends-top) .gp-top-side, .gp-friends-top .pl-sub { display: none; }
+  .gp-fs-toggle { display: block; position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .gp-fmobile { display: flex; align-items: center; gap: 8px; }
+  .gp-fmobile .gp-season { align-self: auto; height: 44px; min-width: 0; padding: 0 12px; gap: 8px; background: #fff; }
+  .gp-fmobile .gp-fperiod { flex: 1; }
+  .gp-fmobile .gp-season-pick:not(.gp-fperiod) { flex: none; }
+  .gp-fs-btn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: #fff; color: var(--color-primary); cursor: pointer; }
+  .gp-fs-btn svg { width: 18px; height: 18px; }
+  .gp-fs-toggle:checked ~ .gp-fmobile .gp-fs-btn { box-shadow: inset 0 0 0 1px var(--color-primary); }
+  .gp-fs-toggle:focus-visible ~ .gp-fmobile .gp-fs-btn { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .gp-fs-toggle:not(:checked) ~ .gp-friends-tools { display: none; }
+  /* Season selector + history link (C9, B7) under the blue tab bar. */
+  .gp-top-side { flex-wrap: wrap; gap: 8px; }
+  .gp-top-side .gp-season { align-self: auto; }
+  .gp-season.gp-history-link { width: auto; padding: 0 12px; gap: 8px; }
+  .gp-history-text { display: inline; }
+  /* Transaction history filters (B7). */
+  .ms-body > .app-page.hist-page, .main-layout-container > .app-page.hist-page { width: auto; max-width: 720px; }
+  .hist-filters .rk-season { flex: 1 1 140px; min-width: 0; height: 44px; border: 0; border-radius: 10px; font-size: 15px; }
+  .hist-reset { font-size: 14px; }
+
+  /* ========================================== My Space ========================================== */
+  .ms-body:has(> .sp-main) { display: flex; flex-direction: column; }
+  .ms-body > .sp-main { order: 1; padding-top: 0; max-width: 720px; width: 100%; margin: 0 auto; gap: 16px; }
+  .ms-body > .sp-menu { order: 2; width: 100%; max-width: 720px; margin: 16px auto 0; gap: 12px; }
+  .sp-menu nav { display: none; }
+  .sp-menu form button, .sp-danger, .sp-menu .sp-history { height: 48px; font-size: 15px; border-radius: 12px; }
+  .sp-card { padding: 18px 16px; border: 0; border-radius: 16px; }
+  .sp-card h2 { font-size: 18px; }
+  /* Profile card = the blue header of the frame: photo left, Pseudo / Club de cœur right. */
+  .sp-main > .sp-card:first-child { margin: 0 calc(var(--mb-gutter) * -1); padding: calc(20px + env(safe-area-inset-top)) var(--mb-gutter) 20px; border-radius: 0 0 16px 16px; background: linear-gradient(180deg, var(--mb-blue-top), var(--mb-blue-bottom)); color: #fff; }
+  .sp-main > .sp-card:first-child h2 { color: #fff; }
+  .sp-main > .sp-card:first-child .sp-fields label > span { color: #fff; font-size: 13px; }
+  .sp-profile { flex-direction: row; gap: 16px; align-items: flex-start; }
+  .sp-drop { width: 112px; }
+  .sp-drop label { height: 112px; border-color: rgba(255, 255, 255, 0.85); border-radius: 12px; color: #fff; }
+  .sp-fields { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .sp-input { height: 44px; border-radius: 10px; }
+  .sp-input input, .sp-input select { font-size: 16px; color: var(--color-ink); }
+  .sp-input em { font-size: 11px; }
+  .sp-row { padding: 12px 0; gap: 12px; }
+  .sp-row b, .sp-row p { font-size: 14px; }
+  .sp-row p { overflow-wrap: anywhere; }
+  .sp-row button { font-size: 15px; }
+  .sp-inline input { min-width: 0; flex: 1 1 200px; height: 44px; font-size: 16px; }
+  .sp-inline button { height: 44px; }
+  .sp-radios label { height: 52px; font-size: 15px; }
+  .sp-radios .dot { width: 20px; height: 20px; }
+  .sp-links li { padding: 14px 0; font-size: 14px; }
+  .sp-modal input { height: 44px; font-size: 16px; }
+
+  /* ========================================== Hall of Fame ========================================== */
+  .hof { min-height: 100dvh; padding-bottom: calc(var(--mb-nav-h) + env(safe-area-inset-bottom)); box-sizing: border-box; }
+  .hof .mh { display: none; }
+  .hof-groups { grid-template-columns: minmax(0, 1fr); row-gap: 12px; padding: calc(20px + env(safe-area-inset-top)) 12px 0; }
+  .hof-group-head { margin: 0; }
+  .hof-cards { margin: 0; height: auto; flex-wrap: nowrap; gap: 6px; }
+  .hof-card, .hof-card.is-active { flex: 1 1 0; height: 76px; padding: 0 10px; border-radius: 8px !important; }
+  .hof-card .hof-tile { display: none; }
+  .hof-card-text > * { white-space: normal; }
+  .hof-card-text { font-size: 12px; line-height: 15px; }
+  .hof-card-text b, .hof-card.is-active .hof-card-text b { font-size: 15px; line-height: 19px; }
+  .hof-main { grid-template-columns: minmax(0, 1fr); row-gap: 24px; padding: 24px 12px 0; }
+  .hof-stage { padding: 0; }
+  .hof-intro { text-align: center; }
+  .hof-intro h1 { font-size: 28px; line-height: 34px; }
+  .hof-intro p { font-size: 17px; line-height: 23px; }
+  .hof-toggle { margin: 20px auto 0; width: 220px; height: 44px; }
+  .hof-toggle a { font-size: 15px; }
+  /* Podium: horizontal cards, 1st / 2nd / 3rd stacked (Figma "Hall of Fame" mobile). */
+  .hof-podium { margin-top: 24px; grid-template-columns: minmax(0, 1fr); row-gap: 12px; padding: 0; }
+  .hof-medal, .hof-medal--gold, .hof-medal--silver, .hof-medal--bronze { width: auto; height: 96px; margin: 0; padding: 3px 3px 3px 84px; display: block; }
+  .hof-medal--gold { order: -1; }
+  .hof-medal--bronze { order: 1; }
+  .hof-medal-top, .hof-medal--gold .hof-medal-top { position: absolute; left: 0; top: 0; bottom: 0; width: 84px; height: auto; margin: 0; align-items: center; }
+  .hof-place { margin: 0; font-size: 30px; line-height: 1; }
+  .hof-place sup { font-size: 18px; }
+  .hof-medal-body, .hof-medal--gold .hof-medal-body { position: relative; inset: auto; top: 0; height: 100%; border-radius: 0 6px 6px 0; display: block; }
+  .hof-medal-avatar, .hof-medal--gold .hof-medal-avatar, .hof-medal--bronze .hof-medal-avatar { left: 96px; top: 50%; width: 72px; height: 72px; margin: -36px 0 0; }
+  .hof-medal-who, .hof-medal--bronze .hof-medal-who { left: 182px; right: 10px; top: 10px; text-align: left; }
+  .hof-medal-who strong, .hof-medal-who span { font-size: 17px; line-height: 22px; }
+  .hof-amount, .hof-medal--bronze .hof-amount { left: 182px; top: auto; bottom: 10px; transform: none; min-width: 0; font-size: 16px; }
+  .hof-ranking { border-radius: 12px; }
+  .hof-ranking li { height: 64px; }
+  .hof-ranking .who b { font-size: 16px; }
+}
+@media (max-width: 380px) {
+  .pf-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gp-ranks, .gp-stats, .gp-dcards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gp-tgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hof-card-text { font-size: 11px; }
+}
+/* Tablet: two columns where the phone stacks. */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .pf-pair, .gp-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gp-ranks, .gp-dcards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .gp-tgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .league-page--results .fixture-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

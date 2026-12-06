@@ -8,6 +8,7 @@ import { formatDateTime, toDateInput, toTimeInput } from "@/lib/admin/format";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { deleteResource } from "@/features/admin/resource-actions";
 import { postponeMatch, publishMatchday, saveMatchday } from "@/features/admin/saisie-actions";
+import { sheetIssues } from "@/features/admin/sheet-issues";
 import { ensureRulesSettings } from "@/services/rules-settings";
 import type { RulesSettings } from "@/rules/settings";
 
@@ -37,12 +38,19 @@ export default async function SaisiePage({ searchParams }: { searchParams: Promi
   const dayIds = (days ?? []).map((d) => d.id);
   const { data: matches } = dayIds.length ? await db.from("matches").select("id,matchday_id,home_club_id,away_club_id,kickoff_at,home_score,away_score,is_postponed,sheet_status").in("matchday_id", dayIds).order("kickoff_at") : { data: [] };
   const now = Date.now();
-  // "Erreur" (client, 29 Nov): a saved sheet whose goals (+ own goals) do not add up to the final score. Club-independent on purpose.
+  // "Erreur" (client, 6 Dec): a slip in a saved sheet, from inattention or something forgotten (see sheetIssues).
   const sheetIds = (matches ?? []).filter((m) => m.sheet_status !== "none" && m.home_score !== null && m.away_score !== null).map((m) => m.id);
-  const { data: sheetGoals } = sheetIds.length ? await db.from("player_match_stats").select("match_id,goals,own_goals").in("match_id", sheetIds) : { data: [] };
-  const scored = new Map<string, number>();
-  for (const row of sheetGoals ?? []) scored.set(row.match_id, (scored.get(row.match_id) ?? 0) + Number(row.goals) + Number(row.own_goals));
-  const sheetError = new Set((matches ?? []).filter((m) => sheetIds.includes(m.id) && (scored.get(m.id) ?? 0) !== Number(m.home_score) + Number(m.away_score)).map((m) => m.id));
+  const { data: sheetRows } = sheetIds.length ? await db.from("player_match_stats").select("match_id,started,minutes_played,goals,assists,own_goals,penalties_scored,yellow_cards,red_cards,saves,players(club_id,position)").in("match_id", sheetIds) : { data: [] };
+  const clubName = new Map((allClubs ?? []).map((c) => [c.id, clubShortName(c.name)]));
+  const sheetError = new Map<string, string[]>();
+  for (const m of (matches ?? []).filter((x) => sheetIds.includes(x.id))) {
+    const rows = (sheetRows ?? []).filter((r) => r.match_id === m.id).flatMap((r) => {
+      const player = Array.isArray(r.players) ? r.players[0] : r.players;
+      return player ? [{ clubId: player.club_id, position: player.position, started: r.started, minutes: r.minutes_played, goals: r.goals, assists: r.assists, ownGoals: r.own_goals, penaltiesScored: r.penalties_scored, yellowCards: r.yellow_cards, redCards: r.red_cards, saves: r.saves }] : [];
+    });
+    const issues = sheetIssues({ homeClubId: m.home_club_id, awayClubId: m.away_club_id, homeScore: Number(m.home_score), awayScore: Number(m.away_score), homeName: clubName.get(m.home_club_id) ?? "Domicile", awayName: clubName.get(m.away_club_id) ?? "Extérieur" }, rows);
+    if (issues.length) sheetError.set(m.id, issues);
+  }
   const dayState = (dayId?: string): "todo" | "done" | "idle" => {
     const list = (matches ?? []).filter((m) => m.matchday_id === dayId && !m.is_postponed);
     if (!list.length) return "idle";
@@ -102,7 +110,7 @@ export default async function SaisiePage({ searchParams }: { searchParams: Promi
                   <select className="ad-select" form="saisie-form" name={f("home")} defaultValue={match?.home_club_id ?? ""} aria-label={`Équipe domicile ${i + 1}`}><option value="">Équipe domicile</option>{clubOptions}</select>
                   <select className="ad-select" form="saisie-form" name={f("away")} defaultValue={match?.away_club_id ?? ""} aria-label={`Équipe extérieure ${i + 1}`}><option value="">Équipe extérieure</option>{clubOptions}</select>
                   <div className="ad-match-actions">
-                    {match && sheetError.has(match.id) ? <Link className="ad-btn ad-btn--sm ad-sheet-btn ad-sheet-btn--error" href={`/admin/saisie/${number}/${match.id}`} title="Les buts saisis ne correspondent pas au score">Erreur</Link>
+                    {match && sheetError.has(match.id) ? <Link className="ad-btn ad-btn--sm ad-sheet-btn ad-sheet-btn--error" href={`/admin/saisie/${number}/${match.id}`} title={`À vérifier : ${sheetError.get(match.id)!.join(" ")}`}>Erreur</Link>
                       : match?.sheet_status === "validated" ? <Link className="ad-btn ad-btn--sm ad-sheet-btn ad-sheet-btn--ok" href={`/admin/saisie/${number}/${match.id}`}>Validé</Link>
                       : match && state !== "upcoming" ? <Link className="ad-btn ad-btn--sm ad-sheet-btn ad-sheet-btn--todo" href={`/admin/saisie/${number}/${match.id}`}>Saisir</Link>
                       : <span className="ad-btn ad-btn--sm ad-sheet-btn ad-sheet-btn--todo" aria-disabled="true" style={{ opacity: .35 }}>Saisir</span>}

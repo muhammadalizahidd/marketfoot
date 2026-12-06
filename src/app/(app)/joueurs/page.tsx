@@ -39,7 +39,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
     dir: query.dir === "asc" ? "asc" : "desc",
     page: Math.max(1, Math.floor(Number(query.page)) || 1),
     size: [10, 20, 50].includes(Number(query.size)) ? Number(query.size) : 10,
-    open: (["prix", "club", "poste"] as const).find((item) => item === query.open),
+    open: (["prix", "club", "poste", "filtres"] as const).find((item) => item === query.open),
     player: query.player,
   };
   // Price inputs are typed in M€ in the form; links keep the value in euros.

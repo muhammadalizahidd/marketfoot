@@ -39,6 +39,8 @@ export type PlayerTableRow = {
   goals: number;
   assists: number;
   saves: number;
+  /** Matches played without conceding (view player_catalogue.clean_sheets). */
+  cleanSheets: number;
   ownGoals: number;
   penalties: number;
   yellow: number;
@@ -48,14 +50,14 @@ export type PlayerTableRow = {
 /** Columns the database view can order by directly; everything else is sorted in memory. */
 const viewColumns: Record<string, string> = {
   name: "last_name", value: "marketfoot_value", initialValue: "initial_value", earnings: "earnings", holders: "holders", lineups: "lineups",
-  matches: "matches", starters: "starters", goals: "goals", assists: "assists", saves: "saves", penalties: "penalties", yellow: "yellow", red: "red",
+  matches: "matches", starters: "starters", goals: "goals", assists: "assists", saves: "saves", cleanSheets: "clean_sheets", penalties: "penalties", yellow: "yellow", red: "red",
 };
 const memorySorts = new Set(["buys", "sells", "lastMercato", "lastEarning", "ownGoals"]);
 
 type CatalogueRow = {
   id: string; first_name: string | null; last_name: string; position: string; club_id: string; club: string; marketfoot_value: number | string; initial_value: number | string;
   earnings: number | string; holders: number | string; goals: number | string; assists: number | string; penalties: number | string; yellow: number | string; red: number | string;
-  saves: number | string; matches: number | string; starters: number | string; lineups: number | string;
+  saves: number | string; clean_sheets: number | string; matches: number | string; starters: number | string; lineups: number | string;
 };
 
 const startOfParisDay = () => {
@@ -113,7 +115,7 @@ export async function getPlayersTable(filters: PlayersQuery) {
   const speculation = filters.view === "speculation";
   const inMemory = speculation || memorySorts.has(filters.sort ?? "");
   const search = filters.q?.trim().replace(/[%_,().]/g, " ").slice(0, 80);
-  const select = "id,first_name,last_name,position,club_id,club,marketfoot_value,initial_value,earnings,holders,goals,assists,penalties,yellow,red,saves,matches,starters,lineups";
+  const select = "id,first_name,last_name,position,club_id,club,marketfoot_value,initial_value,earnings,holders,goals,assists,penalties,yellow,red,saves,clean_sheets,matches,starters,lineups";
   let query = db.from("player_catalogue").select(select, { count: "exact" }).eq("is_active", true);
   if (search) query = query.or(`first_name.ilike.%${search}%,last_name.ilike.%${search}%`);
   if (filters.position && ["GK", "DF", "MF", "FW"].includes(filters.position)) query = query.eq("position", filters.position);
@@ -151,7 +153,7 @@ export async function getPlayersTable(filters: PlayersQuery) {
     lastMercato: more.lastMercato.get(row.id) ?? 0,
     buys: counts.buys.get(row.id) ?? 0,
     sells: counts.sells.get(row.id) ?? 0,
-    matches: Number(row.matches), starters: Number(row.starters), goals: Number(row.goals), assists: Number(row.assists), saves: Number(row.saves),
+    matches: Number(row.matches), starters: Number(row.starters), goals: Number(row.goals), assists: Number(row.assists), saves: Number(row.saves), cleanSheets: Number(row.clean_sheets),
     ownGoals: more.ownGoals.get(row.id) ?? 0, penalties: Number(row.penalties), yellow: Number(row.yellow), red: Number(row.red),
   }));
 

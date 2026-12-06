@@ -31,6 +31,8 @@ export type MatchRow = {
   ownGoals: number;
   total: number;
   lines: EarningLine[];
+  /** True when `total` is the amount stored by the completed matchday settlement; false = live estimate with today's barème. */
+  settled?: boolean;
 };
 export type ActivityEvent = { id: string; at: string; kind: "achat" | "vente" | "mercato" | "primes"; label: string; impact: number; value: number };
 export type PlayerProfile = {
@@ -91,7 +93,7 @@ export async function getPlayerProfile(playerId: string, userId?: string): Promi
   const { data: seasonDays } = season ? await db.from("matchdays").select("id,number,opens_at,closes_at").eq("season_id", season.id).order("number") : { data: [] };
   const dayIds = (seasonDays ?? []).map((day) => day.id);
   const [{ data: history }, { data: stats }, { data: fixtures }, { data: clubs }, squadCounts, owned, { data: boughtDirect }, { data: soldDirect }, { data: boughtOrders }, { data: soldOrders }] = await Promise.all([
-    db.from("player_value_history").select("id,value_kind,reason,previous_value,next_value,created_at").eq("player_id", playerId).order("created_at"),
+    db.from("player_value_history").select("id,value_kind,reason,previous_value,next_value,created_at,matchday_id,settlement_id").eq("player_id", playerId).order("created_at"),
     db.from("player_match_stats").select("match_id,started,minutes_played,goals,assists,own_goals,yellow_cards,red_cards,penalties_scored,penalties_missed,penalties_saved,saves,substitutions_out").eq("player_id", playerId),
     db.from("matches").select("id,kickoff_at,home_club_id,away_club_id,home_score,away_score,is_postponed,matchdays!inner(id,number,season_id)").or(`home_club_id.eq.${clubId},away_club_id.eq.${clubId}`).order("kickoff_at"),
     db.from("clubs").select("id,name,short_name"),
@@ -102,11 +104,12 @@ export async function getPlayerProfile(playerId: string, userId?: string): Promi
     db.from("mercado_orders").select("updated_at").eq("bought_player_id", playerId).eq("status", "executed").in("matchday_id", dayIds),
     db.from("mercado_orders").select("updated_at").eq("sold_player_id", playerId).eq("status", "executed").in("matchday_id", dayIds),
   ]);
+  const settledPrimes = await storedPrimes(history ?? []);
   const shorts = new Map((clubs ?? []).map((item) => [item.id, clubCode(item.name)]));
   const statByMatch = new Map((stats ?? []).map((stat) => [stat.match_id, stat]));
   const ownMatches = ((fixtures ?? []) as unknown as Fixture[]).filter((match) => one(match.matchdays)?.season_id === season?.id && !match.is_postponed && match.home_score !== null && match.away_score !== null);
 
-  const rows: MatchRow[] = ownMatches.map((match) => {
+  const explainMatch = (match: Fixture) => {
     const isHome = match.home_club_id === clubId;
     const goalsFor = (isHome ? match.home_score : match.away_score)!;
     const goalsAgainst = (isHome ? match.away_score : match.home_score)!;
@@ -118,12 +121,37 @@ export async function getPlayerProfile(playerId: string, userId?: string): Promi
     };
     // Defensive: a stat line with no minutes cannot carry match facts (the rules module rejects it), so ignore them.
     if (input.minutesPlayed === 0) Object.assign(input, { started: false, goals: 0, assists: 0, ownGoals: 0, yellowCards: 0, redCards: 0, penaltiesScored: 0, penaltiesMissed: 0, penaltiesSaved: 0, saves: 0, substitutionsOut: 0 });
-    const explained = explainPlayerMatchEffect(player.position, input, teamResultOf(isHome, goalsFor, goalsAgainst));
+    return { isHome, goalsFor, goalsAgainst, input, explained: explainPlayerMatchEffect(player.position, input, teamResultOf(isHome, goalsFor, goalsAgainst)) };
+  };
+  const explainedByMatch = new Map(ownMatches.map((match) => [match.id, explainMatch(match)]));
+  // The stored prime is one figure per matchday. When the club played several completed fixtures in the same matchday
+  // (a postponed match re-attached to it), the settlement paid them together: each row keeps its own live amount and the
+  // last fixture of the matchday carries the difference, so the matchday adds up to the stored figure exactly once.
+  const fixturesByDay = new Map<string, Fixture[]>();
+  for (const match of ownMatches) {
+    const dayId = one(match.matchdays)!.id;
+    fixturesByDay.set(dayId, [...(fixturesByDay.get(dayId) ?? []), match]);
+  }
+  const storedFor = (match: Fixture) => {
+    const siblings = fixturesByDay.get(one(match.matchdays)!.id) ?? [match];
+    const stored = settledPrimes.get(one(match.matchdays)!.id);
+    if (stored === undefined || siblings.length <= 1) return stored;
+    const own = explainedByMatch.get(match.id)!.explained.total;
+    if (siblings[siblings.length - 1].id !== match.id) return own;
+    return stored - siblings.slice(0, -1).reduce((sum, item) => sum + explainedByMatch.get(item.id)!.explained.total, 0);
+  };
+
+  const rows: MatchRow[] = ownMatches.map((match) => {
+    const { goalsFor, goalsAgainst, input, explained } = explainedByMatch.get(match.id)!;
+    // Settled matchday: show what the settlement actually paid, not a recomputation with today's barème. The breakdown is
+    // still rebuilt from the current scale, so a difference is shown as one balancing line and the lines add up to the total.
+    const stored = storedFor(match);
+    const lines = stored === undefined || stored === explained.total ? explained.lines : [...explained.lines, { key: "settled-scale", label: "Écart barème du règlement", amount: stored - explained.total }];
     return {
       day: one(match.matchdays)!.number, kickoff: match.kickoff_at, homeId: match.home_club_id, awayId: match.away_club_id, matchHref: `/ligue-1?${new URLSearchParams({ season: one(match.matchdays)!.season_id, day: one(match.matchdays)!.id, view: "results", match: match.id })}`, home: shorts.get(match.home_club_id) ?? "—", away: shorts.get(match.away_club_id) ?? "—", homeScore: match.home_score!, awayScore: match.away_score!,
       result: (goalsFor > goalsAgainst ? "win" : goalsFor < goalsAgainst ? "loss" : "draw") as MatchRow["result"], minutes: input.minutesPlayed, started: input.started, substitutedOut: (input.substitutionsOut ?? 0) > 0, played: input.minutesPlayed > 0,
       goals: input.goals, assists: input.assists, cleanSheet: input.minutesPlayed > 0 && goalsAgainst === 0 && (player.position === "GK" || player.position === "DF"), yellow: input.yellowCards, red: input.redCards, ownGoals: input.ownGoals,
-      total: explained.total, lines: explained.lines,
+      total: stored ?? explained.total, lines, settled: stored !== undefined,
     };
   }).sort((a, b) => b.day - a.day);
 
@@ -186,6 +214,26 @@ export async function getPlayerProfile(playerId: string, userId?: string): Promi
       : [{ at: new Date().toISOString(), value, reason: "initial" }],
     rows,
   };
+}
+
+type HistoryRow = { reason: string; value_kind: string; previous_value: number | string; next_value: number | string; created_at: string; matchday_id: string | null; settlement_id: string | null };
+
+/**
+ * The player's own prime per matchday as stored by the settlement (C12): the real_value delta written by
+ * commit_matchday_settlement (reason 'matchday_settlement') for a settlement that is still 'completed'.
+ * This is the player-level prime (starter flag from the match, no captain), the same figure as the catalogue's
+ * "Dernière Prime"; settlement_player_effects.normal_effect is per gamer snapshot and follows that gamer's
+ * starter choice, so it is not the player's own prime. Only caveat: the stored delta is floored at a real value of 0.
+ */
+async function storedPrimes(history: HistoryRow[]) {
+  const rows = history.filter((row) => row.value_kind === "real_value" && row.reason === "matchday_settlement" && row.settlement_id && row.matchday_id);
+  const byDay = new Map<string, number>();
+  if (!rows.length) return byDay;
+  const { data: settlements } = await createSupabaseAdminClient().from("matchday_settlements").select("id").in("id", [...new Set(rows.map((row) => row.settlement_id!))]).eq("status", "completed");
+  const completed = new Set((settlements ?? []).map((item) => item.id as string));
+  // History is in chronological order: the latest completed settlement of a matchday wins.
+  for (const row of rows) if (completed.has(row.settlement_id!)) byDay.set(row.matchday_id!, Number(row.next_value) - Number(row.previous_value));
+  return byDay;
 }
 
 /** Chronological ledger of everything that moved a player's value: purchases, sales, Mercato demand and primes. */

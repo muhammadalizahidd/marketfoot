@@ -38,7 +38,7 @@ export function RankingTable({ metric, rows, meId, sort, dir, sortHref }: { metr
     <Link key={key} href={sortHref(key, sort === key && dir === "asc" ? "desc" : "asc")} aria-sort={sort === key ? (dir === "asc" ? "ascending" : "descending") : undefined}>{label}{sort === key ? caret : arrow}</Link>
   );
   return (
-    <section className="rk-table" aria-label="Classement">
+    <section className={`rk-table rk-table--${metric}`} aria-label="Classement">
       <div className="rk-row rk-head" style={{ gridTemplateColumns: template }}>
         {head("rank", "Rang")}{head("username", "Nom")}{head("club", "Club préféré")}
         {columns.map((column) => head(column.key, column.label))}

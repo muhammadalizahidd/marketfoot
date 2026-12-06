@@ -49,10 +49,35 @@ test("3-goal and 8-save bonuses are added once and not weighted", () => {
   assert.equal(explainPlayerMatchEffect("GK", { ...base, saves: 7, goalsConceded: 1 }).lines.some((line) => line.key === "eight-saves"), false);
 });
 
-test("a player who did not play gets nothing (no team result, no clean sheet)", () => {
+test("a player who did not play gets only 'Non joué' −200 000 € (client, 6 Dec): no team result, no clean sheet", () => {
   const explained = explainPlayerMatchEffect("DF", { ...base, minutesPlayed: 0, started: false, goalsConceded: 0 }, teamResultOf(true, 3, 0));
-  assert.equal(explained.total, 0);
-  assert.equal(explained.lines.length, 0);
+  assert.equal(explained.total, -200_000);
+  assert.deepEqual(explained.lines.map((line) => line.key), ["not-played"]);
+});
+
+// Client examples of 6 Dec 2026 (weightings and playing time).
+test("client example: FW comes on at 72' (18'), 1 assist, 1 yellow, home win 2-0 = +108 000 €", () => {
+  const explained = explainPlayerMatchEffect("FW", { ...base, started: false, minutesPlayed: 18, assists: 1, yellowCards: 1, goalsConceded: 0 }, teamResultOf(true, 2, 0));
+  const by = Object.fromEntries(explained.lines.map((line) => [line.key, line.amount]));
+  assert.deepEqual(by, { team: 16_000, role: 16_000, "clean-sheet": 4_000, assists: 216_000, yellow: -144_000 });
+  assert.equal(explained.total, 108_000);
+});
+test("client example: Dembélé, starter, off at 62', 1 goal, home win 2-0 = +321 000 €", () => {
+  assert.equal(calculatePlayerMatchEffect("FW", { ...base, minutesPlayed: 62, goals: 1, goalsConceded: 0 }, teamResultOf(true, 2, 0)), 321_000);
+});
+test("client example: DF, 71', home loss 1-4 = −72 000 € (goals conceded are not weighted)", () => {
+  const explained = explainPlayerMatchEffect("DF", { ...base, minutesPlayed: 71, goalsConceded: 4 }, teamResultOf(true, 1, 4));
+  const by = Object.fromEntries(explained.lines.map((line) => [line.key, line.amount]));
+  assert.deepEqual(by, { team: -96_000, role: 64_000, conceded: -40_000 });
+  assert.equal(explained.total, -72_000);
+});
+test("playing-time prime: one prime for everybody, weighted low (client, 6 Dec)", () => {
+  const time = (minutes: number, started: boolean) => explainPlayerMatchEffect("MF", { ...base, started, minutesPlayed: minutes }).lines.find((line) => line.key === "role");
+  assert.equal(time(90, true)?.amount, 80_000);
+  assert.equal(time(68, true)?.amount, 56_000);
+  assert.equal(time(42, false)?.amount, 40_000);
+  assert.equal(time(15, false)?.amount, 16_000);
+  assert.equal(time(90, true)?.label, "Temps de jeu");
 });
 
 test("there is no 'substituted' line any more", () => {
