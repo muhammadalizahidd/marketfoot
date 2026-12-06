@@ -7,3 +7,9 @@
   # browser bundle by Next.js, and APP_URL is the public site origin.
   # Real secrets (SUPABASE_SERVICE_ROLE_KEY, DATABASE_URL) are still scanned.
   SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,APP_URL"
+
+# Run the Next.js runtime so pages, server routes and middleware are deployed
+# as Netlify Functions. Without it only static assets are published and every
+# page returns "Page not found".
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
