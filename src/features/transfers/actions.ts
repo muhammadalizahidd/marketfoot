@@ -45,7 +45,7 @@ async function loadTransferContext(formData: FormData) {
   const bought = players.find((player) => player.id === parsed.data.boughtPlayerId);
   if (!sold || !bought) return { error: "Un joueur sélectionné n’est plus disponible." } as const;
   if (sold.position !== bought.position) return { error: "Un transfert doit remplacer un joueur par un joueur du même poste." } as const;
-  const clubCheck = validateReplacementClubLimit([...squad.squad_members.filter((member) => member.player_id !== sold.id).map((member) => ({ clubId: one(member.players)?.club_id ?? "" })), { clubId: bought.club_id }]);
+  const clubCheck = validateReplacementClubLimit([...squad.squad_members.filter((member) => member.player_id !== sold.id).map((member) => ({ clubId: one(member.players)?.club_id ?? "" })), { clubId: bought.club_id }], bought.club_id);
   if (!clubCheck.ok) return { error: clubCheck.message } as const;
   return { user, squad, finance, matchday, sold, bought } as const;
 }

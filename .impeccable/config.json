@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "dm sans",
+        "createdAt": "2026-12-06T11:49:55.298Z",
+        "reason": "app font in src/app/shell.css --mf-font; DESIGN.md is stale (Arial)"
+      }
+    ]
+  }
+}

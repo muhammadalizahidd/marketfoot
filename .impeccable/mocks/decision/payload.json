@@ -1,0 +1,43 @@
+{
+  "title": "Landing page structure",
+  "question": "All three keep the app's look (striped blue header, white cards, DM Sans, jerseys, pitch green). Pick the structure for the new landing page; the login page follows the same shell.",
+  "options": [
+    {
+      "id": "pitch",
+      "kind": "assigned",
+      "label": "Your team on the pitch",
+      "kicker": "THE ROLL",
+      "lineage": "the app's Composition screen",
+      "thesis": "Open on a real 11 on the green pitch, each jersey card showing today's market value moving up or down: the visitor sees the game before reading about it.",
+      "palette": ["#0b5fff", "#054ac3", "#00a936", "#ffffff", "#FCFAFA", "#ffc400"],
+      "materials": ["striped app header", "pitch with jersey cards", "white sign-up card"],
+      "viewport": "Left: headline 'Votre équipe de Ligue 1 a une valeur de marché' and the sign-up card itself (pseudo, e-mail, mot de passe, Google). Right: a full pitch with 11 real players and live values.",
+      "risk": "The pitch is large; on phones it must shrink to a compact 4-3-3 strip under the form.",
+      "html": ".impeccable/mocks/decision/pitch.html"
+    },
+    {
+      "id": "market",
+      "kind": "dealt",
+      "label": "The player market board",
+      "lineage": "the app's Joueurs / Ligue 1 tables",
+      "thesis": "Sell the market idea: the real fixture strip on top, the headline 'La Ligue 1 se joue aussi en bourse', the five-step loop, and a live table of the most valuable players with their last-matchday moves.",
+      "palette": ["#0b5fff", "#054ac3", "#f4f4f4", "#ffffff", "#00a936", "#ff2b2b"],
+      "materials": ["fixture strip band", "ranking table with tabs", "loop step cards"],
+      "viewport": "Header with Se connecter + Hall of Fame, the grey fixture band with real J13 scores, then headline and two buttons beside the player market table.",
+      "risk": "Closest to a classic split hero; the table must carry the page so it doesn't read as a template.",
+      "html": ".impeccable/mocks/decision/market.html"
+    },
+    {
+      "id": "podium",
+      "kind": "dealt",
+      "label": "The race for the Hall of Fame",
+      "lineage": "the app's Hall of Fame and Classements",
+      "thesis": "Lead with competition: the striped blue header grows into a stage where the real top 3 managers stand on a podium, then three live cards: Ligue 1 table, most valuable players, next match.",
+      "palette": ["#0b5fff", "#054ac3", "#ffc400", "#ffffff", "#FCFAFA"],
+      "materials": ["full-width striped stage", "podium blocks with trophies", "white data cards"],
+      "viewport": "A tall blue stage: headline 'Qui sera le meilleur manager de Ligue 1 ?' with Créer mon équipe, and the live podium (ClubDesCinq, Palluuul, Jilou89) on the right.",
+      "risk": "Shows gamer pseudos publicly (you approved top gamers); explains the game less directly than the pitch.",
+      "html": ".impeccable/mocks/decision/podium.html"
+    }
+  ]
+}

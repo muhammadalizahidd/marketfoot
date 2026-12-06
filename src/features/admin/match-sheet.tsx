@@ -11,15 +11,12 @@ import { clubShortName } from "@/lib/names";
 export type SheetRow = { playerId: string; name: string; position: "GK" | "DF" | "MF" | "FW"; clubId: string; started: boolean; minutes: number; goals: number; assists: number; penalties_scored: number; own_goals: number; penalties_missed: number; yellow_cards: number; red_cards: number; saves: number; stoppage_time_goals: number };
 export type SheetCandidate = { id: string; name: string; position: SheetRow["position"]; clubId: string };
 
-/** Event columns with the Figma icons (public/images/admin/events). The last one counts added-time goals, used only by the Fergie Time bonus. */
+/** Event columns with the Figma icons (public/images/admin/events). The added-time goals column left with the Fergie Time bonus (client, 6 Dec). */
 const columns = [
   ["goals", "goal", "Buts"], ["assists", "assist", "Passes décisives"], ["penalties_scored", "penalty-scored", "Pénaltys marqués"], ["own_goals", "own-goal", "Buts contre son camp"],
   ["penalties_missed", "penalty-missed", "Pénaltys manqués"], ["yellow_cards", "yellow", "Cartons jaunes"], ["red_cards", "red", "Cartons rouges"], ["saves", "saves", "Arrêts"],
-  ["stoppage_time_goals", null, "Buts marqués dans le temps additionnel (sert uniquement au bonus Fergie Time)"],
 ] as const;
-const stopwatch = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="8" /><path d="M12 10v4l2 2M9 2h6M12 2v4" /></svg>;
-function headIcon(icon: string | null, label: string) {
-  if (!icon) return <span className="ad-event-ico" title={label} aria-label={label}>{stopwatch}</span>;
+function headIcon(icon: string, label: string) {
   // eslint-disable-next-line @next/next/no-img-element
   return <img className="ad-event-ico" src={`/images/admin/events/${icon}.png`} alt={label} title={label} width={22} height={22} />;
 }

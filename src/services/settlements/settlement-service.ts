@@ -30,6 +30,21 @@ export function buildPredictionEffects(matches: { id: string; home_score: number
   return results.map((result, index) => ({ gamerId: result.gamerId, squadName: result.squadName, eligible: eligible.length, correct: result.correct, ...calculatePredictionEarnings(percents[index], average, result.correct) }));
 }
 
+/**
+ * "Here we go": the players each squad bought at the last Mercato before this matchday's settlement, as "squadId:playerId".
+ * The last Mercato is the latest completed run attached to this matchday or an earlier one of the same season; its
+ * purchases are that matchday's executed Mercato orders.
+ */
+async function lastMercatoPurchases(admin: ReturnType<typeof createSupabaseAdminClient>, matchdayId: string): Promise<Set<string>> {
+  const { data: day } = await admin.from("matchdays").select("season_id,number").eq("id", matchdayId).single();
+  if (!day) return new Set();
+  const { data: runs } = await admin.from("mercado_runs").select("matchday_id,matchdays!inner(season_id,number)").eq("status", "completed").eq("matchdays.season_id", day.season_id).lte("matchdays.number", day.number);
+  const latest = (runs ?? []).map((run) => ({ matchdayId: run.matchday_id, number: one(run.matchdays)?.number ?? 0 })).sort((a, b) => b.number - a.number)[0];
+  if (!latest) return new Set();
+  const { data: orders } = await admin.from("mercado_orders").select("squad_id,bought_player_id").eq("matchday_id", latest.matchdayId).eq("status", "executed");
+  return new Set((orders ?? []).map((order) => `${order.squad_id}:${order.bought_player_id}`));
+}
+
 export async function buildSettlementReview(settlementId: string): Promise<Review> {
   await ensureRulesSettings();
   const admin = createSupabaseAdminClient();
@@ -38,7 +53,7 @@ export async function buildSettlementReview(settlementId: string): Promise<Revie
   if (settlement.status !== "pending") throw new Error("Ce règlement ne peut plus être exécuté.");
   const [{ data: snapshots }, { data: matches }] = await Promise.all([
     admin.from("matchday_squad_snapshots").select("id,gamer_id,squad_id,player_id,club_id,position,is_starter,is_captain,squads(name),players(first_name,last_name)").eq("matchday_id", settlement.matchday_id),
-    admin.from("matches").select("id,home_club_id,away_club_id,home_score,away_score,is_postponed").eq("matchday_id", settlement.matchday_id),
+    admin.from("matches").select("id,home_club_id,away_club_id,home_score,away_score,is_postponed,kickoff_at").eq("matchday_id", settlement.matchday_id),
   ]);
   if (!snapshots?.length) throw new Error("Aucun instantané d’équipe n’existe. Fermez d’abord la journée.");
   const playableMatches = (matches ?? []).filter((match) => !match.is_postponed);
@@ -71,6 +86,7 @@ export async function buildSettlementReview(settlementId: string): Promise<Revie
   const { data: plays } = await admin.from("bonus_plays").select("id,squad_id,bonus_id").eq("matchday_id", settlement.matchday_id);
   const enabledBonuses = new Set(getRulesSettings().bonus.list.filter((item) => item.enabled).map((item) => item.id));
   const gamerOfSquad = new Map(snapshots.map((source) => [source.squad_id, { gamerId: source.gamer_id, squadName: one(source.squads)?.name ?? "Équipe" }]));
+  const boughtAtLastMercato = await lastMercatoPurchases(admin, settlement.matchday_id);
   const bonuses: BonusEffect[] = [];
   for (const play of plays ?? []) {
     const owner = gamerOfSquad.get(play.squad_id);
@@ -80,7 +96,7 @@ export async function buildSettlementReview(settlementId: string): Promise<Revie
       if (!match) return [];
       const stat = statsByPlayer.get(source.player_id);
       const home = match.home_club_id === source.club_id;
-      return [{ position: source.position, isStarter: source.is_starter, played: (stat?.minutes_played ?? 0) > 0, startedMatch: stat?.started ?? false, goals: stat?.goals ?? 0, assists: stat?.assists ?? 0, penaltiesScored: stat?.penalties_scored ?? 0, stoppageTimeGoals: stat?.stoppage_time_goals ?? 0, teamGoalsFor: (home ? match.home_score : match.away_score) ?? 0, teamGoalsAgainst: (home ? match.away_score : match.home_score) ?? 0, postponed: match.is_postponed }];
+      return [{ position: source.position, isStarter: source.is_starter, played: (stat?.minutes_played ?? 0) > 0, startedMatch: stat?.started ?? false, goals: stat?.goals ?? 0, assists: stat?.assists ?? 0, penaltiesScored: stat?.penalties_scored ?? 0, saves: stat?.saves ?? 0, teamGoalsFor: (home ? match.home_score : match.away_score) ?? 0, teamGoalsAgainst: (home ? match.away_score : match.home_score) ?? 0, postponed: match.is_postponed, kickoffAt: match.kickoff_at, boughtAtLastMercato: boughtAtLastMercato.has(`${play.squad_id}:${source.player_id}`) }];
     });
     const succeeded = isBonusSuccessful(play.bonus_id as never, lineup);
     const amount = foldBonusIntoEffects(effects, owner.gamerId, play.bonus_id, succeeded);

@@ -32,13 +32,17 @@ const teamLabels: Record<TeamResultKey, string> = { away_win: "Victoire à l’e
  * The barème, itemised (client, 29 Nov, Figma "Barèmes – Primes"). This is the ONLY place the scale is applied: the
  * total of every caller (settlement, match sheet, player-profile breakdown) is the sum of these lines.
  *
- * - PH ("haute"): goal, penalty scored, assist, yellow, red, penalty missed, own goal. PB ("basse"): appearance ("Titulaire"),
- *   clean sheet, goals conceded, team result. Not weighted: saves, 3-goal bonus, 8-save bonus.
+ * - PH ("haute"): goal, penalty scored, assist, yellow, red, penalty missed, own goal. PB ("basse"): playing time ("Temps de jeu",
+ *   paid to anyone who plays: there is no starter / substitute prime any more), clean sheet, team result.
+ *   Not weighted: goals conceded, saves, 3-goal bonus, 8-save bonus (client examples, 6 Dec).
  * - Each line is rounded to the euro (80 000 × 0.7 is not exactly 56 000 in floating point).
- * - A player who did not play gets only the "not played" amount (0 by default): no team result, no clean sheet.
+ * - A player who did not play gets only the "not played" amount (−200 000 € by default): no team result, no clean sheet.
  * - `teamResult` is the club's result key; its barème amount is weighted like the other PB lines.
  *
- * Example (client): FW, 62', 1 goal, home win 1–0 → 80 000×0.7 + 150 000×1.3 + 80 000×0.7 + 20 000×0.7 = 321 000 €.
+ * Examples (client):
+ * - FW, 62', 1 goal, home win 1–0 → 80 000×0.7 + 150 000×1.3 + 80 000×0.7 + 20 000×0.7 = 321 000 €.
+ * - FW on at 72' (18'), 1 assist, 1 yellow, home win 2–0 → 16 000 + 216 000 − 144 000 + 16 000 + 4 000 = 108 000 €.
+ * - DF, 71', home loss 1–4 → 80 000×0.8 − 120 000×0.8 − 4×10 000 = −72 000 €.
  */
 export function explainPlayerMatchEffect(position: PlayerPosition, input: PlayerMatchInput, teamResult?: TeamResultKey): { total: number; lines: EarningLine[] } {
   const invalid = validatePlayerMatchInput(input); if (invalid) throw new Error(invalid);
@@ -53,9 +57,9 @@ export function explainPlayerMatchEffect(position: PlayerPosition, input: Player
   const add = (key: string, label: string, base: number, weight = 1) => { const amount = Math.round(base * weight); if (amount !== 0) lines.push({ key, label, amount, ...(weight !== 1 ? { weight } : {}) }); };
   const conceded = input.goalsConceded ?? 0;
   if (teamResult) add("team", teamLabels[teamResult], settings.teamResult[teamResult], w.low);
-  add("role", "Titulaire", primes.appearance[position], w.low);
+  add("role", "Temps de jeu", primes.appearance[position], w.low);
   add("clean-sheet", "Clean sheet", input.goalsConceded === 0 ? primes.cleanSheet[position] : 0, w.low);
-  add("conceded", `${conceded} but${conceded > 1 ? "s" : ""} encaissé${conceded > 1 ? "s" : ""}`, conceded * primes.conceded[position], w.low);
+  add("conceded", `${conceded} but${conceded > 1 ? "s" : ""} encaissé${conceded > 1 ? "s" : ""}`, conceded * primes.conceded[position]);
   add("goals", plural(input.goals, "But", "Buts"), input.goals * primes.goal[position], w.high);
   add("penalties", plural(input.penaltiesScored, "Pénalty réussi", "Pénaltys réussis"), input.penaltiesScored * primes.penaltyScored[position], w.high);
   add("assists", plural(input.assists, "Passe décisive", "Passes décisives"), input.assists * primes.assist[position], w.high);

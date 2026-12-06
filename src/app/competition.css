@@ -106,3 +106,53 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--color-focus);ou
   .league-page--results .competition-toolbar { display: none; } /* Figma: no filters or tabs on the results view */
   .league-page--results .lm { max-width: 922px; box-sizing: border-box; border: 1px solid var(--mf-line); box-shadow: none; }
 }
+
+/* ===================== Ligue 1 – Classement (Figma "Ligue 1 - Ranking") ===================== */
+.l1-table { overflow-x: auto; background: var(--color-surface); color: var(--color-ink); font-family: var(--mf-font); }
+.l1-table table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.league-page .l1-table th, .league-page .l1-table td { border: 0; vertical-align: middle; letter-spacing: 0; text-transform: none; }
+.league-page .l1-table th { height: 40px; padding: 0 0 0 16px; background: #f5f5f5; text-align: left; font-weight: 400; }
+.l1-table th a { display: inline-flex; align-items: center; gap: 6px; height: 20px; margin-left: -6px; padding: 0 6px; border-radius: 4px; color: #8a8a8a; font-size: 10px; text-decoration: none; white-space: nowrap; }
+.l1-table th a svg { flex: none; color: var(--mf-blue); transition: transform .15s ease; }
+.l1-table th a:hover { color: var(--color-ink); }
+.l1-table th a.is-sorted { background: #fff; color: #7a7a7a; }
+.l1-table th a.is-sorted.is-desc svg { transform: rotate(90deg); }
+.l1-table th a.is-sorted.is-asc svg { transform: rotate(-90deg); }
+.l1-table th:first-child a.is-sorted.is-asc svg { transform: none; } /* default order keeps the plain "›" of the frame */
+.league-page .l1-table td { height: 32px; padding: 0 0 0 16px; border-top: 1px solid var(--mf-line); font-size: 12px; white-space: nowrap; }
+.l1-rank { display: flex; align-items: center; gap: 6px; }
+.l1-table td strong { font-weight: 700; }
+.l1-pos { min-width: 14px; }
+.l1-move { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
+.l1-move::before { content: ""; width: 0; height: 0; border-style: solid; }
+.l1-move.is-same::before { border-width: 4.5px 0 4.5px 6px; border-color: transparent transparent transparent #7a7a7a; }
+.l1-move.is-up { color: #0cca4a; }
+.l1-move.is-up::before { border-width: 0 5px 6px; border-color: transparent transparent #0cca4a; }
+.l1-move.is-down { color: #ff1b1c; }
+.l1-move.is-down::before { border-width: 6px 5px 0; border-color: #ff1b1c transparent transparent; }
+.l1-club { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; color: inherit; text-decoration: none; }
+.l1-club:hover span { color: var(--mf-blue); }
+.l1-club img { flex: none; width: 12px; height: 12px; object-fit: contain; }
+.l1-club span { overflow: hidden; text-overflow: ellipsis; }
+.l1-table .team-form { gap: 4px; }
+.l1-table .team-form span { min-width: 14px; height: 14px; border-radius: 2px; background: #7a7a7a; font-size: 8px; line-height: 14px; }
+.l1-table .team-form .result-V { background: #0cca4a; }
+.l1-table .team-form .result-D { background: #ff1b1c; }
+
+@media (min-width: 1100px) {
+  .league-page--ranking .competition-toolbar { display: none; } /* Figma: season + matchday pickers sit top-right, no Résultats/Classement tabs */
+  .league-page--ranking .table-footer { max-width: 922px; }
+  .l1-ranking { max-width: 922px; }
+  .league-page--ranking .lf-bar { margin-bottom: 1px; }
+  .lf-day a { color: var(--mf-blue); }
+  .l1-ranking .position-tabs { display: flex; width: 290px; max-width: none; margin: 0; padding: 0; gap: 0; border-radius: 8px 0 0 0; background: #f9f7f7; box-shadow: 0 0 14px rgb(0 0 0 / 6%); overflow: hidden; }
+  .l1-ranking .position-tabs a { flex: 1 1 0; min-width: 0; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 0; background: none; box-shadow: none; color: #7a7a7a; font-family: var(--mf-font); font-size: 11px; font-weight: 400; }
+  .l1-ranking .position-tabs a:hover { color: var(--color-ink); }
+  .l1-ranking .position-tabs a.is-active { background: #085eff; color: #fff; font-weight: 700; }
+  .l1-ranking .l1-table { border-radius: 0 8px 0 0; }
+  /* Column starts from the frame: 0, 46, 196, then every 77.5px; Forme takes the rest of the 922px. */
+  .l1-table th { box-sizing: border-box; }
+  .l1-table th:nth-child(1) { width: 46px; }
+  .l1-table th:nth-child(2) { width: 150px; }
+  .l1-table th:nth-child(n+3):nth-child(-n+10) { width: 77.5px; }
+}

@@ -10,7 +10,8 @@ import { marketfootRulesConfig } from "./config";
 export const positionKeys = ["GK", "DF", "MF", "FW"] as const;
 export const honoursCategories = ["overall", "first_half", "primes", "predictions", "matchday_primes", "matchday_predictions"] as const;
 export const honoursBandKeys = ["1", "2", "3", "10", "20", "30", "50", "100"] as const;
-export const bonusIds = ["cholismo", "turpin", "clean-sheets", "sorti-du-frigo", "caviar-en-stock", "fergie-time"] as const;
+/** Client, 6 Dec 2026: eight bonuses. Le Turpin, Clean Sheets and Fergie Time were retired (stored plays keep their old ids). */
+export const bonusIds = ["football-champagne", "caviar-en-stock", "la-chatte-a-dede", "here-we-go", "sorti-du-frigo", "prime-time", "draps-propres", "cholismo"] as const;
 
 const money = z.number().finite();
 const perPosition = z.object({ GK: money, DF: money, MF: money, FW: money });
@@ -103,10 +104,7 @@ export const defaultRulesSettings: RulesSettings = {
   market: { ...marketfootRulesConfig.market },
   captain: { multiplier: 2 },
   predictions: { rewardPerCorrect: 150_000, shareToBudgetPct: 70, cubic: 0.008, linear: 8, base: 400, scale: 1200, min: -2_000_000, max: 2_000_000, negativePayoutDeducted: true },
-  bonus: { gainPct: 10, list: [
-    { id: "cholismo", enabled: true, maxPerSeason: 4 }, { id: "turpin", enabled: true, maxPerSeason: 4 }, { id: "clean-sheets", enabled: true, maxPerSeason: 4 },
-    { id: "sorti-du-frigo", enabled: true, maxPerSeason: 4 }, { id: "caviar-en-stock", enabled: true, maxPerSeason: 4 }, { id: "fergie-time", enabled: true, maxPerSeason: 4 },
-  ] },
+  bonus: { gainPct: 10, list: bonusIds.map((id) => ({ id, enabled: true, maxPerSeason: 4 })) },
   freeze: { hoursBeforeKickoff: 2 },
   primes: {
     weighting: {
@@ -126,7 +124,7 @@ export const defaultRulesSettings: RulesSettings = {
     penaltyMissed: flat(-100_000),
     ownGoal: flat(-100_000),
     conceded: flat(-10_000),
-    notPlayed: 0,
+    notPlayed: -200_000, // client, 6 Dec: "Non joué" stays at −200 k€
   },
   teamResult: { away_win: 130_000, home_win: 80_000, away_draw: 30_000, home_draw: -20_000, away_loss: -70_000, home_loss: -120_000 },
   honours: {

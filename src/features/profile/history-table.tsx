@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { Bench, Pitch, PlayerCard, type PitchPlayer } from "@/components/team/pitch";
 import type { HistoryRow, LineupPlayer, MatchdayCard, PlayerPrime } from "@/data/repositories/performance-repository";
-import { bonusCatalogue } from "@/lib/bonus-catalogue";
+import { bonusEntry } from "@/lib/bonus-catalogue";
 import { useExpandSet } from "@/lib/use-expand-set";
 import { loadMatchdayCards } from "./actions";
 
@@ -119,7 +119,7 @@ function DayCards({ seasonId, gamerId, day, bonusTitle }: { seasonId: string; ga
       {cardOrder.map(({ metric, label }) => {
         const card = cards?.find((item) => item.metric === metric);
         if (!card) return <article key={metric} className={`gp-dcard${cards === null ? " is-loading" : ""}`}><h3>{label}</h3><b className="gp-dcard-value">{cards === null ? "" : "—"}</b><span className="gp-dcard-rank is-none">{cards === null ? "" : "Non classé"}</span></article>;
-        const bonusName = metric === "bonus" ? bonusCatalogue.find((b) => b.id === card.bonusId)?.title ?? bonusTitle : undefined;
+        const bonusName = metric === "bonus" ? bonusEntry(card.bonusId)?.title ?? bonusTitle : undefined;
         const noBonus = metric === "bonus" && !card.bonusId;
         const value = metric === "honours" ? `${Math.round(card.value)} pts` : metric === "transfers" ? String(Math.round(card.value)) : noBonus ? "—" : signed(card.value);
         const tone = metric === "honours" || metric === "transfers" || noBonus ? "" : card.value > 0 ? " is-up" : card.value < 0 ? " is-down" : "";
