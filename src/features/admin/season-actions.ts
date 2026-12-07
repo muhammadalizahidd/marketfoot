@@ -42,7 +42,7 @@ export async function createSeason(_: AdminActionState, form: FormData): Promise
   const actor = await requireAdmin();
   const parsed = z.object({
     name: z.string().trim().min(3).max(60), starts_on: day, ends_on: day, intent: z.enum(["draft", "create"]),
-    cloneFrom: z.union([uuid, z.literal("")]), valueMode: z.enum(["", "end", "start"]),
+    cloneFrom: z.union([uuid, z.literal("")]), valueMode: z.enum(["", "end", "start"]).default(""), // the select only exists when "Reprendre les effectifs" is ticked
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Renseignez un nom (3 caractères minimum) et deux dates valides." };
   const input = parsed.data;
