@@ -145,7 +145,7 @@ export async function saveMatchSheet(_: AdminActionState, form: FormData): Promi
     const m = /^s\.([0-9a-f-]{36})\.(started|minutes|goals|assists|penalties_scored|own_goals|penalties_missed|yellow_cards|red_cards|saves)$/.exec(key);
     if (m && typeof value === "string") rows.set(m[1], { ...(rows.get(m[1]) ?? {}), [m[2]]: value });
   }
-  const records = [];
+  const records: Record<string, number | boolean | string>[] = [];
   for (const [playerId, row] of rows) {
     const num = (key: string) => Math.max(0, Math.floor(Number(row[key] ?? 0)) || 0);
     const started = row.started === "true";
@@ -161,7 +161,15 @@ export async function saveMatchSheet(_: AdminActionState, form: FormData): Promi
     if (invalid) return { error: `${invalid} (joueur ${playerId.slice(0, 8)})` };
     records.push(record);
   }
-  if (head.data.intent === "validate" && !records.some((record) => record.started)) return { error: "Renseignez au moins la composition d’une équipe avant de valider." };
+  if (head.data.intent === "validate") {
+    // Starters decide who earns the starter prime and who goes to the bench tally, so each team needs its 11.
+    const ids = records.map((record) => String(record.player_id));
+    const { data: sheetPlayers } = ids.length ? await db.from("players").select("id,club_id").in("id", ids) : { data: [] };
+    const clubOf = new Map((sheetPlayers ?? []).map((p) => [p.id, p.club_id]));
+    const startersOf = (clubId: string) => records.filter((record) => record.started && clubOf.get(String(record.player_id)) === clubId).length;
+    const short = [[match.home_club_id, "domicile"], [match.away_club_id, "extérieur"]].flatMap(([clubId, side]) => (startersOf(clubId) === 11 ? [] : [`${side} : ${startersOf(clubId)}/11`]));
+    if (short.length) return { error: `Il faut 11 titulaires par équipe (${short.join(", ")}). Dans le tableau de chaque équipe, utilisez la flèche ↑ pour passer un joueur de « Remplaçants » à « Titulaires » ; les minutes seules ne suffisent pas.` };
+  }
   if (records.length) {
     const { error } = await db.from("player_match_stats").upsert(records, { onConflict: "match_id,player_id" });
     if (error) return { error: "Impossible d’enregistrer les statistiques." };
@@ -183,16 +191,43 @@ export async function prefillMatchSheet(_: AdminActionState, form: FormData): Pr
   const id = uuid.safeParse(form.get("matchId"));
   if (!id.success) return { error: "Match invalide." };
   const db = createSupabaseAdminClient();
-  const { data: match } = await db.from("matches").select("matchday_id,home_club_id,away_club_id").eq("id", id.data).single();
+  const { data: match } = await db.from("matches").select("matchday_id,home_club_id,away_club_id,kickoff_at").eq("id", id.data).single();
   if (!match) return { error: "Match introuvable." };
-  const { data: players } = await db.from("players").select("id").eq("is_active", true).in("club_id", [match.home_club_id, match.away_club_id]);
-  const { data: existing } = await db.from("player_match_stats").select("player_id").eq("match_id", id.data);
+  const { data: players } = await db.from("players").select("id,club_id,position").eq("is_active", true).in("club_id", [match.home_club_id, match.away_club_id]);
+  const { data: existing } = await db.from("player_match_stats").select("player_id,started").eq("match_id", id.data);
   const have = new Set((existing ?? []).map((row) => row.player_id));
   const rows = (players ?? []).filter((p) => !have.has(p.id)).map((p) => ({ match_id: id.data, player_id: p.id }));
   if (rows.length) await db.from("player_match_stats").insert(rows);
-  await audit(actor.id, "match.sheet.prefill", "match", id.data, { added: rows.length });
+
+  // Likely line-up: for a team with no starter yet, take the players who started most of its last 5 validated matches
+  // (1 goalkeeper + the 10 most-used others). The admin still checks and adjusts it.
+  const startedIds = new Set((existing ?? []).filter((row) => row.started).map((row) => row.player_id));
+  let preselected = 0;
+  const picked: string[] = [];
+  for (const clubId of [match.home_club_id, match.away_club_id]) {
+    const squad = (players ?? []).filter((p) => p.club_id === clubId);
+    if (squad.some((p) => startedIds.has(p.id))) continue;
+    const { data: history } = await db.from("player_match_stats").select("player_id,match_id,matches!inner(kickoff_at,sheet_status)").eq("started", true).in("player_id", squad.map((p) => p.id)).eq("matches.sheet_status", "validated").lt("matches.kickoff_at", match.kickoff_at).neq("match_id", id.data);
+    const kickoffOf = new Map<string, string>();
+    for (const row of history ?? []) {
+      const joined = ([] as { kickoff_at: string }[]).concat(row.matches as never);
+      if (joined[0]) kickoffOf.set(row.match_id, joined[0].kickoff_at);
+    }
+    const recent = [...kickoffOf].sort((a, b) => b[1].localeCompare(a[1])).slice(0, 5).map(([matchId]) => matchId);
+    const starts = new Map<string, number>();
+    for (const row of history ?? []) if (recent.includes(row.match_id)) starts.set(row.player_id, (starts.get(row.player_id) ?? 0) + 1);
+    const ranked = squad.filter((p) => starts.has(p.id)).sort((a, b) => (starts.get(b.id) ?? 0) - (starts.get(a.id) ?? 0));
+    const keeper = ranked.find((p) => p.position === "GK");
+    const outfield = ranked.filter((p) => p.position !== "GK").slice(0, 10);
+    picked.push(...[...(keeper ? [keeper] : []), ...outfield].map((p) => p.id));
+  }
+  if (picked.length) {
+    const { error } = await db.from("player_match_stats").upsert(picked.map((playerId) => ({ match_id: id.data, player_id: playerId, started: true, minutes_played: 90 })), { onConflict: "match_id,player_id" });
+    if (!error) preselected = picked.length;
+  }
+  await audit(actor.id, "match.sheet.prefill", "match", id.data, { added: rows.length, preselected });
   revalidatePath("/admin/saisie", "layout");
-  return { success: `${rows.length} joueur(s) ajouté(s) à la feuille.` };
+  return { success: `${rows.length} joueur(s) ajouté(s) à la feuille.${preselected ? ` ${preselected} titulaire(s) présélectionné(s) d’après les 5 derniers matchs : vérifiez la composition de chaque équipe.` : " Aucune composition probable trouvée : passez les 11 titulaires de chaque équipe avec la flèche ↑."}` };
 }
 
 export async function addSheetPlayer(_: AdminActionState, form: FormData): Promise<AdminActionState> {

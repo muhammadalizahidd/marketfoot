@@ -1,87 +1,94 @@
 # PRD v1.3 vs platform — implemented / to implement
 
-Audit date: 2026-11-15. Spec: `MARKETFOOT_PRODUCT_FUNCTIONAL_PRD_v1.2.md` (v1.3 content, Game Rules v2 wins).
-Method: five read-only code audits (one per PRD slice) plus runs of the automated checks. Nothing was clicked through in a browser by the auditors; "UNVERIFIED" means present in code but not exercised.
+Audit date: 2026-12-06 (replaces the audit of 2026-11-15). Spec: `MARKETFOOT_PRODUCT_FUNCTIONAL_PRD_v1.2.md` (v1.3 content, Game Rules v2 wins).
+Method: PRD re-read in full, then checked against the code and the status table in `PRD_COMPLETION_PLAN.md` (1 Dec) plus the git history up to 6 Dec (runs 3a and 3b). Items the plan already marked done were not re-tested one by one. Nothing was clicked through in a browser for this audit.
 
-**Automated checks:** rules tests 32/32 pass · database tests 13/13 pass · `tsc` clean · ESLint on `src scripts tests`: 0 errors, 34 warnings.
+**Automated checks (6 Dec):** rules tests 61/61 pass · `tsc` clean. Database tests were **not run** (they write to the hosted QA season, which now holds real results). Last recorded result: 13/13 on 29 Nov; the tests added since (migrations 036–043: `a1`, `a3`, `a4-a7`, `a5`, `a6`, `a8`) have not been re-run in this audit. ESLint not re-run (last recorded: 0 errors, 34 warnings).
 **Status legend:** DONE · PARTIAL · MISSING · PRD-OPEN (client has not decided) · UNVERIFIED.
+
+**Summary:** the core game, the six rankings, the player / club / match pages, Hall of Fame, My Space and the admin console are built. 7 of the 8 defects of 15 Nov are fixed. What is left: 6 missing features (A2, B4, B5, B8, B9, B15), 2 partial items (C1, C5), the launch work (L1–L9), the R2/R3 responsive checks, and everything waiting on a client answer.
 
 ---
 
-## A. Confirmed defects to fix (highest priority)
+## A. Defects
 
-| # | Gap | PRD | Detail |
+| # | Gap | Status | Note |
 |---|---|---|---|
-| 1 | **Bench players credit the Budget** | §11.1, §6 (v1.3) | `calculateSettlementEffect` (src/rules/settlement.ts) runs `distributeEarnings` for every snapshot, starter or not. v1.3: only starters feed the Budget; bench primes are a separate tally (squad value + Bench ranking only). Verified by reading the code. |
-| 2 | **Postponed-match deferred earnings** | §13 | Postponed players are skipped and counted only. No store of the original starters, no payout (70/30) when the match is later played, no value increase. |
-| 3 | **Squad built while frozen is not held back** | §6.2 | `activation_matchday_id` is written but never read. |
-| 4 | **Tax / commission trusted from the app** | §8.4, §9 | `complete_direct_transfer` and `submit_mercado_order` only check `p_tax >= 0`. Recompute from `rules_settings` in SQL. |
-| 5 | **Honours awarded only at season end** | §16.1 | First-half and matchday badges are not awarded when their period ends; "Primes" honours use a cumulative snapshot that includes the bench. |
-| 6 | **Rank-change arrows wrong for phases** | §15.1 | `prev_rank` uses `p_day - 1`, ignored by the first/second-half windows. None on Palmarès. |
-| 7 | **Hard-coded values bypass Barèmes** | §23 | Initial-budget coefficients (0.8 / 0.02) in migration 0017; ±10k/±20k demand and the 500 000 floor in SQL and `mercado-execution-service.ts`. Editing Barèmes will not change them. |
-| 8 | **Hall of Fame reads capped at 20 000–50 000 rows** | §16A | `.limit()` truncates silently on large data. Move aggregation into SQL. |
+| A1 | Bench players credited the Budget | **DONE** (1 Dec, migration 036) | Bench keeps its prime for squad value and the Bench ranking; no money to the Budget. |
+| A2 | **Postponed-match deferred earnings** (§13) | **MISSING** | Postponed players are skipped and nothing is paid later. No table of original starters, no "Valider le match reporté" action, no 70/30 payout. Blocked by D13. |
+| A3 | Squad built while frozen not held back (§6.2) | **DONE** (038) | |
+| A4 | Tax / commission trusted from the app | **DONE** (037) | Both RPCs recompute with `rule_num` and raise STALE_* on a mismatch. |
+| A5 | Honours only at season end | **DONE** (041) | Per settlement and after the first half; rollback removes them. |
+| A6 | Rank-change arrows wrong for phases | **DONE** (039) | |
+| A7 | Hard-coded values bypassed Barèmes | **DONE** (037) | Floor, demand, Mercato step and starting budget are read from `rules_settings`. |
+| A8 | Hall of Fame truncated reads | **DONE** (040, 042) | Aggregated in SQL. |
 
 ## B. Missing features
 
-| Feature | PRD | Note |
-|---|---|---|
-| "Next match in…" countdown in the shell | §1.3, §20.4 | Not found anywhere. |
-| Public match profile page (score boxes link to it) | §26.2, §27 | Only `admin/saisie/[day]/[match]` exists. |
-| Player profile page / filled quick-profile panel (goals, assists, cards, last scores) | §20.9, §27 | `player-panel.tsx` is a shell with a close button. No `/joueurs/[id]`. |
-| Free unlimited transfers until the initial squad is validated | §6.2 | No "validated" state. |
-| Mercato 24 h window / thaw enforced automatically | §7.5, §9.1 | Hours are free admin input; every phase change is a manual admin step. No scheduler. |
-| Prediction UI: real result shown, "can no longer be changed" tooltip | §12.6, §26.1 | Only the picked button turns green/red. |
-| Dedicated Transaction History screen with filters | §5, §20 | Fields are PRD-OPEN; history exists per matchday. |
-| Duplicate-account report for admins | §18 | Only a per-manager "comptes liés" card (same hashed IP). |
-| Historical browser and a distinct "full closure" trigger | §19.4 | Publish = distribute; no browser for past sheets/values. |
-| Chosen trophy shown in all rankings | §16.2 | Shown in the sidebar only. |
-| Friends tab search | §17 | Not found. |
-| Players: clean-sheets column, goalkeeper column swap | §15.2 | Not found. |
-| Players Mercato record (buy/sell gain) in Hall of Fame | §16A | PRD itself inconsistent (§24 item 23). Only the manager version exists. |
-| Several tooltips (captain N times, limit message, +/−) | §26.1 | Partial. |
+| # | Feature | PRD | Status |
+|---|---|---|---|
+| B1 | "Next match in…" countdown | §1.3, §20.4 | **DONE** (run 3a). Placement has no Figma frame; client to confirm. |
+| B2 | Public match page, score boxes link to it | §26.2 | **DONE** (`/ligue-1/matchs/[id]`). Open: goalkeeper glove icon asset; minutes shown for incoming substitutes. |
+| B3 | Player quick panel and full profile | §20.9 | **DONE** |
+| B4 | Free unlimited transfers until the initial squad is validated | §6.2 | **MISSING** (no `validated_at`). Blocked by D14. |
+| B5 | Mercato window, thaw and honours run automatically | §7.5, §9.1 | **MISSING** (no cron, every phase change is manual). The PRD allows manual admin steps (§7.5, §19.4), so this is a convenience, not a PRD violation. Blocked by D16. |
+| B6 | Prediction states and tooltip | §12.6 | **DONE** |
+| B7 | Transaction history with filters | §5, §20 | **DONE** (type, matchday, 7/30/90 days; linked from My Space and the profile). Exact fields are still D12. |
+| B8 | Duplicate-account report for admins | §18 | **MISSING.** Only the per-manager "Comptes liés" card exists; no screen groups accounts by IP hash. |
+| B9 | Admin historical browser and "Clôture complète" step | §19.4 | **MISSING** |
+| B10 | Chosen trophy in all rankings | §16.2 | **DONE** |
+| B11 | Friends search | §17 | **DONE** |
+| B12 | Clean-sheets column, goalkeeper columns | §15.2 | **DONE** |
+| B13 | Players' Mercato record in Hall of Fame | §16A | **PRD-OPEN** (D11). Only the manager version exists. |
+| B14 | Remaining tooltips | §26.1 | **DONE** (captain N/6, quota, +/−); visual placement checked in run 3b. |
+| B15 | Admin dashboard to the Figma design | — | **MISSING.** Old dashboard in place; frame not exported (D17). |
 
 ## C. Partial
 
-| Feature | PRD | What is missing |
-|---|---|---|
-| Real value formula | §10.3 | Only the prime term is applied; the ±10k `a`/`v` term is never applied. PRD-OPEN (§10.5). |
-| Demand effect on direct transfers | §10.4 | Value moves only at Mercato execution; direct transfers apply no ±20k. Confirm intent. |
-| Sidebar ranking window | §15.1/§20.4 | Shows top 3 + me + next 2, not centred on the gamer. |
-| Sidebar "Mon effectif" | §15.2 | Shows wealth − budget (squad + blocked), not pure squad value. |
-| Admin console (every function) | §19 | Built but **never clicked through with an admin session**. Correction = rollback + republish, no automatic cascade. |
-| Players/matches CRUD on an *active* season | §19.1–19.2 | Roster editing seen only in draft seasons. |
-| Responsive layout | §22 | ~25 media queries; phone width never checked on most screens. |
-| Terminology | §2.1 | Code, routes and admin still say "Mercado"; PRD says "Mercato". |
-| Profile season selector | §17 | A label, not confirmed working. |
-| My Space | §17 | Title maps to `bio`; consent/legal links not verified. |
-| Player/match links everywhere | §26.2 | Gamer links done; player and match links not checked. |
+| # | Feature | PRD | Status |
+|---|---|---|---|
+| C1 | Real value formula (`a`/`v` ±10k term) | §10.3 | **PARTIAL / PRD-OPEN** (D1). Only the primes term moves the value. |
+| C2 | Demand effect on direct transfers | §10.4 | **DONE in code** (±20k market / ±10k real, now in Barèmes). Amounts still to be confirmed by the client (D4). |
+| C3 | Sidebar ranking window | §20.4 | **DONE** as top 5 + me ±2 (client changed the spec). |
+| C4 | Sidebar "Mon effectif" | §15.2 | **DONE** (sum of squad `marketfoot_value`). |
+| C5 | Full admin click-through | §19 | **UNVERIFIED.** QA admin login exists and screens were checked on 29 Nov. Never run through end to end: trophy image upload, a full Mercato cycle, reset, ban, delete. Correction flow = rollback + republish. |
+| C6 | Roster edits on an active season | §19.1 | **DONE** (035) |
+| C7 | Responsive layout | §22 | **PARTIAL.** Built and desktop-checked (27 pages, 0 px difference). Not yet screenshot-checked at 393 px: some screens (Hall of Fame, My Settings, both player variants, manager-profile tabs); admin at 393 px and every screen at 768 px have no frame (R2, R3). |
+| C8 | Mercado → Mercato wording | §2.1 | **DONE** in visible text; internal names stay `mercado_*`. |
+| C9 | Profile season selector | §17 | **DONE** (dropdown, `?season=`). |
+| C10 | My Space legal links and consent | §17 | **DONE** (links, deletion). Field mapping vs the Figma frame not re-checked. |
+| C11 | Player and match links everywhere | §26.2 | **DONE** in the places swept in run 3a; no full sweep since. |
+| C12 | Past-match primes read from stored rows | — | **DONE** |
 
 ## D. PRD-OPEN (nothing to build until the client answers)
 
-Year-1 value update and initial-value formula (§10.2) · initial-budget formula replacement · bonus scales and per-season cap (placeholder 4) · tax tables · negative prediction payout and which gamers form the average (§12.5) · ranking eligibility and tie-break (currently by gamer id) · hat-trick and 8-saves bonus lines · GK-only saves · Performance Index bar · phase names (Freeze/Fixing/Open) · reset-account scope for rankings/trophies/history · Mercato under Managers vs Players (§24 item 23) · transaction-history fields.
+Year-1 value update and initial-value formula (§10.2) · bonus scales and per-season cap · tax tables · negative prediction payout and which gamers form the average (§12.5; code currently deducts a negative G and averages active squads) · ranking eligibility and tie-break (currently by gamer id) · hat-trick and 8-saves bonus lines · GK-only saves · Performance Index bar · phase names (Freeze / Fixing / Open) · reset-account scope for rankings/trophies/history · Mercato under Managers vs Players · transaction-history fields · dark theme (a theme switch exists; client has not signed it off).
 
-## E. Done (verified in code)
+## E. Where the code now differs from the PRD text (client decisions, not defects)
 
-- **Auth & onboarding:** welcome, sign-up (username/e-mail/password), Google OAuth (needs provider configured), team creation, 3/6/5/5 squad with budget and 4-per-club checks.
-- **Football data:** results, player stats, postponed flag, admin edits with audit, Year 0 values supplied as data.
-- **Finance:** budget, blocked account (70/30, negatives 100 % to Budget), ledger, total wealth.
-- **Squad & lineup:** 1-4-3-3, captain rules (starter, ≤ 6 uses, counter UI), freeze = kickoff − 2 h enforced in SQL, one bonus per matchday locked 2 h before first match.
-- **Transfers:** combined quota of 4, cancellation frees a slot, same-club projection, negative-budget exception, tax tables 8/7/6 and 10/9/8.
-- **Mercato:** order book, acceptance rule, closing price (±20k ÷ 2, floor 500 000), initial-squad sales not counted, commission 100 000, execution RPC.
-- **Earnings:** prime tables, malus, team result, captain ×2, six bonuses, 70/30 split (all match the PRD tables).
-- **Predictions:** 1/N/2 until kickoff, formula G with ±2 M clamp, 70/30, rolled into settlement.
-- **Rankings (rebuilt 2026-11-15):** six rankings, periods, search, friends filter, sorting, paging, favourite club, rank delta for the matchday view.
-- **Honours & Hall of Fame:** points table identical to PRD 16.1, trophy selection, podium/top 10/own rank, profile pictures, per-matchday and per-season scope.
-- **Friends & profiles:** private one-way follows, public profile, performance chart, matchday history, My Space (avatar, username, club, password, theme, deletion).
-- **Admin:** dashboard, saisie (grid, match sheet, postpone), saison, mercato phases, managers (ban/delete/reset/adjust), Barèmes in DB, parameters, audit log, role promotion.
-- **Screens:** all primary-navigation routes, Ligue 1 results/ranking (general/home/away), club profile.
+- **Bonuses:** PRD §6.4 lists six (Cholismo, Turpin, Clean Sheets, Out of the Fridge, Caviar, Fergie Time). On 6 Dec the client changed this to **eight** (Football Champagne, Caviar en stock, La chatte à Dédé, Here we go, Sorti du frigo, Prime Time, Draps propres, Cholismo); Turpin, Clean Sheets and Fergie Time were retired (migration 043). The PRD is out of date here.
+- **Starting budget:** flat 100 M€ (29 Nov) replaces the §5.1 formula.
+- **Sidebar ranking:** top 5 + the manager with 2 above and 2 below, instead of "centred among neighbours".
+- **Prime scales and tax rates:** "primes per player" use the Figma Barèmes with playing-time weighting (PH/PB) and 150 k€ per correct prediction; both are editable in Barèmes.
+- **Provisional constants still at PRD v3.2.0 values:** tax 8/7/6 and 10/9/8, 70/30 split, demand ±20k, commission 100 000.
 
-## F. Suggested order of work
+## F. Done (verified in code)
 
-1. **Correctness:** items A1 (bench), A4 (server-side tax), A3 (activation), A7 (Barèmes everywhere), A6 (rank deltas).
-2. **Postponed-match deferral (A2)** — design the deferred-earnings table first.
-3. **Admin click-through** with a real admin login (blocks sign-off of §19).
-4. **Missing screens:** match profile, player profile/quick panel, countdown, prediction-state UI, tooltips.
-5. **Automation:** scheduler for Mercato open/close/thaw and honours awarding.
-6. **Responsive pass** at 390 / 768 / 1024 on every screen; terminology sweep (Mercado → Mercato).
-7. Resolve the PRD-OPEN list with the client (section D) before building anything in it.
+- **Auth & onboarding:** welcome, sign-up, Google OAuth (needs provider configured for production), team creation, 3/6/5/5 squad with budget and 4-per-club checks.
+- **Finance:** budget, blocked account (70/30, negatives 100 % to Budget), ledger, total wealth, starters-only earnings.
+- **Squad & lineup:** 1-4-3-3, captain rules (≤ 6 uses, counter), freeze = kickoff − 2 h enforced in SQL, one bonus per matchday locked 2 h before first match, squad activation when built while frozen.
+- **Transfers & Mercato:** combined quota of 4, order book, server-side tax and commission checks, closing price (÷ 2, floor 500 000), initial-squad sales not counted, negative-budget exception, cancellation.
+- **Predictions:** 1/N/2, formula G with ±2 M clamp, 70/30, green/red/black result states.
+- **Rankings:** six rankings, whole season / halves / matchday, search, friends filter, sortable, paged, rank arrows per period.
+- **Honours & Hall of Fame:** points table per §16.1, awarded per settlement, trophies with chosen trophy, podium + top 10 + own rank, SQL aggregation.
+- **Players, Ligue 1, clubs:** Overall / Performance / Speculation (3 periods) views, goalkeeper columns, player profile, club page, results and ranking (general / home / away), public match page.
+- **Friends & profiles:** friends with search, public profile, season dropdown, performance and history, My Space (avatar, club, password, theme, legal links, deletion).
+- **Admin:** dashboard, saisie and match sheet, publish and rollback, season pages, Mercato controls, managers (ban, delete, reset, adjust, linked accounts), Barèmes in DB, parameters, audit log, export.
+
+## G. Order of work (open items only)
+
+1. Client answers (D list in the completion plan) — they unblock A2, B4, B5, B13, B15, C1.
+2. Admin click-through on the QA season (C5), then B8 and B9.
+3. Responsive R2 / R3 checks.
+4. Launch L1–L9 (production Supabase and hosting, real data, Play Store compliance).
+5. Re-run the database tests and ESLint, then update this file.

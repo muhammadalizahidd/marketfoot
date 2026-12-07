@@ -93,6 +93,7 @@ export function MatchSheet({ matchId, settings, home, away, initialHome, initial
                   ) : <button type="button" className="ad-sheet-add-btn" onClick={() => { setAdding(club.id); setQuery(""); }}>Ajouter un joueur <span aria-hidden="true">+</span></button>}
                 </td></tr>
               )}
+              <tr className="ad-sheet-divider"><td colSpan={span}>Titulaires <b style={{ color: starters.length === 11 ? undefined : "var(--ad-danger, #c0392b)" }}>{starters.length}/11</b>{starters.length !== 11 && " — passez les joueurs de « Remplaçants » en titulaires avec la flèche ↑"}</td></tr>
               {starters.map(line)}
               <tr className="ad-sheet-divider"><td colSpan={span}>Remplaçants</td></tr>
               {bench.map(line)}
