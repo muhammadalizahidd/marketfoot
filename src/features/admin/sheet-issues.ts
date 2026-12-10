@@ -19,16 +19,15 @@ export function sheetIssues(match: SheetIssueMatch, rows: SheetIssueRow[]): stri
   for (const side of sides) {
     const team = rows.filter((row) => row.clubId === side.clubId);
     if (!team.length) { issues.push(`${side.name} : aucun joueur saisi.`); continue; }
-    const scored = team.reduce((sum, row) => sum + row.goals, 0) + rows.filter((row) => row.clubId === side.opponent).reduce((sum, row) => sum + row.ownGoals, 0);
+    // A successful penalty is a goal (paid at its own rate), so it counts toward the score on top of open-play goals.
+    const scored = team.reduce((sum, row) => sum + row.goals + row.penaltiesScored, 0) + rows.filter((row) => row.clubId === side.opponent).reduce((sum, row) => sum + row.ownGoals, 0);
     if (scored !== side.score) issues.push(`${side.name} : ${scored} but${scored > 1 ? "s" : ""} saisi${scored > 1 ? "s" : ""} pour un score de ${side.score}.`);
     const starters = team.filter((row) => row.started);
     if (starters.length !== STARTERS) issues.push(`${side.name} : ${starters.length} titulaire${starters.length > 1 ? "s" : ""} au lieu de ${STARTERS}.`);
     if (!starters.some((row) => row.position === "GK")) issues.push(`${side.name} : aucun gardien titulaire.`);
     const assists = team.reduce((sum, row) => sum + row.assists, 0);
     if (assists > side.score) issues.push(`${side.name} : ${assists} passes décisives pour ${side.score} but${side.score > 1 ? "s" : ""}.`);
-    const penalties = team.reduce((sum, row) => sum + row.penaltiesScored, 0);
-    if (penalties > team.reduce((sum, row) => sum + row.goals, 0)) issues.push(`${side.name} : plus de pénaltys réussis que de buts.`);
-    const idle = team.filter((row) => row.minutes === 0 && (row.goals || row.assists || row.ownGoals || row.yellowCards || row.redCards || row.saves)).length;
+    const idle = team.filter((row) => row.minutes === 0 && (row.goals || row.penaltiesScored || row.assists || row.ownGoals || row.yellowCards || row.redCards || row.saves)).length;
     if (idle) issues.push(`${side.name} : ${idle} joueur${idle > 1 ? "s" : ""} avec une action mais 0 minute.`);
     const unplayedStarters = starters.filter((row) => row.minutes === 0).length;
     if (unplayedStarters) issues.push(`${side.name} : ${unplayedStarters} titulaire${unplayedStarters > 1 ? "s" : ""} sans minutes.`);

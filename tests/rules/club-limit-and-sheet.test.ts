@@ -37,3 +37,6 @@ test("Erreur: catches the usual slips (goals, starters, goalkeeper, assists, 0 m
 test("Erreur: an own goal counts for the opponent", () => {
   assert.deepEqual(sheetIssues(match, [...team("H", [{ goals: 1 }]), ...team("A", [{ goals: 1, ownGoals: 1 }])]), []);
 });
+test("Erreur: a successful penalty is a goal on top of open-play goals", () => {
+  assert.deepEqual(sheetIssues(match, [...team("H", [{ goals: 1, penaltiesScored: 1 }]), ...team("A", [{ goals: 1 }])]), []);
+});

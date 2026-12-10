@@ -35,9 +35,9 @@ export default async function MatchSheetPage({ params }: { params: Promise<{ day
   const rows: SheetRow[] = (stats ?? []).flatMap((row) => {
     const player = one(row.players);
     if (!player) return [];
-    return [{ playerId: row.player_id, name: `${player.first_name?.[0] ? `${player.first_name[0]}. ` : ""}${player.last_name}`, position: player.position, clubId: player.club_id, started: row.started, minutes: row.minutes_played, goals: row.goals, assists: row.assists, penalties_scored: row.penalties_scored, own_goals: row.own_goals, penalties_missed: row.penalties_missed, yellow_cards: row.yellow_cards, red_cards: row.red_cards, saves: row.saves, stoppage_time_goals: row.stoppage_time_goals }];
+    return [{ playerId: row.player_id, name: `${player.first_name?.[0] ? `${player.first_name[0]}. ` : ""}${player.last_name}`, sortName: player.last_name, position: player.position, clubId: player.club_id, started: row.started, minutes: row.minutes_played, goals: row.goals, assists: row.assists, penalties_scored: row.penalties_scored, own_goals: row.own_goals, penalties_missed: row.penalties_missed, yellow_cards: row.yellow_cards, red_cards: row.red_cards, saves: row.saves, stoppage_time_goals: row.stoppage_time_goals }];
   });
-  const candidates: SheetCandidate[] = (roster ?? []).map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name}`.trim(), position: p.position, clubId: p.club_id }));
+  const candidates: SheetCandidate[] = (roster ?? []).map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name}`.trim(), lastName: p.last_name, position: p.position, clubId: p.club_id }));
   const date = formatDate(match.kickoff_at);
   // "Erreur" (client, 6 Dec): slips in a saved sheet, same checks as the Saisie list.
   const issues = match.sheet_status !== "none" && match.home_score !== null && match.away_score !== null
@@ -67,7 +67,7 @@ export default async function MatchSheetPage({ params }: { params: Promise<{ day
             <ActionForm action={prefillMatchSheet} className="ad-inline-form" submitLabel="Pré-remplir avec les joueurs des deux clubs" submitClassName="ad-btn ad-btn--ghost ad-btn--sm"><input type="hidden" name="matchId" value={matchId} /></ActionForm>
           </div>
         )}
-        <MatchSheet matchId={matchId} settings={settings} home={home} away={away} initialHome={match.home_score} initialAway={match.away_score} rows={rows} candidates={candidates} locked={matchday.status === "settled"} status={match.sheet_status} />
+        <MatchSheet key={rows.map((r) => `${r.playerId}${r.started ? 1 : 0}${r.minutes}`).join("")} matchId={matchId} settings={settings} home={home} away={away} initialHome={match.home_score} initialAway={match.away_score} rows={rows} candidates={candidates} locked={matchday.status === "settled"} status={match.sheet_status} />
       </div>
     </main>
   );

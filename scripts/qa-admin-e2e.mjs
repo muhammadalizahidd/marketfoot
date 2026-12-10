@@ -12,10 +12,11 @@ import * as b from "./e2e/scenarios-b.mjs";
 import * as c from "./e2e/scenarios-c.mjs";
 import * as d from "./e2e/scenarios-d.mjs";
 import * as e from "./e2e/scenarios-e.mjs";
+import * as f from "./e2e/scenarios-f.mjs";
 
 /** Starts (or restarts) the dev server when it is down: a dropped network connection can crash `next dev`. */
 async function ensureServer() {
-  const up = async () => { try { return (await fetch("http://localhost:3100/connexion")).status === 200; } catch { return false; } };
+  const up = async () => { try { return (await fetch(`${process.env.E2E_BASE ?? "http://localhost:3100"}/connexion`)).status === 200; } catch { return false; } };
   if (await up()) return;
   console.log("(dev server down — restarting production server)");
   spawn("npx", ["next", "start", "-p", "3100"], { shell: true, detached: true, stdio: "ignore" }).unref();
@@ -23,8 +24,10 @@ async function ensureServer() {
 }
 
 const SCENARIO_LIMIT_MIN = 15;
-const registry = { ...a, ...b, ...c, ...d, ...e };
-const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(registry);
+const registry = { ...a, ...b, ...c, ...d, ...e, ...f };
+// `node scripts/qa-admin-e2e.mjs journey` runs the gamer journey of docs/FULL_PLATFORM_TEST_SCRIPT.md in order.
+const groups = { journey: ["access", "gamerSignup", "gamerTeam", "gamerMercato", "gamerPages", "gamerAccount", "gamerCleanup", "matchSheet", "seasonCreate"] };
+const wanted = (process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(registry)).flatMap((name) => groups[name] ?? [name]);
 const session = await openSession(".figma-cache/qa-admin-credentials.json");
 try {
   for (const name of wanted) {

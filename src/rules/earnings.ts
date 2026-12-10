@@ -9,6 +9,8 @@ export type TeamResultKey = "home_win" | "away_win" | "home_draw" | "away_draw" 
 export function validatePlayerMatchInput(input: PlayerMatchInput): string | null {
   if (!Number.isInteger(input.minutesPlayed) || input.minutesPlayed < 0 || input.minutesPlayed > 130) return "Minutes de jeu invalides.";
   if (Object.values(input).some((value) => typeof value === "number" && value < 0)) return "Les statistiques ne peuvent pas être négatives.";
+  if (input.yellowCards > 2) return "Un joueur ne peut avoir plus de 2 cartons jaunes.";
+  if (input.redCards > 1) return "Un joueur ne peut avoir qu’un seul carton rouge.";
   if (!input.started && input.minutesPlayed === 0 && (input.goals || input.assists || input.saves)) return "Un joueur sans minute ne peut pas avoir de statistiques de jeu.";
   return null;
 }

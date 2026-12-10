@@ -8,18 +8,21 @@ import { formatCompactEuro } from "@/lib/admin/format";
 import { saveMatchSheet } from "./saisie-actions";
 import { clubShortName } from "@/lib/names";
 
-export type SheetRow = { playerId: string; name: string; position: "GK" | "DF" | "MF" | "FW"; clubId: string; started: boolean; minutes: number; goals: number; assists: number; penalties_scored: number; own_goals: number; penalties_missed: number; yellow_cards: number; red_cards: number; saves: number; stoppage_time_goals: number };
-export type SheetCandidate = { id: string; name: string; position: SheetRow["position"]; clubId: string };
+export type SheetRow = { playerId: string; name: string; sortName?: string; position: "GK" | "DF" | "MF" | "FW"; clubId: string; started: boolean; minutes: number; goals: number; assists: number; penalties_scored: number; own_goals: number; penalties_missed: number; yellow_cards: number; red_cards: number; saves: number; stoppage_time_goals: number };
+export type SheetCandidate = { id: string; name: string; lastName?: string; position: SheetRow["position"]; clubId: string };
 
 /** Event columns with the Figma icons (public/images/admin/events). The added-time goals column left with the Fergie Time bonus (client, 6 Dec). */
 const columns = [
-  ["goals", "goal", "Buts"], ["assists", "assist", "Passes décisives"], ["penalties_scored", "penalty-scored", "Pénaltys marqués"], ["own_goals", "own-goal", "Buts contre son camp"],
+  ["goals", "goal", "Buts"], ["assists", "assist", "Passes décisives"], ["penalties_scored", "penalty-scored", "Pénaltys marqués (en plus des buts)"], ["own_goals", "own-goal", "Buts contre son camp"],
   ["penalties_missed", "penalty-missed", "Pénaltys manqués"], ["yellow_cards", "yellow", "Cartons jaunes"], ["red_cards", "red", "Cartons rouges"], ["saves", "saves", "Arrêts"],
 ] as const;
 function headIcon(icon: string, label: string) {
   // eslint-disable-next-line @next/next/no-img-element
   return <img className="ad-event-ico" src={`/images/admin/events/${icon}.png`} alt={label} title={label} width={22} height={22} />;
 }
+/** Alphabetical by surname (client, 9 Dec), not by the "F." initial. */
+const byName = (x: { name: string; sortName?: string }, y: { name: string; sortName?: string }) => (x.sortName ?? x.name).localeCompare(y.sortName ?? y.name, "fr", { sensitivity: "base" });
+const limits: Record<string, number> = { yellow_cards: 2, red_cards: 1 };
 const posLetter = { GK: "G", DF: "D", MF: "M", FW: "A" } as const;
 const order = ["GK", "DF", "MF", "FW"];
 
@@ -32,7 +35,7 @@ export function MatchSheet({ matchId, settings, home, away, initialHome, initial
   const { state, onSubmit, pending } = useKeepValuesAction(saveMatchSheet);
   const [homeScore, setHomeScore] = useState(initialHome ?? 0);
   const [awayScore, setAwayScore] = useState(initialAway ?? 0);
-  const [rows, setRows] = useState<SheetRow[]>(() => [...initialRows].sort((a, b) => Number(b.started) - Number(a.started) || order.indexOf(a.position) - order.indexOf(b.position) || a.name.localeCompare(b.name)));
+  const [rows, setRows] = useState<SheetRow[]>(() => [...initialRows].sort((a, b) => Number(b.started) - Number(a.started) || order.indexOf(a.position) - order.indexOf(b.position) || byName(a, b)));
   const [removed, setRemoved] = useState<string[]>([]);
   const [query, setQuery] = useState("");
 
@@ -49,8 +52,8 @@ export function MatchSheet({ matchId, settings, home, away, initialHome, initial
   const matches = useMemo(() => candidates.filter((c) => !taken.has(c.id) && c.name.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8), [candidates, query, rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [adding, setAdding] = useState<string | null>(null);
-  const addPlayer = (c: SheetCandidate) => { setRows((current) => [...current, { playerId: c.id, name: c.name, position: c.position, clubId: c.clubId, started: false, minutes: 0, goals: 0, assists: 0, penalties_scored: 0, own_goals: 0, penalties_missed: 0, yellow_cards: 0, red_cards: 0, saves: 0, stoppage_time_goals: 0 }]); setRemoved((current) => current.filter((id) => id !== c.id)); setQuery(""); setAdding(null); };
-  const byLine = (x: SheetRow, y: SheetRow) => order.indexOf(x.position) - order.indexOf(y.position) || x.name.localeCompare(y.name);
+  const addPlayer = (c: SheetCandidate) => { setRows((current) => [...current, { playerId: c.id, name: c.name, sortName: c.lastName, position: c.position, clubId: c.clubId, started: false, minutes: 0, goals: 0, assists: 0, penalties_scored: 0, own_goals: 0, penalties_missed: 0, yellow_cards: 0, red_cards: 0, saves: 0, stoppage_time_goals: 0 }]); setRemoved((current) => current.filter((id) => id !== c.id)); setQuery(""); setAdding(null); };
+  const byLine = (x: SheetRow, y: SheetRow) => order.indexOf(x.position) - order.indexOf(y.position) || byName(x, y);
 
   /** One team: Titulaires then Remplaçants (Figma "Saisie feuille de match"). The section sets `started`; the row arrow moves a player across. */
   const table = (club: { id: string; name: string }) => {
@@ -65,7 +68,7 @@ export function MatchSheet({ matchId, settings, home, away, initialHome, initial
           <td className="ad-sheet-name" title={row.name}>{row.name}<input type="hidden" name={`s.${row.playerId}.started`} value={row.started ? "true" : "false"} /></td>
           <td><input type="number" min={0} max={130} name={`s.${row.playerId}.minutes`} value={row.minutes} disabled={locked} onChange={(event) => update(row.playerId, { minutes: Number(event.target.value) || 0 })} aria-label={`${row.name} minutes`} /></td>
           {columns.map(([key, , label]) => (
-            <td key={key}><input type="number" min={0} name={`s.${row.playerId}.${key}`} value={row[key]} disabled={locked} onChange={(event) => update(row.playerId, { [key]: Number(event.target.value) || 0 } as Partial<SheetRow>)} aria-label={`${row.name} ${label}`} /></td>
+            <td key={key}><input type="number" min={0} max={limits[key]} name={`s.${row.playerId}.${key}`} value={row[key]} disabled={locked} onChange={(event) => update(row.playerId, { [key]: Math.min(limits[key] ?? 999, Math.max(0, Number(event.target.value) || 0)) } as Partial<SheetRow>)} aria-label={`${row.name} ${label}`} /></td>
           ))}
           <td className="ad-sheet-primes">{value === null ? "—" : formatCompactEuro(value)}</td>
           <td className="ad-sheet-row-actions">{!locked && <>

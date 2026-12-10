@@ -113,6 +113,15 @@ export async function publishMatchday(_: AdminActionState, form: FormData): Prom
   if (day.status === "closed") {
     const { data: unvalidated } = await db.from("matches").select("id").eq("matchday_id", day.id).eq("is_postponed", false).neq("sheet_status", "validated").limit(1);
     if (unvalidated?.length) return { error: "Toutes les feuilles de match (hors matchs reportés) doivent être validées avant le règlement." };
+    // A matchday closed outside the Mercato flow (imports, manual status change) has no frozen squads: freeze the current ones now.
+    const { count: frozen } = await db.from("matchday_squad_snapshots").select("id", { count: "exact", head: true }).eq("matchday_id", day.id);
+    if (!frozen) {
+      const { data: members } = await db.from("squad_members").select("squad_id,player_id,acquired_value,is_starter,is_captain,squads!inner(gamer_id),players!inner(club_id,position,marketfoot_value,real_value)");
+      const rows = (members ?? []).flatMap((m) => { const squad = ([] as { gamer_id: string }[]).concat(m.squads as never)[0]; const player = ([] as { club_id: string; position: string; marketfoot_value: number; real_value: number }[]).concat(m.players as never)[0]; return squad && player ? [{ matchday_id: day.id, squad_id: m.squad_id, gamer_id: squad.gamer_id, player_id: m.player_id, club_id: player.club_id, position: player.position, acquired_value: m.acquired_value, marketfoot_value: player.marketfoot_value, real_value: player.real_value, is_starter: m.is_starter, is_captain: m.is_captain }] : []; });
+      if (!rows.length) return { error: "Aucune équipe de manager à figer pour cette journée." };
+      for (let i = 0; i < rows.length; i += 500) { const { error } = await db.from("matchday_squad_snapshots").upsert(rows.slice(i, i + 500), { onConflict: "matchday_id,squad_id,player_id", ignoreDuplicates: true }); if (error) return { error: "Impossible de figer les équipes de la journée." }; }
+      await audit(actor.id, "matchday.snapshot.backfill", "matchday", day.id, { rows: rows.length });
+    }
     const { data: active } = await db.from("matchday_settlements").select("id").eq("matchday_id", day.id).in("status", ["pending", "running", "completed"]).limit(1);
     if (active?.length) redirect(`/admin/saisie/publication`);
     const { count } = await db.from("matchday_settlements").select("id", { count: "exact", head: true }).eq("matchday_id", day.id);

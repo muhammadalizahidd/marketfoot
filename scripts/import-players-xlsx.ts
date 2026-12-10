@@ -76,7 +76,8 @@ function splitName(raw: string) {
   if (m) return { last: m[1], initials: m[2] };
   return { last: n, initials: "" };
 }
-const euros = (mEuros: number) => Math.round(mEuros * 1e8) / 100;
+/** Whole euros (client decision 8 Dec): a value with cents makes the 10 % / 8 % transfer tax fall on fractions of a cent, which the rules refuse. */
+const euros = (mEuros: number) => Math.round(mEuros * 1e6);
 const fmt = (v: number) => `${(v / 1e6).toFixed(2)} M€`;
 
 // ---------------------------------------------------------------- main
