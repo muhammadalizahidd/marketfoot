@@ -20,10 +20,21 @@ export async function cancelMercadoTransfer(_: TransferActionState, formData: Fo
   if (!id.success) return { error: "Ordre invalide." };
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.rpc("cancel_mercado_order", { p_order: id.data });
-  if (error) return { error: "Cet ordre ne peut plus être annulé. Actualisez la page pour vérifier son état." };
+  if (error) return { error: "Cet ordre ne peut plus être annulé (mercato fermé). Actualisez la page pour vérifier son état." };
   revalidatePath("/transferts");
   return { success: "Ordre annulé." };
 }
+
+/** Transfers already counted against the quota of 4 for this matchday: direct transfers plus Mercato orders (PRD §8.1). */
+async function usedQuota(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, squadId: string, matchdayId: string) {
+  const [{ count: directs }, { count: orders }] = await Promise.all([
+    supabase.from("direct_transfers").select("id", { count: "exact", head: true }).eq("squad_id", squadId).eq("matchday_id", matchdayId).eq("status", "completed"),
+    supabase.from("mercado_orders").select("id", { count: "exact", head: true }).eq("squad_id", squadId).eq("matchday_id", matchdayId).in("status", ["pending", "executed"]),
+  ]);
+  return (directs ?? 0) + (orders ?? 0);
+}
+
+const windowOpen = (day: { mercato_stage: string; mercato_closes_at: string | null }) => day.mercato_stage === "open" && (!day.mercato_closes_at || new Date(day.mercato_closes_at) > new Date());
 
 async function loadTransferContext(formData: FormData) {
   const parsed = schema.safeParse(Object.fromEntries(formData));
@@ -34,7 +45,7 @@ async function loadTransferContext(formData: FormData) {
   const [{ data: squad }, { data: finance }, { data: matchday }, { data: players }] = await Promise.all([
     supabase.from("squads").select("id, squad_members(player_id, players(id, club_id, marketfoot_value))").eq("gamer_id", user.id).maybeSingle(),
     supabase.from("gamer_finances").select("budget").eq("gamer_id", user.id).maybeSingle(),
-    supabase.from("matchdays").select("id, number, status").in("status", ["open", "mercado"]).order("number").limit(1).maybeSingle(),
+    supabase.from("matchdays").select("id, number, status, mercato_stage, mercato_closes_at").in("status", ["open", "mercado"]).order("number").limit(1).maybeSingle(),
     supabase.from("players").select("id, club_id, position, marketfoot_value").in("id", [parsed.data.soldPlayerId, parsed.data.boughtPlayerId]).eq("is_active", true),
   ]);
   if (!squad || !finance || !matchday || !players || players.length !== 2) return { error: "Le transfert ne peut pas être préparé avec les données actuelles." } as const;
@@ -56,8 +67,8 @@ export async function submitDirectTransfer(_: TransferActionState, formData: For
   if ("error" in context) return context;
   if (context.matchday.status !== "open") return { error: "Les transferts directs ne sont possibles que pendant la période ouverte." };
   const supabase = await createSupabaseServerClient();
-  const { count } = await supabase.from("direct_transfers").select("id", { count: "exact", head: true }).eq("squad_id", context.squad.id).eq("matchday_id", context.matchday.id).eq("status", "completed");
-  const result = await completeDirectTransfer({ gamerId: context.user.id, matchdayId: context.matchday.id, matchdayNumber: context.matchday.number, soldPlayerId: context.sold.id, boughtPlayerId: context.bought.id, soldValue: Number(context.sold.marketfoot_value), boughtValue: Number(context.bought.marketfoot_value), budget: Number(context.finance.budget), transfersAlreadyMade: count ?? 0 });
+  const count = await usedQuota(supabase, context.squad.id, context.matchday.id);
+  const result = await completeDirectTransfer({ gamerId: context.user.id, matchdayId: context.matchday.id, matchdayNumber: context.matchday.number, soldPlayerId: context.sold.id, boughtPlayerId: context.bought.id, soldValue: Number(context.sold.marketfoot_value), boughtValue: Number(context.bought.marketfoot_value), budget: Number(context.finance.budget), transfersAlreadyMade: count });
   if (!result.ok) return { error: result.message };
   revalidatePath("/mon-equipe"); revalidatePath("/transferts");
   return { success: `Transfert effectué. Taxe : ${new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(result.value.tax)}.` };
@@ -68,9 +79,10 @@ export async function submitMercadoTransfer(_: TransferActionState, formData: Fo
   const context = await loadTransferContext(formData);
   if ("error" in context) return context;
   if (context.matchday.status !== "mercado") return { error: "Les ordres Mercato sont possibles uniquement pendant la fenêtre Mercato." };
+  if (!windowOpen(context.matchday)) return { error: "Le mercato est fermé : les ordres sont en cours d’exécution." };
   const supabase = await createSupabaseServerClient();
-  const { count } = await supabase.from("mercado_orders").select("id", { count: "exact", head: true }).eq("squad_id", context.squad.id).eq("matchday_id", context.matchday.id).eq("status", "pending");
-  const result = await submitMercadoOrder({ squadId: context.squad.id, matchdayId: context.matchday.id, matchdayNumber: context.matchday.number, soldPlayerId: context.sold.id, boughtPlayerId: context.bought.id, soldValue: Number(context.sold.marketfoot_value), boughtValue: Number(context.bought.marketfoot_value), availableMercadoBudget: Number(context.finance.budget), transfersAlreadyMade: count ?? 0 });
+  const count = await usedQuota(supabase, context.squad.id, context.matchday.id);
+  const result = await submitMercadoOrder({ squadId: context.squad.id, matchdayId: context.matchday.id, matchdayNumber: context.matchday.number, soldPlayerId: context.sold.id, boughtPlayerId: context.bought.id, soldValue: Number(context.sold.marketfoot_value), boughtValue: Number(context.bought.marketfoot_value), availableMercadoBudget: Number(context.finance.budget), transfersAlreadyMade: count });
   if (!result.ok) return { error: result.message };
   revalidatePath("/transferts");
   return { success: "Ordre Mercato enregistré. Il sera exécuté à la fermeture de la fenêtre." };

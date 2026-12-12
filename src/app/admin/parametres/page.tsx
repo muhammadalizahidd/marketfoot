@@ -10,7 +10,7 @@ import { ensureRulesSettings } from "@/services/rules-settings";
 
 const PER_PAGE = 15;
 const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
-const slots = [["mercatoOpen", "Ouverture du mercato"], ["mercatoClose", "Fermeture du mercato"], ["thaw", "Dégel du site"]] as const;
+const slots = [["mercatoOpen", "Ouverture du mercato"], ["mercatoClose", "Fermeture du mercato"], ["thaw", "Ouverture des transferts directs"]] as const;
 
 export default async function ParametresPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const page = pageParam((await searchParams).page);
@@ -30,10 +30,11 @@ export default async function ParametresPage({ searchParams }: { searchParams: P
       <PageHeader title="Paramètres" />
       <div className="ad-stack">
         <div className="ad-grid-2">
-          <Card title="Calendrier par défaut du Mercato (PRD §7.5)">
+          <Card title="Mercato : mode et calendrier par défaut (PRD §7.5)">
             <ActionForm action={saveBaremes} submitLabel="Enregistrer le calendrier">
               <input type="hidden" name="tab" value="parametres" />
-              <p className="ad-muted">Jour et heure proposés par défaut sur l’écran Saisie (Europe/Paris). Chaque journée peut ensuite être ajustée.</p>
+              <label className="ad-field"><span>Mode</span><select className="ad-select" name="str:schedule.mode" defaultValue={settings.schedule.mode ?? "auto"}><option value="auto">Automatique : ouverture et fermeture aux heures prévues</option><option value="manual">Manuel : chaque étape depuis l’écran Mercato</option></select></label>
+              <p className="ad-muted">Le mercato a lieu après le règlement d’une journée, avant la suivante. Jour et heure proposés par défaut sur l’écran Saisie (Europe/Paris), comptés après le dernier match de la journée précédente ; chaque journée peut ensuite être ajustée ou passer en mode manuel. En mode automatique, les boutons de l’écran Mercato restent disponibles.</p>
               {slots.map(([key, label]) => (
                 <div key={key} className="ad-form-row">
                   <label className="ad-field"><span>{label} — jour</span><select className="ad-select" name={`schedule.${key}.day`} defaultValue={settings.schedule[key].day}>{days.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label>
@@ -45,7 +46,7 @@ export default async function ParametresPage({ searchParams }: { searchParams: P
 
           <Card title="État du site" actions={<Chip tone={site?.frozen ? "bad" : "ok"}>{site?.frozen ? "Gelé" : "Ouvert"}</Chip>}>
             <div className="ad-stack" style={{ gap: 14 }}>
-              <p className="ad-muted">{site?.frozen ? `Gel actif (${site.reason ?? "—"}) depuis le ${formatDateTime(site.updated_at)} : les managers sont en lecture seule.` : "Le gel total est aussi déclenché automatiquement par l’écran Mercato. Utilisez ce bouton pour une maintenance."}</p>
+              <p className="ad-muted">{site?.frozen ? `Gel actif (${site.reason ?? "—"}) depuis le ${formatDateTime(site.updated_at)} : les managers sont en lecture seule.` : "Maintenance uniquement : le gel met tout le site en lecture seule. La fermeture du mercato ne gèle que les ordres de transfert."}</p>
               {site?.frozen
                 ? <ConfirmAction action={toggleSiteFreeze} fields={{ frozen: "false" }} small={false} variant="primary" label="Dégeler le site" message="Dégeler le site pour tous les managers ?" confirmLabel="Dégeler" />
                 : <ActionForm action={toggleSiteFreeze} submitLabel="Geler le site" submitClassName="ad-btn ad-btn--danger"><input type="hidden" name="frozen" value="true" /><label className="ad-field"><span>Motif (affiché en interne)</span><input className="ad-input" name="reason" maxLength={200} placeholder="Maintenance" /></label></ActionForm>}

@@ -288,6 +288,8 @@
 .tm-panel-head .tm-help--end { position: relative; }
 .tm-panel-head .tm-help--end .tm-help-pop { left: auto; right: 0; top: calc(100% + 10px); width: 240px; }
 .tm-panel > .tm-quota-note { margin: 12px 8px 0; font-size: 12px; line-height: 16px; }
+/* Mercato window state (open until …, or closed while orders execute): inside the Transfers panel, same box as the quota note. */
+.tm-panel > .tm-mercato-note { margin: 12px 8px 0; font-size: 12px; line-height: 16px; }
 /* +/− pill on a pitch card: bubble above the pill, centred (the pitch clips its overflow, so it stays over the card). */
 .tm-help--pill { cursor: inherit; }
 /* v3b: the bubble drops below the pill (under the card) so the card's name and value stay readable; the last row of the

@@ -81,8 +81,8 @@ Reference values: 19 players = 3 GK + 6 DF + 5 MF + 5 FW; 11 starters + 8 bench;
 | D1 | Open **Saisie / Data entry**. | menu | Title "Saisie · TEST 2026/2027". Strip of **J1 … J34** buttons. Three cards **Journées / Matchdays**, **Matchs / Matches**, **Déroulé / Schedule**. If you have several seasons a **Saison** drop-down appears. | [ ] |
 | D2 | Click **J1**. | | One row per match (n°, date, time, **Équipe domicile / Home team**, **Équipe extérieure / Away team**). | [ ] |
 | D3 | Fill 2 matches: **date**, **heure / time**, home team, away team. Set the first match **in the future by more than 2 hours** (for tests in Part E) and the second one **a few minutes ahead** if you want to test the freeze. | | Fields filled. | [ ] |
-| D4 | In **Déroulé**: read **Gel avant le coup d'envoi / Freeze before kick-off** (shows 2 h, read only). Set **Ouverture du mercato / Mercato opening**, **Fermeture du mercato / Mercato closing**, **Dégel du site / Site unfreeze** (date + time each). | | Fields accept dates. | [ ] |
-| D5 | Click **Enregistrer / Save**. | bottom left | Success; reload keeps all values. Mercato text "Mercato prévu le …". | [ ] |
+| D4 | In **Déroulé**: read **Gel avant le coup d'envoi / Freeze before kick-off** (shows 2 h, read only). For J2 onward: **Mercato avant Jn — mode** (default / automatic / manual) and **Ouverture du mercato**, **Fermeture du mercato**, **Transferts directs** (date + time each; defaults count from the previous matchday's last match). J1 shows "Pas de mercato avant la première journée". | | Fields accept dates. | [ ] |
+| D5 | Click **Enregistrer / Save**. | bottom left | Success; reload keeps all values. Mercato text "Mercato avant Jn, après le règlement de Jn-1. Ouverture prévue le …". | [ ] |
 | D6 | (neg) Same team as home and away, a team used twice on the same day, or a row with a missing date, time or team. | **Enregistrer** | Refused: "Une équipe ne peut pas jouer contre elle-même." / "…qu'un match par journée." / "Chaque match doit avoir une date, une heure et deux équipes." Nothing is half-saved. Also: (neg) the Mercato closing before its opening is refused. | [ ] |
 | D7 | Click **Reporter / Postpone** on one match. In the window enter **Nouvelle date / New date** and **Heure / Time** (or leave empty), click **Reporter**. | window **Reporter le match / Postpone the match** | The match shows **Reporté**. It will be excluded from predictions and settlement. | [ ] |
 | D8 | Delete a match with `×` (**Supprimer le match**), confirm **Supprimer**. | | Match removed (only possible if it has no match sheet). Re-create it. | [ ] |
@@ -169,26 +169,28 @@ Move the match kick-off to the past (edit the date/time in Saisie → **Enregist
 
 ## PART I — Mercato cycle (admin + gamers)
 
-Matchday statuses move: published → closed by the Mercato → settled. Follow the order.
+**Do Part J (settlement of the played matchday) first.** Since 11 Dec 2026 the Mercato is the window *before* the next matchday (docs/MERCATO_CYCLE_PLAN.md): J1 is played and settled, then the Mercato before J2 opens, closes, its orders are executed, and direct transfers open for J2. Closing the Mercato freezes **only the transfer window**, never the site. Statuses: J1 open → closed → settled; J2 draft → **Mercato** → open → closed → settled.
 
 | # | Who | Do | Button (FR / EN) | Expected | ✔ |
 |---|---|---|---|---|---|
-| I1 | ADMIN | Open **Mercato**. | menu | Stepper: **Ouverture mercato / Mercato opening**, **Gel total / Full freeze**, **MAJ transferts & valeurs / Update transfers & values**, **Dégel total & transferts libres / Full unfreeze & free transfers**. Chips **J1** and **Site ouvert / Site open**. Table "Aucun transfert libre." or the list of free transfers. | [ ] |
-| I2 | ADMIN | Click **Ouvrir le mercato / Open the Mercato**, confirm **Ouvrir**. | | Stage "open". Gamers can place up to 4 orders. | [ ] |
-| I3 | GAMER A | Tab **Transfert**: it now shows **FENÊTRE OUVERTE / WINDOW OPEN** and **Carnet de transferts / Order book**. Choose seller and buyer, click **Ajouter un ordre Mercato / Add a Mercato order**. | | Order listed in **Vos ordres Mercato / Your Mercato orders** as **En attente / Pending**. | [ ] |
-| I4 | GAMER A | Cancel it: **Annuler cet ordre / Cancel this order**. Place it again. | | Slot freed, then used. | [ ] |
-| I5 | GAMER A | Place 4 orders, then try a 5th. | | The 5th is refused. | [ ] |
-| I6 | GAMER B | Place 1–2 orders, including the **same bought player** as A to test demand. | | | [ ] |
-| I7 | ADMIN | Refresh **Mercato**: order table (**Manager**, **Ordre / Order** n/4, **Sortant / Out**, **Entrant / In**, **Statut**, **Date**). | | Orders of A and B visible. | [ ] |
-| I8 | ADMIN | Click **Annuler / Cancel** on one pending order, confirm **Annuler l'ordre**. | | Order cancelled; the manager gets the slot back. | [ ] |
-| I9 | ADMIN | Click **Prolonger / Extend**, enter **Durée supplémentaire (heures) / Extra duration (hours)** = 1, click **Prolonger**. | | Window closing time moves. | [ ] |
-| I10 | ADMIN | Click **Fermer le mercato et geler le site / Close the Mercato and freeze the site**, confirm **Fermer et geler**. | | Chip **Site gelé / Site frozen**. A preview table shows **Valeur avant / Value before**, **Achats / Buys**, **Ventes / Sales**, **Effectif initial**, **Variation**, **Valeur après / Value after**. | [ ] |
-| I11 | GAMER A | Try a transfer or an order now. | | Refused, site frozen. | [ ] |
-| I12 | ADMIN | (test) Click **Réouvrir le mercato / Reopen**, confirm **Réouvrir**; then close and freeze again. | | Site unfreezes then freezes again. | [ ] |
-| I13 | ADMIN | Click **Mettre à jour les valeurs / Update the values**, confirm **Mettre à jour**. | | Orders executed, budgets and player values updated (tax and 100 000 commission charged). Stage "updated". | [ ] |
-| I14 | GAMER A | Check **Mon équipe**: new players, budget, history. | | Matches the preview (budget = old − buy − tax − commission + sale). | [ ] |
-| I15 | ADMIN | (test) Click **Annuler le mercato / Cancel the Mercato**, confirm **Annuler le mercato**. | | Orders back to pending, budgets and values restored. Then **Mettre à jour les valeurs** again. | [ ] |
-| I16 | ADMIN | Click **Dégeler le site / Unfreeze the site**, confirm **Dégeler**. | | Mercato closes for good (cannot be cancelled any more). Chip **Site ouvert**. Free transfers resume. Matchday ready for settlement. | [ ] |
+| I1 | ADMIN | Open **Mercato**. | menu | Stepper: **Ouverture mercato**, **Fermeture mercato**, **Exécution des ordres & valeurs**, **Transferts directs**. Chips **Avant J2** and **Automatique / Manuel**. Info card: next automatic step and the scheduler's last tick. | [ ] |
+| I2 | ADMIN | (neg) Before J1 is settled, try to open the Mercato. | | Refused: the previous matchday must be settled. | [ ] |
+| I3 | ADMIN | Click **Ouvrir le mercato / Open the Mercato**, confirm. (In automatic mode it opens by itself at the planned time, default Monday 20:00.) | | Stage "open". Site stays open. | [ ] |
+| I4 | GAMER A | Tab **Transfert**: the help text says "Le mercato ferme lundi … à 20:00…". Choose seller and buyer, click **Ajouter un ordre Mercato**. | | Order listed as pending. Composition and captain can still be changed. | [ ] |
+| I5 | GAMER A | Cancel it, place it again. | | Slot freed, then used. | [ ] |
+| I6 | GAMER A | Place 4 orders, then try a 5th. | | The 5th is refused (4 between two matchdays, orders and direct transfers together). | [ ] |
+| I7 | GAMER B | Place 1–2 orders, including the **same bought player** as A. | | | [ ] |
+| I8 | ADMIN | Refresh **Mercato**: order table. Cancel one pending order. | **Annuler** | Order cancelled; the manager gets the slot back. | [ ] |
+| I9 | ADMIN | **Prolonger / Extend** by 1 hour. | | Closing time moves; direct-transfer time never before it. | [ ] |
+| I10 | ADMIN | Click **Fermer le mercato / Close the Mercato** (or wait for the automatic close, default Tuesday 20:00). | | Stage "frozen". **Site stays open** (chip "Site ouvert"); no site banner for gamers. Preview table of values. | [ ] |
+| I11 | GAMER A | Try to add or cancel an order. | | Refused: "Le mercato est fermé : les ordres sont en cours d’exécution." The rest of the site works. | [ ] |
+| I12 | ADMIN | (test) **Réouvrir le mercato** for N hours, then close again. | | Window reopens until the new closing time. | [ ] |
+| I13 | ADMIN | Click **Exécuter les ordres / Execute the orders**. (Automatic mode does it at the close.) | | Orders executed, budgets and values updated. Stage "updated". | [ ] |
+| I14 | GAMER A | Check **Mon équipe**: new players, budget, history. | | Matches the preview. | [ ] |
+| I15 | ADMIN | (test) **Annuler le mercato**, then execute again. | | Exact rollback, then same result. | [ ] |
+| I16 | ADMIN | Click **Ouvrir les transferts directs**. (Automatic mode: at the planned time, default close + 30 min.) | | J2 becomes open; free transfers work, still within the same 4. Teams freeze club by club 2 h before each kickoff. | [ ] |
+| I17 | ADMIN | Switch the matchday to **Manuel** in the info card and check that nothing moves by itself at the planned times; switch back. | | | [ ] |
+| I18 | ADMIN | After J2's matches have all started: Saisie → **Clôturer et régler**. | | J2 closed (teams snapshotted), settlement review opens. | [ ] |
 
 ---
 
@@ -196,7 +198,7 @@ Matchday statuses move: published → closed by the Mercato → settled. Follow 
 
 | # | Do | Button (FR / EN) | Expected | ✔ |
 |---|---|---|---|---|
-| J1 | In **Saisie** select the matchday. The main button now reads **Publier (règlement) / Publish (settlement)**. Click it, confirm **Publier**. | bottom right | Redirect to "Revue des règlements / Settlement review". | [ ] |
+| J1 | Once every match of the matchday has started, in **Saisie** select it. The main button reads **Clôturer et régler / Close and settle** (or **Publier (règlement)** if already closed). Click it, confirm. | bottom right | Redirect to "Revue des règlements / Settlement review". | [ ] |
 | J2 | Read the page: cards **Calculs prêts / Calculations ready**, **Impact financier / Financial impact**, **Effets joueur / Player effects**, **Montant brut / Gross amount**, **Journal de règlement / Settlement log**, **Historique / History**; columns **Équipe**, **Manager**, **Joueur**, **Capitaine / Captain**, **Bonus**, **Budget**, **Bloqué / Blocked**, **Gain**, **Écart / Gap**. | | Bench players give no money. Totals are consistent. Postponed match players are not paid. | [ ] |
 | J3 | Check by hand: one starter's prime × captain ×2, plus **Bonus** +10 % if the bonus came true, plus the prediction gain, split 70 % budget / 30 % blocked. | | Numbers match. | [ ] |
 | J4 | Click **Comptabiliser le règlement / Book the settlement**, confirm **Comptabiliser**. | | Status "completed". Budgets and values updated, honours points awarded for the matchday. Cannot be booked twice. | [ ] |
@@ -293,7 +295,7 @@ Matchday statuses move: published → closed by the Mercato → settled. Follow 
 ## Known gaps (not testable yet, do not report as bugs)
 
 - **Postponed match payout later** (PRD §13): nothing is paid when the match is played later.
-- **Automatic Mercato / thaw**: every phase is a manual admin click.
+- **Automatic Mercato**: needs CRON_SECRET on Netlify and the scheduled function deployed; until then use the manual buttons.
 - **"Free transfers until the squad is validated"**: not built.
 - **Duplicate-account screen** (only the per-manager card exists) and the **admin history browser / "Clôture complète"**.
 - **CGU checkbox at sign-up** and **"Signaler" (report) on profiles**: not built.

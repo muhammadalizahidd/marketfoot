@@ -41,7 +41,7 @@ function Icons({ player }: { player: SheetPlayer }) {
   repeat(player.red, 1, (i) => <i key={`r${i}`} className="pf-card pf-card--red" title="Carton rouge" />);
   repeat(player.penaltiesMissed, 2, (i) => img("/images/players/rednet.png", "Pénalty raté", `m${i}`));
   repeat(player.ownGoals, 2, (i) => img("/images/players/redball.png", "But contre son camp", `o${i}`));
-  if (player.cleanSheet) items.push(img("/images/players/net.png", "Clean sheet", "cs"));
+  if (player.cleanSheet) items.push(<i key="cs" className="pf-cs" title="Clean sheet" aria-label="Clean sheet" role="img">CS</i>);
   // Saves: one glove followed by the count (Figma "glove ×2"), same for penalties saved.
   const counted = (count: number, tip: string, key: string) => {
     if (count > 0) items.push(<span key={key} className="lm-count" title={tip}>{glove(tip, `${key}i`)}{count > 1 ? `x${count}` : null}</span>);

@@ -4,7 +4,7 @@ import { Card, Chip, Kpi, PageHeader } from "@/components/admin/ui";
 import { formatDateTime } from "@/lib/admin/format";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-const phase: Record<string, string> = { draft: "Brouillon", open: "Ouverte", mercado: "Mercato", closed: "Clôturée", settled: "Réglée" };
+const phase: Record<string, string> = { draft: "Brouillon", open: "Ouverte", mercado: "Mercato avant la journée", closed: "Clôturée", settled: "Réglée" };
 
 export default async function AdminDashboard() {
   const db = createSupabaseAdminClient();
@@ -37,7 +37,7 @@ export default async function AdminDashboard() {
 
   return (
     <main>
-      <PageHeader title="Dashboard" actions={<><Chip tone={site?.frozen ? "bad" : "ok"}>{site?.frozen ? "Site gelé" : "Site ouvert"}</Chip>{season && <Chip tone="info">{season.name}</Chip>}</>} />
+      <PageHeader title="Dashboard" actions={<><Chip tone={site?.frozen ? "bad" : "ok"}>{site?.frozen ? "Site gelé (maintenance)" : "Site ouvert"}</Chip>{season && <Chip tone="info">{season.name}</Chip>}</>} />
       <div className="ad-kpis">
         <Kpi label="Inscrits" value={Number(kpi.total).toLocaleString("fr-FR")} />
         <Kpi label="Nouveaux inscrits cette semaine" value={Number(kpi.new_this_week).toLocaleString("fr-FR")} />

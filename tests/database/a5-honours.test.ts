@@ -37,7 +37,6 @@ async function snapsOf(gamer: string, day: string): Promise<Snaps> {
 async function closeDay(day: string) {
   const fixture = (await w.q<{ id: string }>("insert into matches(matchday_id,home_club_id,away_club_id,kickoff_at) values($1,$2,$3,now()+interval '1 day') returning id", [day, w.clubs[0], w.clubs[1]]))[0].id;
   await db.query("update matches set kickoff_at=now()-interval '1 minute' where id=$1", [fixture]);
-  await db.query("select admin_transition_matchday($1,$2,'mercado')", [ADMIN, day]);
   await db.query("select admin_transition_matchday($1,$2,'closed')", [ADMIN, day]);
   return { [GAMER]: await snapsOf(GAMER, day), [GAMER2]: await snapsOf(GAMER2, day) };
 }

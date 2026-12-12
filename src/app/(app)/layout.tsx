@@ -88,8 +88,8 @@ export default async function ApplicationLayout({ children }: Readonly<{ childre
       avatarUrl={profile?.avatar_url}
       trophyImage={trophies.get(user.id) ?? null}
       userId={user.id}
+      notice={frozen ? <div className="site-freeze-banner" role="status"><b>Site gelé.</b> {SITE_FROZEN_MESSAGE}</div> : null}
     >
-      {frozen && <div className="site-freeze-banner" role="status"><b>Site gelé.</b> {SITE_FROZEN_MESSAGE}</div>}
       {children}
     </AppShell>
   );

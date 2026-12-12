@@ -79,6 +79,8 @@ export const rulesSettingsSchema = z.object({
   /** Trophy images changed from Barèmes → Palmarès, keyed "category:band" (client, 29 Nov). Missing keys use /images/trophies. */
   trophyImages: z.record(z.string().regex(/^[a-z_]+:\d+$/), z.string().url().max(500)),
   schedule: z.object({
+    /** Client, 11 Dec: "auto" opens / closes the Mercato at the planned times (/api/cron/mercato-tick); "manual" leaves every step to the admin. A matchday can override it (matchdays.mercato_mode). */
+    mode: z.enum(["auto", "manual"]).default("auto"),
     mercatoOpen: z.object({ day: weekday, time }),
     mercatoClose: z.object({ day: weekday, time }),
     thaw: z.object({ day: weekday, time }),
@@ -136,7 +138,7 @@ export const defaultRulesSettings: RulesSettings = {
     matchday_predictions: honoursRow({ 1: 5 }),
   },
   trophyImages: {},
-  schedule: { mercatoOpen: { day: 1, time: "20:00" }, mercatoClose: { day: 2, time: "20:00" }, thaw: { day: 2, time: "20:30" } },
+  schedule: { mode: "auto", mercatoOpen: { day: 1, time: "20:00" }, mercatoClose: { day: 2, time: "20:00" }, thaw: { day: 2, time: "20:30" } },
 };
 
 let active: RulesSettings = defaultRulesSettings;

@@ -67,7 +67,7 @@ test("A4: a Mercato order with a tampered tax or commission is refused", async (
   try {
     const w = await seedWorld(db);
     const { sold, bought } = gk(w);
-    await db.query("select public.admin_transition_matchday($1,$2,'mercado')", [ADMIN, w.day]);
+    await db.query("update matchdays set status='mercado' where id=$1", [w.day]);
     const submit = (tax: number, commission: number) => db.query<{ id: string }>("select submit_mercado_order($1,$2,$3,$4,1000000,1000000,$5,$6) id", [GAMER, w.day, sold, bought, tax, commission]);
     await assert.rejects(() => submit(0, 100000), /STALE_ORDER/, "zero tax");
     await assert.rejects(() => submit(100000, 100000), /STALE_ORDER/, "free-transfer rate in the Mercato window");
@@ -86,7 +86,7 @@ test("A7: the Mercato closing price respects market.valueFloor", async () => {
   try {
     const w = await seedWorld(db);
     const { sold, bought } = gk(w);
-    await db.query("select public.admin_transition_matchday($1,$2,'mercado')", [ADMIN, w.day]);
+    await db.query("update matchdays set status='mercado' where id=$1", [w.day]);
     const [order] = (await db.query<{ id: string }>("select submit_mercado_order($1,$2,$3,$4,1000000,1000000,80000,100000) id", [GAMER, w.day, sold, bought])).rows;
     await db.query("update matchdays set mercato_stage='frozen' where id=$1", [w.day]);
     await activate(db, { market: { valueFloor: 995000 } }, 80);

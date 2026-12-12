@@ -4,7 +4,8 @@ import { formatCompactEuro, formatDateTime } from "@/lib/admin/format";
 import { getJerseyImage } from "@/lib/jersey-map";
 import { one } from "@/lib/supabase/relation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { cancelFreeTransfer, cancelMercadoOrderAdmin, extendMercato, freezeMercato, openMercato, reopenMercato, rollbackMercato, thawSite, updateMercatoValues } from "@/features/admin/mercato-actions";
+import { cancelFreeTransfer, cancelMercadoOrderAdmin, extendMercato, freezeMercato, openMercato, reopenMercato, rollbackMercato, setMercatoMode, thawSite, updateMercatoValues } from "@/features/admin/mercato-actions";
+import { readCycle } from "@/services/transfers/mercato-cycle";
 import { applyMercadoClosingPrice } from "@/rules";
 import { ensureRulesSettings } from "@/services/rules-settings";
 import { buildMercadoReview } from "@/services/transfers/mercado-execution-service";
@@ -18,18 +19,29 @@ const stageToStep: Record<string, string> = { open: "open", frozen: "frozen", up
 export default async function MercatoPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const page = pageParam((await searchParams).page);
   const db = createSupabaseAdminClient();
-  const { data: live } = await db.from("matchdays").select("id,number,status,mercato_stage,mercato_opens_at,mercato_closes_at,thaw_at,seasons!inner(status)").eq("seasons.status", "active").eq("status", "mercado").order("number").limit(1).maybeSingle();
-  const { data: last } = live ? { data: live } : await db.from("matchdays").select("id,number,status,mercato_stage,mercato_opens_at,mercato_closes_at,thaw_at,seasons!inner(status)").eq("seasons.status", "active").in("status", ["closed", "settled"]).order("number", { ascending: false }).limit(1).maybeSingle();
-  const day = live ?? last;
+  // The Mercato is the window BEFORE a matchday (docs/MERCATO_CYCLE_PLAN.md): "live" is the matchday whose Mercato runs.
+  const cycle = await readCycle(db);
+  const live = cycle.live;
+  const target = live ?? cycle.next?.day ?? cycle.waiting?.day ?? cycle.open ?? null;
   const stage = live ? live.mercato_stage : "idle";
-  const { data: site } = await db.from("site_state").select("frozen").eq("id", true).single();
+  const planned = live ? { opensAt: live.mercato_opens_at, closesAt: live.mercato_closes_at, thawAt: live.thaw_at } : cycle.next?.window ?? (cycle.open ? { opensAt: cycle.open.mercato_opens_at, closesAt: cycle.open.mercato_closes_at, thawAt: cycle.open.thaw_at } : null);
+  const { data: site } = await db.from("site_state").select("scheduler_tick_at,scheduler_note").eq("id", true).single();
+  const mode = target ? cycle.mode(target) : "auto";
+  const tickAge = site?.scheduler_tick_at ? Date.now() - new Date(site.scheduler_tick_at).getTime() : null;
 
   const steps = [
-    { id: "open", label: "Ouverture mercato", when: weekday(day?.mercato_opens_at) },
-    { id: "frozen", label: "Gel total", when: weekday(day?.mercato_closes_at) },
-    { id: "updated", label: "MAJ transferts & valeurs", when: weekday(day?.mercato_closes_at) },
-    { id: "thawed", label: "Dégel total & transferts libres", when: weekday(day?.thaw_at) },
+    { id: "open", label: "Ouverture mercato", when: weekday(planned?.opensAt) },
+    { id: "frozen", label: "Fermeture mercato", when: weekday(planned?.closesAt) },
+    { id: "updated", label: "Exécution des ordres & valeurs", when: weekday(planned?.closesAt) },
+    { id: "thawed", label: "Transferts directs", when: weekday(planned?.thawAt) },
   ];
+  const nextAuto = mode !== "auto" ? null
+    : live && stage === "open" ? `Fermeture automatique ${weekday(live.mercato_closes_at) ?? "—"}`
+    : live && stage === "frozen" ? "Exécution automatique des ordres au prochain passage du planificateur"
+    : live && stage === "updated" ? `Transferts directs automatiques ${weekday(live.thaw_at) ?? "au prochain passage"}`
+    : cycle.next ? `Ouverture automatique du mercato avant J${cycle.next.day.number} ${weekday(cycle.next.window?.opensAt) ?? "(horaire à saisir)"}`
+    : cycle.waiting ? `Mercato avant J${cycle.waiting.day.number} : en attente du règlement de J${cycle.waiting.previous.number}`
+    : null;
 
   let body: React.ReactNode = null;
   let actions: React.ReactNode = null;
@@ -44,7 +56,7 @@ export default async function MercatoPage({ searchParams }: { searchParams: Prom
       <Modal size="sm" triggerClassName="ad-btn ad-btn--ghost" trigger="Prolonger" title="Prolonger le mercato">
         <ActionForm action={extendMercato} submitLabel="Prolonger" toast><input type="hidden" name="matchdayId" value={live.id} /><label className="ad-field"><span>Durée supplémentaire (heures)</span><input className="ad-input" type="number" name="hours" defaultValue={1} min={0.5} max={72} step={0.5} /></label></ActionForm>
       </Modal>
-      <ConfirmAction action={freezeMercato} fields={{ matchdayId: live.id }} small={false} variant="primary" label="Fermer le mercato et geler le site" message="Fermer le mercato ? Plus aucun ordre ne pourra être placé et le site sera gelé pour tous les managers." confirmLabel="Fermer et geler" />
+      <ConfirmAction action={freezeMercato} fields={{ matchdayId: live.id }} small={false} variant="primary" label="Fermer le mercato" message="Fermer le mercato maintenant ? Plus aucun ordre ne pourra être placé ni annulé. Le reste du site (composition, capitaine, bonus, pronostics) reste ouvert." confirmLabel="Fermer le mercato" />
     </>;
     body = <>
       <div className="ad-table-scroll"><table className="ad-table">
@@ -63,12 +75,14 @@ export default async function MercatoPage({ searchParams }: { searchParams: Prom
   } else if (live && (stage === "frozen" || stage === "updated")) {
     const rows = await valueRows(db, live.id, stage);
     if (stage === "frozen") actions = <>
-      <ConfirmAction action={reopenMercato} fields={{ matchdayId: live.id }} small={false} variant="ghost" label="Réouvrir le mercato" message="Rouvrir le mercato ? Le site sera dégelé et les managers pourront à nouveau placer des ordres." confirmLabel="Réouvrir" />
-      <ConfirmAction action={updateMercatoValues} fields={{ matchdayId: live.id }} small={false} variant="primary" label="Mettre à jour les valeurs" message="Exécuter les ordres, mettre à jour les budgets et les valeurs des joueurs ? Vous pourrez encore annuler cette étape." confirmLabel="Mettre à jour" />
+      <Modal size="sm" triggerClassName="ad-btn ad-btn--ghost" trigger="Réouvrir le mercato" title="Réouvrir le mercato">
+        <ActionForm action={reopenMercato} submitLabel="Réouvrir" toast><input type="hidden" name="matchdayId" value={live.id} /><label className="ad-field"><span>Nouvelle durée (heures)</span><input className="ad-input" type="number" name="hours" defaultValue={1} min={0.5} max={72} step={0.5} /></label></ActionForm>
+      </Modal>
+      <ConfirmAction action={updateMercatoValues} fields={{ matchdayId: live.id }} small={false} variant="primary" label="Exécuter les ordres" message="Exécuter les ordres, mettre à jour les budgets et les valeurs des joueurs ? Vous pourrez encore annuler cette étape." confirmLabel="Exécuter" />
     </>;
     else actions = <>
       <ConfirmAction action={rollbackMercato} fields={{ matchdayId: live.id }} small={false} variant="danger" label="Annuler le mercato" message="Annuler la mise à jour ? Les ordres redeviennent en attente, les budgets et les valeurs sont rétablis." confirmLabel="Annuler le mercato" />
-      <ConfirmAction action={thawSite} fields={{ matchdayId: live.id }} small={false} variant="primary" label="Dégeler le site" message="Dégeler le site ? Cette étape clôture le Mercato : il ne pourra plus être annulé." confirmLabel="Dégeler" />
+      <ConfirmAction action={thawSite} fields={{ matchdayId: live.id }} small={false} variant="primary" label="Ouvrir les transferts directs" message="Ouvrir les transferts directs ? Cette étape clôture le mercato : il ne pourra plus être annulé." confirmLabel="Ouvrir" />
     </>;
     body = <>
       {"error" in rows ? <p className="ad-note ad-note--err" style={{ margin: 16 }} role="alert">{rows.error}</p> : (
@@ -82,7 +96,9 @@ export default async function MercatoPage({ searchParams }: { searchParams: Prom
       )}
     </>;
   } else {
-    actions = <ConfirmAction action={openMercato} fields={{ n: "1" }} small={false} variant="primary" label="Ouvrir le mercato" message="Ouvrir le Mercato de la prochaine journée ouverte ? Les managers pourront placer jusqu’à 4 ordres." confirmLabel="Ouvrir" />;
+    actions = cycle.next
+      ? <ConfirmAction action={openMercato} fields={{ n: "1" }} small={false} variant="primary" label="Ouvrir le mercato" message={`Ouvrir maintenant le mercato avant la journée ${cycle.next.day.number} ? Les managers pourront placer jusqu’à 4 ordres (transferts directs fermés pendant le mercato).`} confirmLabel="Ouvrir" />
+      : <span className="ad-muted">{cycle.waiting ? `Réglez la journée ${cycle.waiting.previous.number} pour ouvrir le mercato avant la journée ${cycle.waiting.day.number}.` : cycle.open ? `Journée ${cycle.open.number} ouverte : transferts directs en cours.` : "Créez la journée suivante dans Saisie."}</span>;
     const { data: transfers, count } = await db.from("direct_transfers").select("id,status,created_at,matchday_id,sold:players!direct_transfers_sold_player_id_fkey(first_name,last_name),bought:players!direct_transfers_bought_player_id_fkey(first_name,last_name),squads(name)", { count: "exact" }).order("created_at", { ascending: false }).range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
     const { data: counts } = await db.from("direct_transfers").select("squad_id,matchday_id,created_at,id").eq("status", "completed").order("created_at");
     const nth = new Map<string, number>(); const perKey = new Map<string, number>();
@@ -104,7 +120,22 @@ export default async function MercatoPage({ searchParams }: { searchParams: Prom
 
   return (
     <main>
-      <PageHeader title="Mercato" actions={<>{day && <Chip tone="info">J{day.number}</Chip>}<Chip tone={site?.frozen ? "bad" : "ok"}>{site?.frozen ? "Site gelé" : "Site ouvert"}</Chip></>} />
+      <PageHeader title="Mercato" actions={<>{target && <Chip tone="info">{live || cycle.next || cycle.waiting ? `Avant J${target.number}` : `J${target.number}`}</Chip>}<Chip tone={mode === "auto" ? "ok" : "warn"}>{mode === "auto" ? "Automatique" : "Manuel"}</Chip></>} />
+      <div className="ad-card" style={{ padding: "12px 20px", marginBottom: 16, display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between" }}>
+        <div className="ad-stack" style={{ gap: 4 }}>
+          <span>{nextAuto ?? (mode === "manual" ? "Mode manuel : chaque étape se fait avec les boutons ci-dessous." : "Aucune étape automatique en attente.")}</span>
+          <span className="ad-muted" style={{ fontSize: 12 }}>
+            {tickAge === null ? "Le planificateur n’a encore jamais tourné (CRON_SECRET et fonction planifiée Netlify requis)." : `Dernier passage du planificateur : ${formatDateTime(site?.scheduler_tick_at)}${tickAge > 15 * 60_000 ? " — en retard : vérifiez la fonction planifiée." : ""}`}
+            {site?.scheduler_note ? ` · ${site.scheduler_note}` : ""}
+          </span>
+        </div>
+        {target && <ActionForm action={setMercatoMode} className="ad-inline-form" submitLabel="Appliquer" submitClassName="ad-btn ad-btn--ghost ad-btn--sm">
+          <input type="hidden" name="matchdayId" value={target.id} />
+          <label className="ad-field" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><span>Mode pour J{target.number}</span>
+            <select className="ad-select" name="mode" defaultValue={target.mercato_mode ?? ""}><option value="">Par défaut (Paramètres)</option><option value="auto">Automatique</option><option value="manual">Manuel</option></select>
+          </label>
+        </ActionForm>}
+      </div>
       <div className="ad-card ad-card--steps" style={{ padding: 20, marginBottom: 20 }}>
         <PhaseStepper steps={steps} active={stageToStep[stage] ?? "thawed"} doneBefore={false} />
         <div className="ad-step-actions">{actions}</div>

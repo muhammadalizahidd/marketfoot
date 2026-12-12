@@ -45,7 +45,7 @@ export default async function TransfersPage() {
     { data: catalogueRaw },
   ] = await Promise.all([
     supabase.from("gamer_finances").select("budget").eq("gamer_id", userId).maybeSingle(),
-    supabase.from("matchdays").select("id, number, status").in("status", ["open", "mercado"]).order("number").limit(1).maybeSingle(),
+    supabase.from("matchdays").select("id, number, status, mercato_stage, mercato_closes_at").in("status", ["open", "mercado"]).order("number").limit(1).maybeSingle(),
     supabase.from("players").select("id, first_name, last_name, position, marketfoot_value, club_id, clubs(name)").eq("is_active", true).order("marketfoot_value", { ascending: false }),
   ]);
 
@@ -59,27 +59,18 @@ export default async function TransfersPage() {
       .flatMap((m) => [m.home_club_id, m.away_club_id])
   );
 
-  // Transfers already made count
+  // Quota (PRD §8.1, client 11 Dec): 4 between two matchdays, Mercato orders and direct transfers together. Both carry the
+  // matchday they prepare, so one count covers the Mercato window and the free transfers after it.
   let transfersAlreadyMade = 0;
   if (squad && matchday) {
-    if (matchday.status === "open") {
-      const { count } = await supabase
-        .from("direct_transfers")
-        .select("id", { count: "exact", head: true })
-        .eq("squad_id", squad.id)
-        .eq("matchday_id", matchday.id)
-        .eq("status", "completed");
-      transfersAlreadyMade = count ?? 0;
-    } else if (matchday.status === "mercado") {
-      const { count } = await supabase
-        .from("mercado_orders")
-        .select("id", { count: "exact", head: true })
-        .eq("squad_id", squad.id)
-        .eq("matchday_id", matchday.id)
-        .eq("status", "pending");
-      transfersAlreadyMade = count ?? 0;
-    }
+    const [{ count: directs }, { count: placed }] = await Promise.all([
+      supabase.from("direct_transfers").select("id", { count: "exact", head: true }).eq("squad_id", squad.id).eq("matchday_id", matchday.id).eq("status", "completed"),
+      supabase.from("mercado_orders").select("id", { count: "exact", head: true }).eq("squad_id", squad.id).eq("matchday_id", matchday.id).in("status", ["pending", "executed"]),
+    ]);
+    transfersAlreadyMade = (directs ?? 0) + (placed ?? 0);
   }
+  // Between a played matchday and the next Mercato nothing is possible: show when the next Mercato is planned.
+  const { data: nextWindow } = matchday ? { data: null } : await supabase.from("matchdays").select("mercato_opens_at").eq("status", "draft").not("mercato_opens_at", "is", null).order("number").limit(1).maybeSingle();
 
   // Mercado orders history
   const { data: ordersRaw } = squad
@@ -87,6 +78,7 @@ export default async function TransfersPage() {
         .from("mercado_orders")
         .select("id,status,created_at,sold_player_id,bought_player_id,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name)")
         .eq("squad_id", squad.id)
+        .eq("matchday_id", matchday?.id ?? "00000000-0000-0000-0000-000000000000")
         .order("created_at", { ascending: false })
         .limit(6)
     : { data: [] };
@@ -142,6 +134,9 @@ export default async function TransfersPage() {
         transfersAlreadyMade={transfersAlreadyMade}
         orders={orders}
         taxRates={{ direct: getTransferTaxRate(matchday?.number ?? 1, "direct"), mercado: getTransferTaxRate(matchday?.number ?? 1, "mercado") }}
+        windowClosed={matchday?.status === "mercado" && (matchday.mercato_stage !== "open" || (!!matchday.mercato_closes_at && new Date(matchday.mercato_closes_at) <= new Date()))}
+        windowClosesAt={matchday?.status === "mercado" ? matchday.mercato_closes_at : null}
+        nextWindowOpensAt={nextWindow?.mercato_opens_at && new Date(nextWindow.mercato_opens_at) > new Date() ? nextWindow.mercato_opens_at : null}
       />
     </main>
   );

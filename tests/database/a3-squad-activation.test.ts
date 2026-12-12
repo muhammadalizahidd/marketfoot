@@ -31,7 +31,7 @@ test("a squad created during the freeze gets no snapshot and no primes for that 
   await buildSquad(db, w, GAMER2);
   assert.deepEqual(await activationOf(w, GAMER2), { id: day2, season: w.season, n: 2 }, "a squad built during the freeze is activated on the next matchday");
 
-  await db.query("select public.admin_transition_matchday($1,$2,'mercado')", [ADMIN, w.day]);
+  await db.query("update matches set kickoff_at=now()-interval '1 minute' where matchday_id=$1", [w.day]);
   await db.query("select public.admin_transition_matchday($1,$2,'closed')", [ADMIN, w.day]);
   assert.equal(await snapshotsOf(w, w.day, GAMER), 19, "the active squad is frozen into matchday 1");
   assert.equal(await snapshotsOf(w, w.day, GAMER2), 0, "the late squad is held back from matchday 1: nothing a settlement could pay");
@@ -48,24 +48,24 @@ test("a squad created during the freeze gets no snapshot and no primes for that 
 
   // Matchday 2: both squads are frozen in.
   await db.query("select public.admin_transition_matchday($1,$2,'open')", [ADMIN, day2]);
-  await db.query("select public.admin_transition_matchday($1,$2,'mercado')", [ADMIN, day2]);
   await db.query("select public.admin_transition_matchday($1,$2,'closed')", [ADMIN, day2]);
   assert.equal(await snapshotsOf(w, day2, GAMER2), 19, "the late squad plays from matchday 2");
   assert.equal(await snapshotsOf(w, day2, GAMER), 19);
 });
 
-test("a squad rebuilt while a matchday is in Mercato waits for the next one", async () => {
-  const day3 = (await w.q<{ id: string }>("insert into matchdays(season_id,number,status) values($1,3,'open') returning id", [w.season]))[0].id;
+test("a squad rebuilt during the Mercato before a matchday plays that matchday (the Mercato is not a freeze)", async () => {
+  const day3 = (await w.q<{ id: string }>("insert into matchdays(season_id,number,status) values($1,3,'draft') returning id", [w.season]))[0].id;
   await db.query("insert into matchdays(season_id,number,status) values($1,4,'draft')", [w.season]);
-  await db.query("select public.admin_transition_matchday($1,$2,'mercado')", [ADMIN, day3]);
-  // Simulate an account reset (empty squad) and a rebuild during matchday 3's Mercato.
+  // Test shortcut into matchday 3's Mercato window (the settled-previous rule is covered in tests/admin/mercato-transfers).
+  await db.query("update matchdays set status='mercado' where id=$1", [day3]);
+  // Simulate an account reset (empty squad) and a rebuild during the Mercato before matchday 3.
   await db.query("select public.admin_reset_manager($1,$2)", [ADMIN, GAMER2]);
   const budget = Number((await w.q<{ b: string }>("select budget b from gamer_finances where gamer_id=$1", [GAMER2]))[0].b);
   await db.query("select create_initial_squad($1,'Squad Late',$2::jsonb,$3)", [GAMER2, JSON.stringify(w.squad.map((p) => ({ playerId: p.id, acquiredValue: 1000000 }))), budget]);
-  const [day4] = await w.q<{ id: string }>("select id from matchdays where season_id=$1 and number=4", [w.season]);
-  assert.deepEqual(await activationOf(w, GAMER2), { id: day4.id, season: w.season, n: 4 });
+  assert.deepEqual(await activationOf(w, GAMER2), { id: day3, season: w.season, n: 3 });
+  await db.query("select public.admin_transition_matchday($1,$2,'open')", [ADMIN, day3]);
   await db.query("select public.admin_transition_matchday($1,$2,'closed')", [ADMIN, day3]);
-  assert.equal(await snapshotsOf(w, day3, GAMER2), 0);
+  assert.equal(await snapshotsOf(w, day3, GAMER2), 19);
   assert.equal(await snapshotsOf(w, day3, GAMER), 19);
 });
 
@@ -97,13 +97,12 @@ test("the hold-back works when the next matchday row does not exist yet, and a h
 
   // The admin creates matchday 2 only afterwards, then closes matchday 1.
   const day2 = (await w2.q<{ id: string }>("insert into matchdays(season_id,number,status) values($1,2,'draft') returning id", [w2.season]))[0].id;
-  await db2.query("select public.admin_transition_matchday($1,$2,'mercado')", [ADMIN, w2.day]);
+  await db2.query("update matches set kickoff_at=now()-interval '1 minute' where matchday_id=$1", [w2.day]);
   await db2.query("select public.admin_transition_matchday($1,$2,'closed')", [ADMIN, w2.day]);
   assert.equal(await snapshotsOf(w2, w2.day, GAMER2), 0, "the late squad is held back from matchday 1");
   assert.equal(await snapshotsOf(w2, w2.day, GAMER), 19);
 
   await db2.query("select public.admin_transition_matchday($1,$2,'open')", [ADMIN, day2]);
-  await db2.query("select public.admin_transition_matchday($1,$2,'mercado')", [ADMIN, day2]);
   await db2.query("select public.admin_transition_matchday($1,$2,'closed')", [ADMIN, day2]);
   assert.equal(await snapshotsOf(w2, day2, GAMER2), 19, "the late squad plays from matchday 2");
   const [captainSnap] = await w2.q<{ n: string }>("select count(*) n from matchday_squad_snapshots where matchday_id=$1 and gamer_id=$2 and is_captain and player_id=$3", [day2, GAMER2, captain]);

@@ -16,7 +16,7 @@ const arrowDown = <svg width="10" height="10" viewBox="0 0 12 12" fill="none" st
 
 function Icons({ row }: { row: MatchRow }) {
   const items: React.ReactNode[] = [];
-  const tips: Record<string, string> = { ball: "But", boot: "Passe décisive", redball: "But contre son camp", net: "Clean sheet" };
+  const tips: Record<string, string> = { ball: "But", boot: "Passe décisive", redball: "But contre son camp" };
   // eslint-disable-next-line @next/next/no-img-element
   const img = (name: string, key: string) => <img key={key} className="pf-ico" src={`/images/players/${name}.png`} alt={tips[name]} title={tips[name]} />;
   // Same order as the match sheets: goal, assist, yellow card, red card, own goal (then clean sheet).
@@ -25,7 +25,7 @@ function Icons({ row }: { row: MatchRow }) {
   for (let i = 0; i < Math.min(row.yellow, 3); i++) items.push(<i key={`y${i}`} className="pf-card pf-card--yellow" title="Carton jaune" />);
   for (let i = 0; i < Math.min(row.red, 2); i++) items.push(<i key={`r${i}`} className="pf-card pf-card--red" title="Carton rouge" />);
   for (let i = 0; i < Math.min(row.ownGoals, 2); i++) items.push(img("redball", `o${i}`));
-  if (row.cleanSheet) items.push(img("net", "cs"));
+  if (row.cleanSheet) items.push(<i key="cs" className="pf-cs" title="Clean sheet" aria-label="Clean sheet" role="img">CS</i>);
   return <span className="pf-icons">{items}</span>;
 }
 

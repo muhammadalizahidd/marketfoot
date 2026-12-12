@@ -23,7 +23,7 @@
   .ms-top, .ms-sidebar, .ms-footer { display: none !important; }
   .ms-body { display: block; max-width: none; padding: 0 var(--mb-gutter) 24px; gap: 0; }
   .ms-body > .app-page, .ms-body > main { display: block; width: auto; max-width: 720px; margin: 0 auto; padding: 16px 0 0; }
-  .site-freeze-banner { margin: 12px 0 0; }
+  .ms-notice { max-width: 720px; margin: 12px auto 0; padding: 0 var(--mb-gutter); }
 
   .mh {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;

@@ -6,14 +6,13 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/admin";
 import { audit } from "@/lib/admin/audit";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { executeMercado } from "@/services/transfers/mercado-execution-service";
+import { closeMercatoWindow, executeMercatoWindow, openDirectTransfers, openMercatoWindow, type StepResult } from "@/services/transfers/mercato-cycle";
 import type { AdminActionState } from "./actions";
 
 const uuid = z.string().uuid();
 const refresh = () => { for (const path of ["/admin/mercato", "/admin", "/transferts", "/mon-equipe", "/pronostics", "/joueurs"]) revalidatePath(path); revalidatePath("/admin/managers", "layout"); };
 const code = (message: string) => message.match(/[A-Z][A-Z_]{5,}/)?.[0];
 const failures: Record<string, string> = {
-  MERCADO_ORDERS_MUST_BE_EXECUTED: "Des ordres sont encore en attente : mettez à jour les valeurs avant de dégeler.",
   INVALID_LIFECYCLE_TRANSITION: "Cette transition n’est pas autorisée dans l’état actuel de la journée.",
   NO_COMPLETED_RUN: "Aucune exécution à annuler.", RUN_NOT_REVERSIBLE: "Cette exécution est trop ancienne pour être annulée automatiquement.",
   MATCHDAY_NOT_MERCADO: "La journée n’est plus en phase Mercato.", MATCHDAY_CLOSED: "La journée est clôturée : ce transfert ne peut plus être annulé.",
@@ -21,28 +20,19 @@ const failures: Record<string, string> = {
   SOLD_PLAYER_ALREADY_OWNED: "Le joueur vendu est déjà de retour dans l’équipe.", ALREADY_CANCELLED: "Ce transfert est déjà annulé.",
 };
 
-async function setSite(actorId: string, frozen: boolean, reason: string) {
-  const db = createSupabaseAdminClient();
-  await db.from("site_state").update({ frozen, reason: frozen ? reason : null, updated_at: new Date().toISOString(), updated_by: actorId }).eq("id", true);
-}
 async function loadDay(matchdayId: string) {
   const { data } = await createSupabaseAdminClient().from("matchdays").select("id,number,status,mercato_stage,mercato_closes_at").eq("id", matchdayId).single();
   return data;
 }
 const dayInput = z.object({ matchdayId: uuid });
+const done = (result: StepResult): AdminActionState => { refresh(); return result.ok ? { success: result.message } : { error: result.error }; };
 
-/** "Ouvrir le mercato": the earliest open matchday enters its Mercato window (stage "open" is set by the database). */
+/** "Ouvrir le mercato": opens the Mercato before the next matchday (the previous one must be settled). Never freezes the site. */
 export async function openMercato(_: AdminActionState, form: FormData): Promise<AdminActionState> {
   const actor = await requireAdmin();
-  const db = createSupabaseAdminClient();
-  const { data: day } = await db.from("matchdays").select("id,number,seasons!inner(status)").eq("status", "open").eq("seasons.status", "active").order("number").limit(1).maybeSingle();
-  if (!day) return { error: "Aucune journée ouverte à faire passer en Mercato (publiez d’abord une journée)." };
-  const { error } = await db.rpc("admin_transition_matchday", { p_actor_id: actor.id, p_matchday_id: day.id, p_next_status: "mercado" });
-  if (error) return { error: failures[code(error.message) ?? ""] ?? "Ouverture impossible." };
-  await setSite(actor.id, false, "");
-  await audit(actor.id, "mercato.open", "matchday", day.id, { number: day.number });
-  refresh();
-  return { success: `Mercato de la journée ${day.number} ouvert.` };
+  const result = await openMercatoWindow(actor.id);
+  if (result.ok) await audit(actor.id, "mercato.open", "matchday", null, { manual: true });
+  return done(result);
 }
 
 export async function extendMercato(_: AdminActionState, form: FormData): Promise<AdminActionState> {
@@ -53,52 +43,43 @@ export async function extendMercato(_: AdminActionState, form: FormData): Promis
   if (!day || day.mercato_stage !== "open") return { error: "Le mercato n’est pas ouvert." };
   const base = Math.max(Date.now(), day.mercato_closes_at ? new Date(day.mercato_closes_at).getTime() : 0);
   const closes = new Date(base + parsed.data.hours * 3_600_000).toISOString();
-  await createSupabaseAdminClient().from("matchdays").update({ mercato_closes_at: closes }).eq("id", day.id);
+  const { data: row } = await createSupabaseAdminClient().from("matchdays").select("thaw_at").eq("id", day.id).single();
+  // Direct transfers never open before the (new) closing time.
+  const thaw = row?.thaw_at && new Date(row.thaw_at) > new Date(closes) ? row.thaw_at : closes;
+  await createSupabaseAdminClient().from("matchdays").update({ mercato_closes_at: closes, thaw_at: thaw }).eq("id", day.id);
   await audit(actor.id, "mercato.extend", "matchday", day.id, { closes });
   refresh();
   return { success: "Mercato prolongé." };
 }
 
-/** "Fermer le mercato et geler le site": no more orders; the whole site becomes read-only. */
+/** "Fermer le mercato": no more orders. Only the order book closes; the rest of the site stays open (client, 11 Dec). */
 export async function freezeMercato(_: AdminActionState, form: FormData): Promise<AdminActionState> {
   const actor = await requireAdmin();
   const parsed = dayInput.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Journée invalide." };
-  const day = await loadDay(parsed.data.matchdayId);
-  if (!day || day.status !== "mercado" || day.mercato_stage !== "open") return { error: "Le mercato n’est pas ouvert." };
-  await createSupabaseAdminClient().from("matchdays").update({ mercato_stage: "frozen", mercato_closes_at: new Date().toISOString() }).eq("id", day.id);
-  await setSite(actor.id, true, `Gel total — Mercato J${day.number}`);
-  await audit(actor.id, "mercato.freeze", "matchday", day.id, { number: day.number });
-  refresh();
-  return { success: "Mercato fermé : le site est gelé." };
+  return done(await closeMercatoWindow(actor.id, parsed.data.matchdayId, true));
 }
 
 export async function reopenMercato(_: AdminActionState, form: FormData): Promise<AdminActionState> {
   const actor = await requireAdmin();
-  const parsed = dayInput.safeParse(Object.fromEntries(form));
+  const parsed = dayInput.extend({ hours: z.coerce.number().min(0.5).max(72).default(1) }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Journée invalide." };
   const day = await loadDay(parsed.data.matchdayId);
-  if (!day || day.status !== "mercado" || day.mercato_stage !== "frozen") return { error: "Le mercato ne peut être rouvert que pendant le gel total." };
-  await createSupabaseAdminClient().from("matchdays").update({ mercato_stage: "open" }).eq("id", day.id);
-  await setSite(actor.id, false, "");
-  await audit(actor.id, "mercato.reopen", "matchday", day.id, { number: day.number });
+  if (!day || day.status !== "mercado" || day.mercato_stage !== "frozen") return { error: "Le mercato ne peut être rouvert qu’après sa fermeture, avant l’exécution des ordres." };
+  // The closing time has passed (orders are refused after it): reopen for the given duration.
+  const closes = new Date(Date.now() + parsed.data.hours * 3_600_000).toISOString();
+  await createSupabaseAdminClient().from("matchdays").update({ mercato_stage: "open", mercato_closes_at: closes }).eq("id", day.id);
+  await audit(actor.id, "mercato.reopen", "matchday", day.id, { number: day.number, closes });
   refresh();
-  return { success: "Mercato rouvert : le site est dégelé." };
+  return { success: "Mercato rouvert : les managers peuvent de nouveau placer des ordres." };
 }
 
-/** "Mettre à jour les valeurs": executes the order book and applies the demand effect. */
+/** "Exécuter les ordres": executes the order book and applies the demand effect. */
 export async function updateMercatoValues(_: AdminActionState, form: FormData): Promise<AdminActionState> {
   const actor = await requireAdmin();
   const parsed = dayInput.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Journée invalide." };
-  const day = await loadDay(parsed.data.matchdayId);
-  if (!day || day.status !== "mercado" || day.mercato_stage !== "frozen") return { error: "Gelez d’abord le site (Gel total) avant de mettre à jour les valeurs." };
-  try {
-    const review = await executeMercado(actor.id, day.id);
-    await createSupabaseAdminClient().from("matchdays").update({ mercato_stage: "updated" }).eq("id", day.id);
-    refresh();
-    return { success: `Valeurs mises à jour : ${review.orders.filter((order) => order.outcome === "executed").length} ordre(s) exécuté(s).` };
-  } catch (error) { return { error: error instanceof Error ? error.message : "La mise à jour a échoué." }; }
+  return done(await executeMercatoWindow(actor.id, parsed.data.matchdayId));
 }
 
 /** "Annuler le mercato": reverses the executed run (orders back to pending, budgets and values restored). */
@@ -116,21 +97,24 @@ export async function rollbackMercato(_: AdminActionState, form: FormData): Prom
   return { success: `Mercato annulé : ${data ?? 0} ordre(s) remis en attente.` };
 }
 
-/** "Dégeler le site": closes the Mercato matchday and lifts the freeze. */
+/** "Ouvrir les transferts directs": ends the Mercato; the matchday becomes open (free transfers, progressive freeze). */
 export async function thawSite(_: AdminActionState, form: FormData): Promise<AdminActionState> {
   const actor = await requireAdmin();
   const parsed = dayInput.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Journée invalide." };
-  const day = await loadDay(parsed.data.matchdayId);
-  if (!day || day.status !== "mercado" || day.mercato_stage !== "updated") return { error: "Mettez d’abord à jour les valeurs." };
-  const db = createSupabaseAdminClient();
-  const { error } = await db.rpc("admin_transition_matchday", { p_actor_id: actor.id, p_matchday_id: day.id, p_next_status: "closed" });
-  if (error) return { error: failures[code(error.message) ?? ""] ?? "Dégel impossible." };
-  await db.from("matchdays").update({ thaw_at: new Date().toISOString() }).eq("id", day.id);
-  await setSite(actor.id, false, "");
-  await audit(actor.id, "mercato.thaw", "matchday", day.id, { number: day.number });
+  return done(await openDirectTransfers(actor.id, parsed.data.matchdayId));
+}
+
+/** Auto / manual for one matchday's Mercato ("" = season default in Paramètres). */
+export async function setMercatoMode(_: AdminActionState, form: FormData): Promise<AdminActionState> {
+  const actor = await requireAdmin();
+  const parsed = dayInput.extend({ mode: z.enum(["", "auto", "manual"]) }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: "Mode invalide." };
+  const mode = parsed.data.mode || null;
+  await createSupabaseAdminClient().from("matchdays").update({ mercato_mode: mode }).eq("id", parsed.data.matchdayId);
+  await audit(actor.id, "mercato.mode", "matchday", parsed.data.matchdayId, { mode });
   refresh();
-  return { success: "Site dégelé : les transferts libres sont de nouveau possibles." };
+  return { success: mode === "manual" ? "Mercato en mode manuel." : mode === "auto" ? "Mercato en mode automatique." : "Mode par défaut de la saison." };
 }
 
 export async function cancelMercadoOrderAdmin(_: AdminActionState, form: FormData): Promise<AdminActionState> {
@@ -141,7 +125,7 @@ export async function cancelMercadoOrderAdmin(_: AdminActionState, form: FormDat
   const { data: order } = await db.from("mercado_orders").select("id,status,matchday_id").eq("id", parsed.data.orderId).single();
   if (!order || order.status !== "pending") return { error: "Cet ordre n’est plus en attente." };
   const day = await loadDay(order.matchday_id);
-  if (!day || day.status !== "mercado" || day.mercato_stage === "updated") return { error: "L’ordre ne peut plus être annulé (valeurs déjà mises à jour)." };
+  if (!day || day.status !== "mercado" || day.mercato_stage === "updated") return { error: "L’ordre ne peut plus être annulé (ordres déjà exécutés)." };
   const { error } = await db.from("mercado_orders").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", order.id).eq("status", "pending");
   if (error) return { error: "Annulation impossible." };
   await audit(actor.id, "mercado.order.cancel", "mercado_order", order.id, { by: "admin" });

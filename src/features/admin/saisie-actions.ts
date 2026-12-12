@@ -9,6 +9,7 @@ import { audit } from "@/lib/admin/audit";
 import { parisToIso } from "@/lib/admin/format";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { validatePlayerMatchInput } from "@/rules";
+import { closeMatchday } from "@/services/transfers/mercato-cycle";
 import type { AdminActionState } from "./actions";
 
 const uuid = z.string().uuid();
@@ -60,9 +61,14 @@ export async function saveMatchday(_: AdminActionState, form: FormData): Promise
     operations.push({ id: known?.id ?? null, kickoff, home: row.home, away: row.away });
   }
   const instantFor = (name: string) => { const date = String(form.get(`${name}_date`) ?? ""); const time = String(form.get(`${name}_time`) ?? ""); return date && time ? parisToIso(date, time) : null; };
-  const patch = { mercato_opens_at: instantFor("mercato_open"), mercato_closes_at: instantFor("mercato_close"), thaw_at: instantFor("thaw") };
+  // The window is the Mercato BEFORE this matchday (docs/MERCATO_CYCLE_PLAN.md); "" mode = season default.
+  const modeField = String(form.get("mercato_mode") ?? "");
+  const patch: Record<string, string | null> = { mercato_opens_at: instantFor("mercato_open"), mercato_closes_at: instantFor("mercato_close"), thaw_at: instantFor("thaw") };
+  if (form.has("mercato_mode")) patch.mercato_mode = modeField === "auto" || modeField === "manual" ? modeField : null;
+  // A running Mercato keeps its live times (Prolonger / Réouvrir on the Mercato screen change them).
+  if (matchday.status === "mercado") { delete patch.mercato_opens_at; delete patch.mercato_closes_at; delete patch.thaw_at; }
   if (patch.mercato_opens_at && patch.mercato_closes_at && patch.mercato_closes_at <= patch.mercato_opens_at) return { error: "La fermeture du mercato doit suivre son ouverture." };
-  if (patch.mercato_closes_at && patch.thaw_at && patch.thaw_at < patch.mercato_closes_at) return { error: "Le dégel du site doit suivre la fermeture du mercato." };
+  if (patch.mercato_closes_at && patch.thaw_at && patch.thaw_at < patch.mercato_closes_at) return { error: "Les transferts directs doivent ouvrir après la fermeture du mercato." };
   // 2. Apply.
   for (const op of operations) {
     const values = { kickoff_at: op.kickoff, home_club_id: op.home, away_club_id: op.away };
@@ -94,7 +100,7 @@ export async function postponeMatch(_: AdminActionState, form: FormData): Promis
   return { success: "Match reporté : il est exclu des pronostics et du règlement jusqu’à sa nouvelle date." };
 }
 
-/** "Publier": opens a draft matchday to gamers, or prepares the settlement of a closed one. */
+/** "Publier": opens a draft matchday to gamers (without a Mercato), or closes a played one and prepares its settlement. */
 export async function publishMatchday(_: AdminActionState, form: FormData): Promise<AdminActionState> {
   const actor = await requireAdmin();
   const parsed = z.object({ matchdayId: uuid }).safeParse(Object.fromEntries(form));
@@ -109,6 +115,13 @@ export async function publishMatchday(_: AdminActionState, form: FormData): Prom
     if (error) return { error: "Publication impossible : une journée précédente est peut-être encore ouverte." };
     refresh(day.number);
     return { success: `Journée ${day.number} publiée : les managers peuvent composer leur équipe.` };
+  }
+  // A played matchday is closed here (squad snapshot), then its settlement is prepared as below.
+  if (day.status === "open") {
+    const closed = await closeMatchday(actor.id, day.id);
+    if (!closed.ok) return { error: closed.error };
+    await audit(actor.id, "matchday.close", "matchday", day.id, { number: day.number });
+    day.status = "closed";
   }
   if (day.status === "closed") {
     const { data: unvalidated } = await db.from("matches").select("id").eq("matchday_id", day.id).eq("is_postponed", false).neq("sheet_status", "validated").limit(1);
@@ -131,7 +144,7 @@ export async function publishMatchday(_: AdminActionState, form: FormData): Prom
     refresh(day.number);
     redirect("/admin/saisie/publication");
   }
-  return { error: day.status === "settled" ? "Cette journée est déjà publiée et réglée." : "La journée doit être clôturée (Mercato terminé) avant le règlement." };
+  return { error: day.status === "settled" ? "Cette journée est déjà publiée et réglée." : "Le mercato avant cette journée est en cours : la journée se règle après ses matchs." };
 }
 
 const statFields = ["goals", "assists", "penalties_scored", "own_goals", "penalties_missed", "yellow_cards", "red_cards", "saves"] as const; // stoppage_time_goals left with Fergie Time (stored values are kept)

@@ -2,7 +2,7 @@ import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-export const SITE_FROZEN_MESSAGE = "Le site est gelé pendant la mise à jour du Mercato. Réessayez après le dégel.";
+export const SITE_FROZEN_MESSAGE = "Le site est en maintenance : les actions sont suspendues. Réessayez après le dégel.";
 
 /** Returns the freeze reason while the admin "Gel total" is active, otherwise null. */
 export async function siteFrozenReason(): Promise<string | null> {

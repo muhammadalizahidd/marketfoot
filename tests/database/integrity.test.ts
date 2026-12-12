@@ -37,7 +37,6 @@ test("migrations, lineup, prediction locks and settlement idempotency",async()=>
     assert.equal((await db.query<{choice:string}>("select choice from predictions")).rows[0].choice,"N");
     await db.query("update matches set kickoff_at=now()-interval '1 minute' where id=$1",[fixture]);
     await assert.rejects(db.query("select save_prediction($1,'2')",[fixture]));
-    await db.query("select admin_transition_matchday($1,$2,'mercado')",[actor,day]);
     await db.query("select admin_transition_matchday($1,$2,'closed')",[actor,day]);
     const settlement=(await db.query<{id:string}>("insert into matchday_settlements(matchday_id,rules_version,requested_by) values($1,'v3.2.0',$2) returning id",[day,actor])).rows[0].id;
     const snap=(await db.query<{id:string;player_id:string}>("select id,player_id from matchday_squad_snapshots where gamer_id=$1 and is_starter order by id limit 1",[gamer])).rows[0];
@@ -71,7 +70,8 @@ test("migrations, lineup, prediction locks and settlement idempotency",async()=>
     await db.query("select complete_direct_transfer($1,$2,$3,$4,500000,500000,50000,$5)",[gamer,day2,players[0].id,newKeeper,beforeDirect-50000]);
     assert.equal(Number((await db.query<{n:number}>("select count(*) n from financial_ledger where event_type='direct_transfer'")).rows[0].n),1);
     await assert.rejects(db.query("select complete_direct_transfer($1,$2,$3,$4,500000,500000,50000,$5)",[gamer,day2,players[0].id,newKeeper,beforeDirect-50000]));
-    await db.query("select admin_transition_matchday($1,$2,'mercado')",[actor,day2]);
+    // Test shortcut: day2 straight into its Mercato window (the lifecycle itself is covered in tests/admin/mercato-transfers).
+    await db.query("update matchdays set status='mercado' where id=$1",[day2]);
     const newDefender=(await db.query<{id:string}>("insert into players(club_id,first_name,last_name,position,vm_value,marketfoot_value,real_value) values($1,'New','Defender','DF',500000,500000,500000) returning id",[clubs[3]])).rows[0].id;
     const defender=players.find(p=>p.position==='DF')!;
     const cancelled=(await db.query<{id:string}>("select submit_mercado_order($1,$2,$3,$4,500000,500000,40000,100000) id",[gamer,day2,defender.id,newDefender])).rows[0].id;

@@ -19,7 +19,6 @@ test("a scoring bench player leaves gamer_finances untouched, still counts in th
   await db.query("select update_squad_lineup($1,$2::uuid[],$3,$4)", [GAMER, starters, starters[0], w.day]);
   const fixture = (await w.q<{ id: string }>("insert into matches(matchday_id,home_club_id,away_club_id,kickoff_at) values($1,$2,$3,now()+interval '1 day') returning id", [w.day, w.clubs[0], w.clubs[1]]))[0].id;
   await db.query("update matches set kickoff_at=now()-interval '1 minute' where id=$1", [fixture]);
-  await db.query("select admin_transition_matchday($1,$2,'mercado')", [ADMIN, w.day]);
   await db.query("select admin_transition_matchday($1,$2,'closed')", [ADMIN, w.day]);
   await db.query("update matches set home_score=1,away_score=0 where id=$1", [fixture]);
 

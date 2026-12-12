@@ -11,6 +11,7 @@ import { submitDirectTransfer, submitMercadoTransfer, cancelMercadoTransfer, typ
 import { clubCode } from "@/lib/club-codes";
 import { getJerseyImage } from "@/lib/jersey-map";
 import { getTransferTaxRate, type TransferMode } from "@/rules/transfers";
+import { formatParisMoment } from "@/lib/mercato-schedule";
 import { marketfootRulesConfig } from "@/rules/config";
 
 export function getClubAbbreviation(clubName?: string): string {
@@ -99,6 +100,9 @@ export function TransferManager({
   transfersAlreadyMade = 0,
   orders = [],
   taxRates,
+  windowClosed = false,
+  windowClosesAt = null,
+  nextWindowOpensAt = null,
 }: {
   members: TransferMember[];
   catalogue: CataloguePlayer[];
@@ -110,6 +114,12 @@ export function TransferManager({
   orders?: MercadoOrderView[];
   /** Rates resolved on the server from the active Barèmes. */
   taxRates?: { direct: number; mercado: number };
+  /** Mercato closed (stage frozen / updated): orders are executing, nothing can be added or cancelled. */
+  windowClosed?: boolean;
+  /** Closing time of the open Mercato (Figma "Team Page - Transfer MERCATO"). */
+  windowClosesAt?: string | null;
+  /** Planned opening of the next Mercato, shown while no transfer is possible. */
+  nextWindowOpensAt?: string | null;
 }) {
   const [soldPlayerId, setSoldPlayerId] = useState<string>("");
   const [boughtPlayerId, setBoughtPlayerId] = useState<string>("");
@@ -162,8 +172,15 @@ export function TransferManager({
   const isQuotaReached = transfersAlreadyMade >= quotaLimit;
   const quotaReachedText = `Tu as utilisé tes ${quotaLimit} transferts pour cette journée. Tu pourras de nouveau transférer après la prochaine journée.`;
 
+  const mercatoText = mode !== "mercado" ? null
+    : windowClosed ? "Le mercato est fermé : les ordres sont en cours d’exécution. Les transferts directs rouvrent ensuite."
+    : windowClosesAt ? `Le mercato ferme ${formatParisMoment(windowClosesAt)}. Ajoute tes ordres de transfert avant cette heure (4 maximum entre deux journées, transferts directs compris).`
+    : "La période de mercato est ouverte : ajoute tes ordres de transfert avant la fermeture (4 maximum).";
+  const closedText = nextWindowOpensAt ? `Aucun transfert possible pour le moment. Prochain mercato : ${formatParisMoment(nextWindowOpensAt)}.` : "Aucune période de transfert n’est actuellement ouverte.";
+
   const canSubmit = Boolean(
     mode &&
+    !windowClosed &&
     soldPlayerId &&
     boughtPlayerId &&
     soldPlayerId !== boughtPlayerId &&
@@ -258,7 +275,7 @@ export function TransferManager({
           <Bench rows={benchRows} />
         </div>
 
-        {!mode && <div className="tm-alert tm-alert--info">Aucune période de transfert n’est actuellement ouverte.</div>}
+        {!mode && <div className="tm-alert tm-alert--info">{closedText}</div>}
         {state.error && <div className="tm-alert tm-alert--error">{state.error}</div>}
         {state.success && <div className="tm-alert tm-alert--success">{state.success}</div>}
         {cancelState.error && <div className="tm-alert tm-alert--error">{cancelState.error}</div>}
@@ -277,7 +294,7 @@ export function TransferManager({
         <header className="tm-panel-head">
           <h2>
             Transferts
-            <HelpTip text={mode === "mercado" ? "La période de mercato est ouverte : clique sur « Ajouter un transfert » pour placer un ordre (4 maximum) avant la fermeture." : "Choisis le joueur à remplacer puis sélectionne un joueur au même poste. Tu as droit à 4 transferts entre chaque journée, mercato compris."} />
+            <HelpTip text={mercatoText ?? "Choisis le joueur à remplacer puis sélectionne un joueur au même poste. Tu as droit à 4 transferts entre chaque journée, mercato compris."} />
           </h2>
           <HelpTip className="tm-help--end" text={isQuotaReached ? quotaReachedText : `${transfersAlreadyMade} transfert${transfersAlreadyMade > 1 ? "s" : ""} sur ${quotaLimit} utilisé${transfersAlreadyMade > 1 ? "s" : ""} pour cette journée, mercato compris.`}>
             <span className="tm-badge">{transfersAlreadyMade}/{quotaLimit}</span>
@@ -291,7 +308,9 @@ export function TransferManager({
         {/* Figma "Transferts": grey budget strip under the blue header. */}
         <div className="tm-panel-budget">Budget : {formatCompactEuro(currentBudget)}</div>
         {/* Mobile only (hidden on desktop): the closed-window notice sits inside the sheet instead of over the header. */}
-        {!mode && <div className="tm-alert tm-alert--info tm-panel-note">Aucune période de transfert n’est actuellement ouverte.</div>}
+        {!mode && <div className="tm-alert tm-alert--info tm-panel-note">{closedText}</div>}
+        {/* Figma "Team Page - Transfer MERCATO": the closing date and time, inside the panel (never over the pitch). */}
+        {mercatoText && <div className="tm-alert tm-alert--info tm-mercato-note" role="status">{mercatoText}</div>}
         {/* PRD §26.1: transfer-limit message once the 4-transfer quota is spent. */}
         {mode && isQuotaReached && <div className="tm-alert tm-alert--info tm-quota-note" role="status">{quotaReachedText}</div>}
 
@@ -516,7 +535,7 @@ export function TransferManager({
                     <span className="order-text">
                       <b><PlayerLink id={o.soldId} name={o.sold} /></b> → <b><PlayerLink id={o.boughtId} name={o.bought} /></b>
                     </span>
-                    {o.status === "pending" && (
+                    {o.status === "pending" && mode === "mercado" && !windowClosed && (
                       <form action={cancelAction}>
                         <input type="hidden" name="orderId" value={o.id} />
                         <button
@@ -561,6 +580,8 @@ export function TransferManager({
             >
               {pending
                 ? "Validation..."
+                : windowClosed
+                ? "Mercato fermé"
                 : isQuotaReached
                 ? "Quota atteint (4/4)"
                 : isClubLimitExceeded

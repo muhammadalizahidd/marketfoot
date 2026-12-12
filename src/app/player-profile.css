@@ -92,6 +92,8 @@ a.pf-score { text-decoration: none; cursor: pointer; } a.pf-score:hover { filter
 .pf-chev { border: 0; background: transparent; padding: 4px; cursor: pointer; color: inherit; display: inline-flex; }
 .pf-ico { height: 12px; width: auto; display: block; filter: brightness(1.05); mix-blend-mode: multiply; } /* the PNGs carry an opaque #f5f5f5 tile: lift it to white, then multiply it away on any row colour */
 .pf-icons .pf-card { width: 8px; height: 12px; }
+/* Clean sheet: the same "CS" badge as the Players table (.pl-cs), sized to the 12px icon row. Not a net image, which read as a penalty. */
+.pf-cs { display: inline-grid; place-items: center; height: 12px; min-width: 16px; box-sizing: border-box; padding: 0 3px; border-radius: calc(var(--radius) / 4); background: #e8f0fe; color: var(--mf-blue); font-style: normal; font-size: 7px; font-weight: 700; line-height: 1; letter-spacing: .02em; }
 .pf-mline .c-dot { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; font-weight: 700; padding-right: 0; }
 .pf-mline .c-dot svg { color: #666; }
 .pf-mline .c-dot.is-up { color: #10c64a; } .pf-mline .c-dot.is-down { color: #ff2b2b; }

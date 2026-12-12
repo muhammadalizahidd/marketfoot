@@ -40,6 +40,8 @@ type AppShellProps = {
   /** Trophy the manager selected on the Palmarès page; the slot stays empty without one. */
   trophyImage?: string | null;
   userId?: string;
+  /** Site-wide notice (maintenance freeze). Rendered in its own full-width row above the sidebar and the page, never as a column of the body. */
+  notice?: ReactNode;
 };
 
 const kilo = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(Math.round(value / 1000)).toLocaleString("fr-FR")} k€`;
@@ -61,13 +63,14 @@ function Movers({ items, tone }: { items: TopMover[]; tone: "up" | "down" }) {
   );
 }
 
-export function AppShell({ children, username, budget, wealth, squadValue, nextMatch, leaderboard = [], topBuys = [], topSells = [], moversPeriod = "today", avatarUrl, trophyImage, userId }: AppShellProps) {
+export function AppShell({ children, username, budget, wealth, squadValue, nextMatch, leaderboard = [], topBuys = [], topSells = [], moversPeriod = "today", avatarUrl, trophyImage, userId, notice }: AppShellProps) {
   // Fixtures without a squad value (dev previews) fall back to the snapshot wealth minus the budget.
   const effectif = squadValue ?? (wealth !== undefined ? wealth - budget : undefined);
   return (
     <div className="ms-shell">
       <AppHeader avatarUrl={avatarUrl} username={username} profileHref={userId ? `/profil/${userId}` : "/profil"} nextMatch={nextMatch} />
 
+      {notice ? <div className="ms-notice">{notice}</div> : null}
       <div className="ms-body">
         <aside className="ms-sidebar" aria-label="Mon espace">
           <section className="ms-account">
