@@ -1413,39 +1413,6 @@ html, body {
   background: #FEF2F2 !important;
 }
 
-/* Mercado orders mini table in drawer */
-.orders-list-mini {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.72rem;
-}
-
-.order-row-mini {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.3rem 0.4rem;
-  background: #F8FAFC;
-  border-radius: 8px;
-  border: 1px solid #E2E8F0;
-}
-
-.cancel-order-btn {
-  background: none;
-  border: 1px solid #FCA5A5;
-  color: #DC2626;
-  border-radius: 8px;
-  font-size: 0.65rem;
-  padding: 0.1rem 0.35rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.cancel-order-btn:hover {
-  background: #FEE2E2;
-}
-
 /* Player quick details modal */
 .player-modal-backdrop {
   position: fixed;

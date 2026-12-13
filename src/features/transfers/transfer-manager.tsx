@@ -7,7 +7,8 @@ import { SheetBackdrop, TeamTabs } from "@/components/team/team-tabs";
 import { HelpTip } from "@/components/team/help-tip";
 import { clubShortName, initialSurname } from "@/lib/names";
 import { PlayerPanel } from "@/components/team/player-panel";
-import { submitDirectTransfer, submitMercadoTransfer, cancelMercadoTransfer, type TransferActionState } from "./actions";
+import { submitDirectTransfer, submitMercadoTransfer, type TransferActionState } from "./actions";
+import { OrderBook, type MercadoOrderView } from "./order-book";
 import { clubCode } from "@/lib/club-codes";
 import { getJerseyImage } from "@/lib/jersey-map";
 import { getTransferTaxRate, type TransferMode } from "@/rules/transfers";
@@ -63,14 +64,7 @@ export type CataloguePlayer = {
   frozen?: boolean;
 };
 
-export type MercadoOrderView = {
-  id: string;
-  status: string;
-  sold: string;
-  bought: string;
-  soldId?: string;
-  boughtId?: string;
-};
+export type { MercadoOrderView } from "./order-book";
 
 /** Frozen-player hover (Figma "Hover player no transfert"). */
 const FROZEN_HINT = "Ton joueur est gelé, tu ne peux pas le transférer durant cette période.";
@@ -106,6 +100,9 @@ export function TransferManager({
   windowClosed = false,
   windowClosesAt = null,
   nextWindowOpensAt = null,
+  mercatoStage = null,
+  impactPerOrder = 10_000,
+  initialView = null,
 }: {
   members: TransferMember[];
   catalogue: CataloguePlayer[];
@@ -123,6 +120,12 @@ export function TransferManager({
   windowClosesAt?: string | null;
   /** Planned opening of the next Mercato, shown while no transfer is possible. */
   nextWindowOpensAt?: string | null;
+  /** Mercato stage of the matchday in its Mercato (open / frozen / updated), null outside the Mercato. */
+  mercatoStage?: string | null;
+  /** Value move per Mercato purchase or sale, from the Barèmes (help text of the order book). */
+  impactPerOrder?: number;
+  /** Tab asked for in the URL (?vue=carnet|ordre). */
+  initialView?: "carnet" | "ordre" | null;
 }) {
   const [soldPlayerId, setSoldPlayerId] = useState<string>("");
   const [boughtPlayerId, setBoughtPlayerId] = useState<string>("");
@@ -134,10 +137,29 @@ export function TransferManager({
   const [selectedPlayerForModal, setSelectedPlayerForModal] = useState<CataloguePlayer | null>(null);
   const [displayMode, setDisplayMode] = useState<DisplayMode>("value");
 
-  // Server actions
-  const transferAction = mode === "mercado" ? submitMercadoTransfer : submitDirectTransfer;
+  // During the Mercato the panel has two tabs (docs/MERCATO_ORDER_BOOK_PLAN.md): the order book and the new-order form.
+  const inMercato = mode === "mercado";
+  const [view, setView] = useState<"carnet" | "ordre">(initialView ?? (orders.length > 0 ? "carnet" : "ordre"));
+  const showView = (next: "carnet" | "ordre") => {
+    setView(next);
+    const url = new URL(window.location.href); url.searchParams.set("vue", next);
+    window.history.replaceState(window.history.state, "", url);
+  };
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const showBook = inMercato && view === "carnet";
+
+  // Server actions. A Mercato order that goes through sends the gamer back to the book, with the form reset.
+  const transferAction = async (previous: TransferActionState, formData: FormData) => {
+    if (!inMercato) return submitDirectTransfer(previous, formData);
+    const result = await submitMercadoTransfer(previous, formData);
+    if (result.success) {
+      setSoldPlayerId(""); setBoughtPlayerId("");
+      setHighlightId(result.orderId ?? null);
+      showView("carnet");
+    }
+    return result;
+  };
   const [state, action, pending] = useActionState(transferAction, {} as TransferActionState);
-  const [cancelState, cancelAction, cancelPending] = useActionState(cancelMercadoTransfer, {} as TransferActionState);
 
   const soldPlayer = members.find((m) => m.id === soldPlayerId);
   const boughtPlayer = catalogue.find((p) => p.id === boughtPlayerId);
@@ -176,6 +198,7 @@ export function TransferManager({
   const quotaReachedText = `Tu as utilisé tes ${quotaLimit} transferts pour cette journée. Tu pourras de nouveau transférer après la prochaine journée.`;
 
   const mercatoText = mode !== "mercado" ? null
+    : mercatoStage === "updated" ? "Le mercato est terminé : tes ordres ont été exécutés. Les transferts directs ouvrent bientôt."
     : windowClosed ? "Le mercato est fermé : les ordres sont en cours d’exécution. Les transferts directs rouvrent ensuite."
     : windowClosesAt ? `Le mercato ferme ${formatParisMoment(windowClosesAt)}. Ajoute tes ordres de transfert avant cette heure (4 maximum entre deux journées, transferts directs compris).`
     : "La période de mercato est ouverte : ajoute tes ordres de transfert avant la fermeture (4 maximum).";
@@ -284,8 +307,6 @@ export function TransferManager({
         {!mode && <div className="tm-alert tm-alert--info">{closedText}</div>}
         {state.error && <div className="tm-alert tm-alert--error">{state.error}</div>}
         {state.success && <div className="tm-alert tm-alert--success">{state.success}</div>}
-        {cancelState.error && <div className="tm-alert tm-alert--error">{cancelState.error}</div>}
-        {cancelState.success && <div className="tm-alert tm-alert--success">{cancelState.success}</div>}
       </div>
 
       <SheetBackdrop />
@@ -296,14 +317,15 @@ export function TransferManager({
           onClose={() => setSelectedPlayerForModal(null)}
         />
       )}
-      <aside className="tm-panel tm-panel--form" aria-label="Transferts">
+      <aside className="tm-panel tm-panel--form" aria-label={showBook ? "Carnet de transferts" : "Transferts"}>
         <header className="tm-panel-head">
           <h2>
-            Transferts
-            <HelpTip text={mercatoText ?? "Choisis le joueur à remplacer puis sélectionne un joueur au même poste. Tu as droit à 4 transferts entre chaque journée, mercato compris."} />
+            {showBook ? "Carnet de transferts" : "Transferts"}
+            <HelpTip text={showBook ? "Tes ordres de ce mercato. Ils sont exécutés à la fermeture et peuvent être supprimés tant que le mercato est ouvert : chaque suppression libère un transfert." : mercatoText ?? "Choisis le joueur à remplacer puis sélectionne un joueur au même poste. Tu as droit à 4 transferts entre chaque journée, mercato compris."} />
           </h2>
           <HelpTip className="tm-help--end" text={isQuotaReached ? quotaReachedText : `${transfersAlreadyMade} transfert${transfersAlreadyMade > 1 ? "s" : ""} sur ${quotaLimit} utilisé${transfersAlreadyMade > 1 ? "s" : ""} pour cette journée, mercato compris.`}>
-            <span className="tm-badge">{transfersAlreadyMade}/{quotaLimit}</span>
+            {/* Figma "Team Page - Transfert MERCATO": MERCATO badge during the window; the 4 segments still show the quota. */}
+            <span className="tm-badge">{inMercato ? "MERCATO" : `${transfersAlreadyMade}/${quotaLimit}`}</span>
           </HelpTip>
         </header>
         <div className="tm-panel-quota" aria-hidden="true">
@@ -311,8 +333,19 @@ export function TransferManager({
             <div key={i} className={`transfer-segment ${i < transfersAlreadyMade ? "is-active" : ""}`} />
           ))}
         </div>
-        {/* Figma "Transferts": grey budget strip under the blue header. */}
-        <div className="tm-panel-budget">Budget : {formatCompactEuro(currentBudget)}</div>
+        {inMercato && (
+          <div className="tm-order-tabs" role="tablist" aria-label="Mercato"
+            onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); const next = view === "carnet" ? "ordre" : "carnet"; showView(next); (event.currentTarget.querySelector(`[data-view="${next}"]`) as HTMLButtonElement | null)?.focus(); } }}>
+            <button type="button" role="tab" data-view="carnet" aria-selected={view === "carnet"} tabIndex={view === "carnet" ? 0 : -1} className={`tm-order-tab${view === "carnet" ? " is-active" : ""}`} onClick={() => showView("carnet")}>
+              Carnet <span className="tm-order-count">{orders.filter((o) => o.status === "pending" || o.outcome === "executed").length}</span>
+            </button>
+            <button type="button" role="tab" data-view="ordre" aria-selected={view === "ordre"} tabIndex={view === "ordre" ? 0 : -1} className={`tm-order-tab${view === "ordre" ? " is-active" : ""}`} onClick={() => showView("ordre")}>
+              Nouvel ordre
+            </button>
+          </div>
+        )}
+        {/* Figma "Transferts": grey budget strip under the blue header (the order book shows its own estimated budget). */}
+        {!showBook && <div className="tm-panel-budget">Budget : {formatCompactEuro(currentBudget)}</div>}
         {/* Mobile only (hidden on desktop): the closed-window notice sits inside the sheet instead of over the header. */}
         {!mode && <div className="tm-alert tm-alert--info tm-panel-note">{closedText}</div>}
         {/* Figma "Team Page - Transfer MERCATO": the closing date and time, inside the panel (never over the pitch). */}
@@ -320,6 +353,18 @@ export function TransferManager({
         {/* PRD §26.1: transfer-limit message once the 4-transfer quota is spent. */}
         {mode && isQuotaReached && <div className="tm-alert tm-alert--info tm-quota-note" role="status">{quotaReachedText}</div>}
 
+        {showBook ? (
+          <OrderBook
+            orders={orders}
+            budget={currentBudget}
+            editable={!windowClosed && mercatoStage === "open"}
+            addDisabledReason={windowClosed ? "Le mercato est fermé." : isQuotaReached ? `Tu as utilisé tes ${quotaLimit} transferts pour cette journée.` : null}
+            impactPerOrder={impactPerOrder}
+            highlightId={highlightId}
+            format={formatCompactEuro}
+            onAdd={() => showView("ordre")}
+          />
+        ) : (<>
         {/* Scrollable Form Body */}
         <div className="transfer-drawer-body">
           {/* Card 1: Le joueur que tu vends */}
@@ -530,37 +575,6 @@ export function TransferManager({
             </div>
           </div>
 
-          {/* Mercato orders history (if applicable) */}
-          {orders.length > 0 && (
-            <div className="transfer-step-card">
-              <div className="step-card-header">
-                <span className="step-circle">📋</span>
-                <span className="step-title">Ordres Mercato en attente ({orders.length})</span>
-              </div>
-              <div className="orders-list-mini">
-                {orders.map((o) => (
-                  <div key={o.id} className="order-row-mini">
-                    <span className="order-text">
-                      <b><PlayerLink id={o.soldId} name={o.sold} /></b> → <b><PlayerLink id={o.boughtId} name={o.bought} /></b>
-                    </span>
-                    {o.status === "pending" && mode === "mercado" && !windowClosed && (
-                      <form action={cancelAction}>
-                        <input type="hidden" name="orderId" value={o.id} />
-                        <button
-                          type="submit"
-                          disabled={cancelPending}
-                          className="cancel-order-btn"
-                          title="Annuler l'ordre"
-                        >
-                          Annuler
-                        </button>
-                      </form>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Footer: Mint Budget Card + Valider Button */}
@@ -604,6 +618,7 @@ export function TransferManager({
             </button>
           </form>
         </div>
+        </>)}
       </aside>
       </div>
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { frozenClubs, nextLockAt } from "@/rules/freeze";
 import { RefreshAt } from "@/components/refresh-at";
-import { getTransferTaxRate } from "@/rules/transfers";
+import { estimateOrderCost, getTransferTaxRate } from "@/rules/transfers";
 import { one } from "@/lib/supabase/relation";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { getMySquad } from "@/data/repositories/squad-repository";
@@ -16,7 +16,8 @@ import {
   type MercadoOrderView,
 } from "@/features/transfers/transfer-manager";
 
-export default async function TransfersPage() {
+export default async function TransfersPage({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
+  const requestedView = (await searchParams).vue;
   await ensureRulesSettings();
   const userId = await getCurrentUserId();
   if (!userId) redirect("/connexion");
@@ -70,16 +71,25 @@ export default async function TransfersPage() {
   // Between a played matchday and the next Mercato nothing is possible: show when the next Mercato is planned.
   const { data: nextWindow } = matchday ? { data: null } : await supabase.from("matchdays").select("mercato_opens_at").eq("status", "draft").not("mercato_opens_at", "is", null).order("number").limit(1).maybeSingle();
 
-  // Mercado orders history
-  const { data: ordersRaw } = squad
+  // Order book of this Mercato (docs/MERCATO_ORDER_BOOK_PLAN.md), oldest first: the order in which they execute.
+  const playerCols = "first_name,last_name,position,clubs(name)";
+  const { data: ordersRaw } = matchday?.status === "mercado"
     ? await supabase
         .from("mercado_orders")
-        .select("id,status,created_at,sold_player_id,bought_player_id,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name)")
+        .select(`id,status,created_at,sold_player_id,bought_player_id,submitted_sold_value,submitted_bought_value,submitted_tax,fixed_commission,sold:players!mercado_orders_sold_player_id_fkey(${playerCols}),bought:players!mercado_orders_bought_player_id_fkey(${playerCols})`)
         .eq("squad_id", squad.id)
-        .eq("matchday_id", matchday?.id ?? "00000000-0000-0000-0000-000000000000")
-        .order("created_at", { ascending: false })
-        .limit(6)
+        .eq("matchday_id", matchday.id)
+        .neq("status", "cancelled")
+        .order("created_at", { ascending: true })
     : { data: [] };
+  const executedIds = (ordersRaw ?? []).filter((o) => o.status !== "pending").map((o) => o.id);
+  const { data: executions } = executedIds.length
+    ? await db.from("mercado_order_executions").select("order_id,outcome,budget_delta").in("order_id", executedIds)
+    : { data: [] as { order_id: string; outcome: string; budget_delta: number | string }[] };
+  const executionOf = new Map((executions ?? []).map((e) => [e.order_id, e]));
+  const { settings } = await ensureRulesSettings();
+  // Value move per Mercato purchase / sale (Game Rules v2 §5.2): the free-transfer impact × the Mercato share.
+  const impactPerOrder = (settings.transfers.impactBuy * settings.transfers.mercadoSharePct) / 100;
 
   const ownedIds = new Set(squad.squad_members?.map((m) => m.player_id) ?? []);
 
@@ -112,14 +122,26 @@ export default async function TransfersPage() {
     frozen: frozen.has(p.club_id),
   }));
 
-  const orders: MercadoOrderView[] = (ordersRaw ?? []).map((o) => ({
-    id: o.id,
-    status: o.status,
-    sold: `${one(o.sold)?.first_name ?? ""} ${one(o.sold)?.last_name ?? ""}`.trim(),
-    bought: `${one(o.bought)?.first_name ?? ""} ${one(o.bought)?.last_name ?? ""}`.trim(),
-    soldId: o.sold_player_id,
-    boughtId: o.bought_player_id,
-  }));
+  const orders: MercadoOrderView[] = (ordersRaw ?? []).map((o) => {
+    const sold = one(o.sold); const bought = one(o.bought);
+    const amounts = { soldValue: Number(o.submitted_sold_value), boughtValue: Number(o.submitted_bought_value), tax: Number(o.submitted_tax), commission: Number(o.fixed_commission) };
+    const execution = executionOf.get(o.id);
+    return {
+      id: o.id,
+      status: o.status,
+      sold: `${sold?.first_name ?? ""} ${sold?.last_name ?? ""}`.trim(),
+      bought: `${bought?.first_name ?? ""} ${bought?.last_name ?? ""}`.trim(),
+      soldId: o.sold_player_id,
+      boughtId: o.bought_player_id,
+      position: bought?.position ?? sold?.position ?? "",
+      soldClub: one(sold?.clubs)?.name ?? "",
+      boughtClub: one(bought?.clubs)?.name ?? "",
+      ...amounts,
+      estimatedCost: estimateOrderCost(amounts),
+      outcome: execution?.outcome as MercadoOrderView["outcome"],
+      finalDelta: execution ? Number(execution.budget_delta) : undefined,
+    };
+  });
 
   return (
     <main className="app-page" style={{ padding: 0 }}>
@@ -136,6 +158,9 @@ export default async function TransfersPage() {
         taxRates={{ direct: getTransferTaxRate(matchday?.number ?? 1, "direct"), mercado: getTransferTaxRate(matchday?.number ?? 1, "mercado") }}
         windowClosed={matchday?.status === "mercado" && (matchday.mercato_stage !== "open" || (!!matchday.mercato_closes_at && new Date(matchday.mercato_closes_at) <= new Date()))}
         windowClosesAt={matchday?.status === "mercado" ? matchday.mercato_closes_at : null}
+        mercatoStage={matchday?.status === "mercado" ? matchday.mercato_stage : null}
+        impactPerOrder={impactPerOrder}
+        initialView={requestedView === "carnet" || requestedView === "ordre" ? requestedView : null}
         nextWindowOpensAt={nextWindow?.mercato_opens_at && new Date(nextWindow.mercato_opens_at) > new Date() ? nextWindow.mercato_opens_at : null}
       />
     </main>

@@ -11,7 +11,7 @@ import { validateReplacementClubLimit } from "@/rules";
 import { completeDirectTransfer } from "@/services/transfers/direct-transfer-service";
 import { submitMercadoOrder } from "@/services/transfers/mercado-order-service";
 
-export type TransferActionState = { error?: string; success?: string };
+export type TransferActionState = { error?: string; success?: string; /** The Mercato order just placed (highlighted in the order book). */ orderId?: string };
 const schema = z.object({ soldPlayerId: z.string().uuid(), boughtPlayerId: z.string().uuid() });
 
 export async function cancelMercadoTransfer(_: TransferActionState, formData: FormData): Promise<TransferActionState> {
@@ -21,8 +21,8 @@ export async function cancelMercadoTransfer(_: TransferActionState, formData: Fo
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.rpc("cancel_mercado_order", { p_order: id.data });
   if (error) return { error: "Cet ordre ne peut plus être annulé (mercato fermé). Actualisez la page pour vérifier son état." };
-  revalidatePath("/transferts");
-  return { success: "Ordre annulé." };
+  revalidatePath("/transferts"); revalidatePath("/mon-equipe");
+  return { success: "Ordre supprimé : 1 transfert libéré." };
 }
 
 /** Transfers already counted against the quota of 4 for this matchday: direct transfers plus Mercato orders (PRD §8.1). */
@@ -85,5 +85,5 @@ export async function submitMercadoTransfer(_: TransferActionState, formData: Fo
   const result = await submitMercadoOrder({ squadId: context.squad.id, matchdayId: context.matchday.id, matchdayNumber: context.matchday.number, soldPlayerId: context.sold.id, boughtPlayerId: context.bought.id, soldValue: Number(context.sold.marketfoot_value), boughtValue: Number(context.bought.marketfoot_value), availableMercadoBudget: Number(context.finance.budget), transfersAlreadyMade: count });
   if (!result.ok) return { error: result.message };
   revalidatePath("/transferts");
-  return { success: "Ordre Mercato enregistré. Il sera exécuté à la fermeture de la fenêtre." };
+  return { success: "Ordre Mercato enregistré. Il sera exécuté à la fermeture de la fenêtre.", orderId: String(result.value.orderId) };
 }

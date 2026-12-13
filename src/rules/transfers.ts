@@ -61,3 +61,13 @@ export function getValueFloor(): number {
 export function applyMercadoClosingPrice(beforeValue: number, delta: number): number {
   return Math.max(getValueFloor(), beforeValue + delta);
 }
+
+/** What a placed order does to the budget at submission values: the same sum `submit_mercado_order` checks. */
+export function estimateOrderCost(order: { soldValue: number; boughtValue: number; tax: number; commission: number }): number {
+  return moneySum(order.soldValue, -order.boughtValue, -order.tax, -order.commission);
+}
+
+/** The Mercato budget after every pending order (PRD §9.1): what the database requires to stay at or above zero. */
+export function estimateMercatoBudget(budget: number, pendingOrders: readonly { soldValue: number; boughtValue: number; tax: number; commission: number }[]): number {
+  return moneySum(budget, ...pendingOrders.map(estimateOrderCost));
+}
