@@ -94,6 +94,7 @@
 .tm-cap-pick { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 0; font-family: inherit; text-align: left; cursor: pointer; color: var(--color-ink); }
 .tm-cap-pick:disabled { cursor: default; }
 .tm-cap-row.is-frozen .tm-cap-pick { opacity: 0.55; cursor: not-allowed; }
+.tm-cap-locked { margin: 0 0 12px; }
 .tm-check { width: 12px; height: 12px; box-sizing: border-box; border: 1px solid #7f8da8; border-radius: 2px; display: grid; place-items: center; flex-shrink: 0; }
 .tm-check.is-checked { background: var(--tm-blue); border-color: var(--tm-blue); }
 .tm-cap-pick img { width: 36px; height: 34px; object-fit: contain; flex-shrink: 0; }

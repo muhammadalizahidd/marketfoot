@@ -59,6 +59,8 @@ export type CataloguePlayer = {
   clubId?: string;
   value: number;
   owned: boolean;
+  /** His club kicks off within 2 h or has already played this matchday: he cannot be bought for now. */
+  frozen?: boolean;
 };
 
 export type MercadoOrderView = {
@@ -72,6 +74,7 @@ export type MercadoOrderView = {
 
 /** Frozen-player hover (Figma "Hover player no transfert"). */
 const FROZEN_HINT = "Ton joueur est gelé, tu ne peux pas le transférer durant cette période.";
+const FROZEN_BUY_HINT = "Son match commence dans moins de 2 h ou a déjà été joué : ce joueur ne peut pas être acheté pour l’instant.";
 
 /** PRD §26.1: player names outside selection rows open the full player profile. */
 function PlayerLink({ id, name, className }: { id?: string; name: string; className?: string }) {
@@ -186,6 +189,8 @@ export function TransferManager({
     soldPlayerId !== boughtPlayerId &&
     !isQuotaReached &&
     !isClubLimitExceeded &&
+    !boughtPlayer?.frozen &&
+    !soldPlayer?.frozen &&
     (!requiredPosition || boughtPlayer?.position === requiredPosition) &&
     isBudgetSufficient &&
     !pending
@@ -209,7 +214,8 @@ export function TransferManager({
       const availableMax = currentBudget + soldValue;
       list = list.filter((p) => p.value * (1 + taxRate) <= availableMax);
     }
-    return list;
+    // Frozen players stay visible (greyed) but after the ones that can be bought now.
+    return [...list.filter((p) => !p.frozen), ...list.filter((p) => p.frozen)];
   }, [catalogue, positionFilter, priceFilter, clubFilter, requiredPosition, searchQuery, inBudgetOnly, currentBudget, soldValue, taxRate]);
   const clubs = useMemo(() => [...new Set(catalogue.map((p) => p.club).filter(Boolean))].sort((a, b) => clubShortName(a).localeCompare(clubShortName(b), "fr")), [catalogue]);
 
@@ -446,8 +452,10 @@ export function TransferManager({
                 return (
                   <div
                     key={player.id}
-                    className={`catalogue-player-row ${isSelected ? "is-selected" : ""}`}
-                    onClick={() => setBoughtPlayerId(player.id)}
+                    className={`catalogue-player-row ${isSelected ? "is-selected" : ""}${player.frozen ? " is-frozen" : ""}`}
+                    onClick={() => { if (!player.frozen) setBoughtPlayerId(player.id); }}
+                    aria-disabled={player.frozen || undefined}
+                    title={player.frozen ? FROZEN_BUY_HINT : undefined}
                   >
                     <img src={getJerseyImage(player.club)} alt="" className="catalogue-row-jersey" />
                     <span className="catalogue-club-badge">{getClubAbbreviation(player.club)}</span>
@@ -584,6 +592,8 @@ export function TransferManager({
                 ? "Mercato fermé"
                 : isQuotaReached
                 ? "Quota atteint (4/4)"
+                : soldPlayer?.frozen || boughtPlayer?.frozen
+                ? "Joueur gelé (match dans moins de 2 h)"
                 : isClubLimitExceeded
                 ? "Max 4 joueurs par club"
                 : !isBudgetSufficient

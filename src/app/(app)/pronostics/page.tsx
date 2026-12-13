@@ -10,6 +10,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMatchOutcome } from "@/rules";
 import { clubShortName } from "@/lib/names";
 import { PredictionWorkspace } from "@/features/predictions/prediction-workspace";
+import { RefreshAt } from "@/components/refresh-at";
 
 export default async function PredictionsPage({ searchParams }: { searchParams: Promise<{ season?: string; day?: string }> }) {
   const userId = await getCurrentUserId();
@@ -50,7 +51,9 @@ export default async function PredictionsPage({ searchParams }: { searchParams: 
 
   if (error) return <main className="app-page"><section className="empty-state" role="alert">Les pronostics sont momentanément indisponibles. Réessayez plus tard.</section></main>;
 
-  return <main className="app-page" style={{ padding: 0 }}><PredictionWorkspace
+  // Each prediction closes at its own kickoff (client, 13 Dec): refresh an open page at the next one.
+  const nextKickoff = matches.filter((match) => !match.is_postponed).map((match) => new Date(match.kickoff_at).getTime()).filter((t) => t > now).sort((x, y) => x - y)[0];
+  return <main className="app-page" style={{ padding: 0 }}><RefreshAt at={nextKickoff ? new Date(nextKickoff).toISOString() : null} /><PredictionWorkspace
     members={members}
     matchdayNumber={data.day?.number}
     result={resultRows ? { correct: resultRows.correct_predictions, eligible: resultRows.eligible_matches, resultPct: Number(resultRows.result_pct), averagePct: Number(resultRows.average_pct), earnings: Number(resultRows.earnings), budget: Number(resultRows.budget_delta), locked: Number(resultRows.locked_account_delta) } : undefined}

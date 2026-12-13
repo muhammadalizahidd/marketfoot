@@ -28,7 +28,7 @@ export async function saveLineup(_: LineupActionState, formData: FormData): Prom
   if (error) {
     const reason = error.message;
     if (reason.includes("MATCHDAY_NOT_OPEN")) return { error: "La journée n’est plus ouverte : la composition et le capitaine ne peuvent plus être modifiés." };
-    if (reason.includes("TEAM_FROZEN")) return { error: "Un joueur concerné est déjà figé car son match commence dans moins de deux heures." };
+    if (reason.includes("TEAM_FROZEN")) return { error: "Un joueur concerné est figé : son match commence dans moins de 2 h ou a déjà été joué." };
     if (reason.includes("FORMATION_REQUIRED")) return { error: "La composition doit respecter le 1-4-3-3." };
     if (reason.includes("CAPTAIN_LIMIT")) return { error: "Ce joueur a déjà été capitaine six fois dans ce championnat." };
     if (reason.includes("INVALID_MEMBERS")) return { error: "La sélection contient un joueur qui ne fait plus partie de votre équipe." };

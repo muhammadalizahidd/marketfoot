@@ -24,7 +24,7 @@ export function usesText(uses: number): string {
 }
 
 /** Right-hand Captain panel (Figma "Captain"): starters with checkbox, club chip, usage counter and profile link. */
-export function CaptainPanel({ players, selectedId, onSelect, onOpenPlayer, disabled }: { players: CaptainCandidate[]; selectedId: string; onSelect: (id: string) => void; onOpenPlayer?: (id: string) => void; disabled?: boolean }) {
+export function CaptainPanel({ players, selectedId, onSelect, onOpenPlayer, disabled, lockedReason }: { players: CaptainCandidate[]; selectedId: string; onSelect: (id: string) => void; onOpenPlayer?: (id: string) => void; disabled?: boolean; /** Why nobody can be picked (the current captain is frozen). */ lockedReason?: string }) {
   // Desktop (Figma "Captain"): tick a player, then confirm with Valider. Mobile (Figma "Team Captain") has no button:
   // a tap saves straight away and the confirmation bar shows.
   const [draftId, setDraftId] = useState(selectedId);
@@ -43,6 +43,7 @@ export function CaptainPanel({ players, selectedId, onSelect, onOpenPlayer, disa
         </h2>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M14.8 9.2a3.5 3.5 0 1 0 0 5.6" /></svg>
       </header>
+      {lockedReason && <p className="tm-alert tm-alert--info tm-cap-locked" role="status">{lockedReason}</p>}
       <ul className="tm-cap-list">
         {players.map((player) => {
           const selected = player.id === draftId;

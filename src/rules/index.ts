@@ -9,7 +9,7 @@ export const marketfootRules = {} as const;
 
 export { validateInitialSquad, validateReplacementClubLimit } from "./squad";
 export { calculateInitialBudget } from "./budget";
-export { getTeamFreezeTime, isTeamFrozen } from "./freeze";
+export { frozenClubs, getTeamFreezeTime, isTeamFrozen, nextLockAt } from "./freeze";
 export { applyMercadoClosingPrice, calculateMercadoDemandDelta, calculateMercadoOrderCost, getTransferTaxRate, getValueFloor, validateDirectTransfer, validateMercadoOrder } from "./transfers";
 export { validateLineup } from "./lineup";
 export { applyCaptainMultiplier, calculatePlayerMatchEffect, distributeEarnings, explainPlayerMatchEffect, validatePlayerMatchInput } from "./earnings";

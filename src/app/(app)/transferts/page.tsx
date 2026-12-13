@@ -2,7 +2,8 @@ import { ensureRulesSettings } from "@/services/rules-settings";
 import { getSquadCounts } from "@/data/repositories/squad-counts-repository";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { isTeamFrozen } from "@/rules/freeze";
+import { frozenClubs, nextLockAt } from "@/rules/freeze";
+import { RefreshAt } from "@/components/refresh-at";
 import { getTransferTaxRate } from "@/rules/transfers";
 import { one } from "@/lib/supabase/relation";
 import { getCurrentUserId } from "@/lib/auth/session";
@@ -49,15 +50,12 @@ export default async function TransfersPage() {
     supabase.from("players").select("id, first_name, last_name, position, marketfoot_value, club_id, clubs(name)").eq("is_active", true).order("marketfoot_value", { ascending: false }),
   ]);
 
-  // Check fixtures for frozen state
+  // Per-player freeze (client, 13 Dec): only clubs whose kickoff is within 2 h, or already played, are locked.
+  const now = new Date();
   const { data: fixtures } = matchday
-    ? await db.from("matches").select("home_club_id,away_club_id,kickoff_at").eq("matchday_id", matchday.id)
+    ? await db.from("matches").select("home_club_id,away_club_id,kickoff_at,is_postponed").eq("matchday_id", matchday.id)
     : { data: [] };
-  const frozen = new Set(
-    (fixtures ?? [])
-      .filter((m) => isTeamFrozen(new Date(m.kickoff_at), new Date()))
-      .flatMap((m) => [m.home_club_id, m.away_club_id])
-  );
+  const frozen = frozenClubs(fixtures ?? [], now);
 
   // Quota (PRD §8.1, client 11 Dec): 4 between two matchdays, Mercato orders and direct transfers together. Both carry the
   // matchday they prepare, so one count covers the Mercato window and the free transfers after it.
@@ -111,6 +109,7 @@ export default async function TransfersPage() {
     clubId: p.club_id,
     value: Number(p.marketfoot_value),
     owned: ownedIds.has(p.id),
+    frozen: frozen.has(p.club_id),
   }));
 
   const orders: MercadoOrderView[] = (ordersRaw ?? []).map((o) => ({
@@ -124,6 +123,7 @@ export default async function TransfersPage() {
 
   return (
     <main className="app-page" style={{ padding: 0 }}>
+      <RefreshAt at={nextLockAt(fixtures ?? [], now)} />
       <TransferManager
         members={members}
         catalogue={catalogue}

@@ -1186,6 +1186,15 @@ html, body {
   background: #F1F5F9;
 }
 
+.catalogue-player-row.is-frozen {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.catalogue-player-row.is-frozen:hover {
+  background: transparent;
+}
+
 .catalogue-player-row.is-selected {
   background: #EFF6FF;
   outline: 1px solid #BFDBFE;

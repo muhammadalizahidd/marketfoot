@@ -9,6 +9,7 @@ import { PlayerPanel } from "@/components/team/player-panel";
 
 export type SquadMemberView = { id:string; name:string; position:string; value:number; isStarter:boolean; isCaptain:boolean; frozen?:boolean; clubName?:string; clubId?:string; valueHistory?:{at:string;before:number}[]; acquiredValue?:number; owners?:number; starters?:number; captainUses?:number; };
 const formation:Record<string,number>={FW:3,MF:3,DF:4,GK:1};
+const CAPTAIN_LOCKED_MESSAGE="Ton capitaine joue dans moins de 2 h ou a déjà joué : il ne peut plus être changé pour cette journée.";
 
 export function LineupManager({
   members = [],
@@ -56,12 +57,15 @@ export function LineupManager({
   
   const ensureEditable=(member:SquadMemberView)=>{
     if(!matchdayId){setInteractionMessage("Aucune journée ouverte ne permet actuellement de modifier votre équipe.");return false;}
-    if(member.frozen){setInteractionMessage("Ce joueur est figé : son match commence dans moins de deux heures.");return false;}
+    if(member.frozen){setInteractionMessage("Ce joueur est figé : son match commence dans moins de 2 h ou a déjà été joué.");return false;}
     if(pending)return false;
     return true;
   };
 
+  // Client, 13 Dec: the captain can be switched until 2 h before his own match; after that he stays captain for the matchday.
+  const captainFrozen=Boolean(members.find(m=>m.id===captainId)?.frozen);
   const chooseCaptain=(member:SquadMemberView)=>{
+    if(member.id!==captainId&&captainFrozen){setInteractionMessage(CAPTAIN_LOCKED_MESSAGE);return;}
     if(!ensureEditable(member))return;
     if(!starters.has(member.id)){setInteractionMessage("Le capitaine doit être titulaire.");return;}
     const previousCaptainId=captainId;
@@ -74,7 +78,7 @@ export function LineupManager({
   const choose=(member:SquadMemberView)=>{
     if(activeTab==="capitaine"){chooseCaptain(member);return;}
     if(starters.has(member.id)){
-      if(member.frozen){setInteractionMessage("Ce joueur est figé : son match commence dans moins de deux heures.");return;}
+      if(member.frozen){setInteractionMessage("Ce joueur est figé : son match commence dans moins de 2 h ou a déjà été joué.");return;}
       setSelected(selected===member.id?null:member.id);
       setInteractionMessage(undefined);
       setState({});
@@ -183,7 +187,8 @@ export function LineupManager({
             selectedId={captainId}
             onOpenPlayer={(id) => setOpenPlayerId(id)}
             onSelect={(id) => { const member = members.find((m) => m.id === id); if (member) chooseCaptain(member); }}
-            disabled={pending || !matchdayId}
+            disabled={pending || !matchdayId || captainFrozen}
+            lockedReason={captainFrozen ? CAPTAIN_LOCKED_MESSAGE : undefined}
           />
         ) : (
           <BonusPanel state={bonus}/>
