@@ -21,6 +21,10 @@ export const signInSchema = z.object({
   password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères."),
 });
 
-export const signUpSchema = signInSchema.extend({
-  username: usernameSchema,
-});
+/** The pseudo is chosen on /onboarding, so an account only needs credentials. */
+export const signUpSchema = signInSchema
+  .extend({ passwordConfirm: z.string() })
+  .refine((value) => value.password === value.passwordConfirm, {
+    message: "Les deux mots de passe ne correspondent pas.",
+    path: ["passwordConfirm"],
+  });

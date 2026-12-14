@@ -2,11 +2,11 @@
 
 import { redirect } from "next/navigation";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { getApplicationUrl } from "@/lib/supabase/env";
 import { signInSchema, signUpSchema } from "@/lib/validation/auth";
 
-export type AuthActionState = { error?: string; message?: string };
+export type AuthActionState = { error?: string; email?: string };
 
 export async function signIn(_: AuthActionState, formData: FormData): Promise<AuthActionState> {
   const parsed = signInSchema.safeParse(Object.fromEntries(formData));
@@ -25,19 +25,24 @@ export async function signIn(_: AuthActionState, formData: FormData): Promise<Au
 }
 
 export async function signUp(_: AuthActionState, formData: FormData): Promise<AuthActionState> {
+  // Handed back so the form keeps the address after an error (React resets the fields after an action).
+  const email = String(formData.get("email") ?? "");
   const parsed = signUpSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Vérifiez vos informations." };
+  if (!parsed.success) return { email, error: parsed.error.issues[0]?.message ?? "Vérifiez vos informations." };
+
+  const credentials = { email: parsed.data.email, password: parsed.data.password };
+  // Created already confirmed: no confirmation e-mail, so the account can be used straight away.
+  const { error } = await createSupabaseAdminClient().auth.admin.createUser({ ...credentials, email_confirm: true });
+  if (error) {
+    return { email, error: error.code === "email_exists"
+      ? "Un compte existe déjà avec cette adresse e-mail. Connectez-vous."
+      : "Impossible de créer ce compte. Réessayez." };
+  }
 
   const supabase = await createSupabaseServerClient();
-  const { headers } = await import("next/headers");
-  const origin = getApplicationUrl((await headers()).get("origin"));
-  const { error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: { data: { username: parsed.data.username }, emailRedirectTo: `${origin}/auth/callback?next=/onboarding` },
-  });
-  if (error) return { error: "Impossible de créer ce compte. Réessayez avec une autre adresse e-mail ou un autre pseudo." };
-  return { message: "Compte créé. Vérifiez votre e-mail pour confirmer votre inscription." };
+  const { error: signInError } = await supabase.auth.signInWithPassword(credentials);
+  if (signInError) return { email, error: "Compte créé. Connectez-vous avec votre e-mail et votre mot de passe." };
+  redirect("/onboarding");
 }
 
 export async function signOut() {

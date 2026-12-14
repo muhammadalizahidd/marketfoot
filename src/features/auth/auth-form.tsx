@@ -63,16 +63,9 @@ export function AuthForm({ devUser, initialMode = "signin", headingLevel = "h1" 
         <p className="af-lead">{signup ? "Gratuit, 100 % virtuel : 100 M€ pour recruter vos 19 joueurs." : "Retrouvez votre équipe avant le prochain match."}</p>
 
         <form ref={formRef} action={signup ? signUpAction : signInAction} noValidate className="af-form" key={mode}>
-          {signup && (
-            <label className="af-field">
-              <span>Pseudo</span>
-              <input name="username" autoComplete="username" minLength={3} maxLength={32} required aria-describedby={`${id}-pseudo`} />
-              <small id={`${id}-pseudo`}>3 à 32 caractères : lettres, chiffres, espaces, tirets ou tirets bas.</small>
-            </label>
-          )}
           <label className="af-field">
             <span>Adresse e-mail</span>
-            <input name="email" type="email" autoComplete="email" inputMode="email" required />
+            <input name="email" type="email" autoComplete="email" inputMode="email" defaultValue={state.email} required />
           </label>
           <label className="af-field">
             <span>Mot de passe</span>
@@ -84,8 +77,15 @@ export function AuthForm({ devUser, initialMode = "signin", headingLevel = "h1" 
             </span>
             {signup && <small id={`${id}-pw`}>Au moins 8 caractères.</small>}
           </label>
+          {signup && (
+            <label className="af-field">
+              <span>Confirmer le mot de passe</span>
+              <span className="af-password">
+                <input name="passwordConfirm" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required />
+              </span>
+            </label>
+          )}
           {state.error && <p className="af-msg af-msg--error" role="alert">{state.error}</p>}
-          {state.message && <p className="af-msg af-msg--ok" role="status">{state.message}</p>}
           <button type="submit" className="af-submit" disabled={pending}>
             {pending ? "Patientez…" : signup ? "Créer mon compte" : "Se connecter"}
           </button>

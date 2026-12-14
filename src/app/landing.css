@@ -198,6 +198,7 @@ html:has(.lp), html:has(.lp) body { background: #FCFAFA; }
 .af-field input:focus { outline: none; border-color: var(--mf-blue); box-shadow: 0 0 0 3px rgba(11, 95, 255, 0.16); }
 .af-field small { color: var(--lp-muted, #687182); font-size: 12px; line-height: 1.4; }
 .af-password { position: relative; display: block; }
+.af-password input[name="passwordConfirm"] { padding-right: 12px; }
 .af-password input { padding-right: 44px; }
 .af-eye { position: absolute; top: 3px; right: 3px; width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: #6f7787; cursor: pointer; }
 .af-eye:hover { background: #f2f5fb; color: var(--mf-blue); }
