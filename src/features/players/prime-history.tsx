@@ -19,13 +19,12 @@ function Icons({ row }: { row: MatchRow }) {
   const tips: Record<string, string> = { ball: "But", boot: "Passe décisive", redball: "But contre son camp" };
   // eslint-disable-next-line @next/next/no-img-element
   const img = (name: string, key: string) => <img key={key} className="pf-ico" src={`/images/players/${name}.png`} alt={tips[name]} title={tips[name]} />;
-  // Same order as the match sheets: goal, assist, yellow card, red card, own goal (then clean sheet).
+  // Same order as the match sheets: goal, assist, yellow card, red card, own goal.
   for (let i = 0; i < Math.min(row.goals, 3); i++) items.push(img("ball", `g${i}`));
   for (let i = 0; i < Math.min(row.assists, 3); i++) items.push(img("boot", `a${i}`));
   for (let i = 0; i < Math.min(row.yellow, 3); i++) items.push(<i key={`y${i}`} className="pf-card pf-card--yellow" title="Carton jaune" />);
   for (let i = 0; i < Math.min(row.red, 2); i++) items.push(<i key={`r${i}`} className="pf-card pf-card--red" title="Carton rouge" />);
   for (let i = 0; i < Math.min(row.ownGoals, 2); i++) items.push(img("redball", `o${i}`));
-  if (row.cleanSheet) items.push(<i key="cs" className="pf-cs" title="Clean sheet" aria-label="Clean sheet" role="img">CS</i>);
   return <span className="pf-icons">{items}</span>;
 }
 

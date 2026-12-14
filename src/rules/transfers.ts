@@ -62,6 +62,22 @@ export function applyMercadoClosingPrice(beforeValue: number, delta: number): nu
   return Math.max(getValueFloor(), beforeValue + delta);
 }
 
+/**
+ * Whether a gamer can pay for one transfer, exactly as the database decides it (complete_direct_transfer /
+ * submit_mercado_order). Direct: budget + sale - purchase - tax must stay >= 0, or improve a negative budget.
+ * Mercato: the budget after every pending order, minus this order's purchase, tax and fixed commission, must stay >= 0.
+ * The panel's "Dans mon budget" filter and its submit button both use it, so a listed player can really be bought.
+ */
+export function checkTransferBudget(input: { mode: TransferMode; budget: number; pendingOrdersNet?: number; soldValue: number; boughtValue: number; taxRate: number; commission?: number }): { tax: number; resultingBudget: number; ok: boolean } {
+  const tax = moneyRatio(input.boughtValue, taxPercent(input.taxRate), 100);
+  if (input.mode === "mercado") {
+    const resultingBudget = moneySum(input.budget, input.pendingOrdersNet ?? 0, input.soldValue, -input.boughtValue, -tax, -(input.commission ?? 0));
+    return { tax, resultingBudget, ok: resultingBudget >= 0 };
+  }
+  const resultingBudget = moneySum(input.budget, input.soldValue, -input.boughtValue, -tax);
+  return { tax, resultingBudget, ok: resultingBudget >= 0 || (input.budget < 0 && resultingBudget > input.budget) };
+}
+
 /** What a placed order does to the budget at submission values: the same sum `submit_mercado_order` checks. */
 export function estimateOrderCost(order: { soldValue: number; boughtValue: number; tax: number; commission: number }): number {
   return moneySum(order.soldValue, -order.boughtValue, -order.tax, -order.commission);

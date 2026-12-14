@@ -80,6 +80,8 @@ export default async function SaisiePage({ searchParams }: { searchParams: Promi
   const close = dflt(day?.mercato_closes_at ?? null, "mercatoClose");
   const thaw = dflt(day?.thaw_at ?? null, "thaw");
   const hrefDay = (n: number) => `/admin/saisie?season=${season.id}&day=${n}`;
+  // The window on this screen is the Mercato BEFORE this matchday: once the matchday has left draft it is running or over.
+  const windowPast = Boolean(day && day.status !== "draft");
   const publishLabel = !day || day.status === "draft" ? (number > 1 ? "Publier sans mercato" : "Publier") : day.status === "open" ? "Clôturer et régler" : day.status === "closed" ? "Publier (règlement)" : day.status === "settled" ? "Publiée" : day.status === "mercado" ? "Mercato en cours" : "Publier";
   const publishable = !day ? false : day.status === "draft" || day.status === "closed" || (day.status === "open" && allStarted);
   const clubOptions = <>{[...clubs].sort((a, b) => clubShortName(a.name).localeCompare(clubShortName(b.name), "fr")).map((c) => <option key={c.id} value={c.id}>{clubShortName(c.name)}</option>)}</>;
@@ -144,7 +146,7 @@ export default async function SaisiePage({ searchParams }: { searchParams: Promi
         <Card title="Déroulé" flush>
           <div className="ad-side-form">
             <label className="ad-field"><span>Gel avant le coup d’envoi</span><input className="ad-input" value={`${(settings as RulesSettings).freeze.hoursBeforeKickoff} h`} disabled aria-label="Gel avant le coup d’envoi" /></label>
-            {number === 1 ? <p className="ad-muted" style={{ fontSize: 12 }}>Pas de mercato avant la première journée : publiez-la directement.</p> : <>
+            {number === 1 ? <p className="ad-muted" style={{ fontSize: 12 }}>Pas de mercato avant la première journée : publiez-la directement.</p> : <fieldset disabled={windowPast} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
             <label className="ad-field"><span>Mercato avant J{number} — mode</span><select className="ad-select" form="saisie-form" name="mercato_mode" defaultValue={day?.mercato_mode ?? ""}><option value="">Par défaut ({schedule.mode === "manual" ? "manuel" : "automatique"})</option><option value="auto">Automatique</option><option value="manual">Manuel</option></select></label>
             {([["mercato_open", "Ouverture du mercato", open], ["mercato_close", "Fermeture du mercato", close], ["thaw", "Transferts directs", thaw]] as const).map(([name, label, value]) => (
               <div key={name} className="ad-field"><span>{label}</span>
@@ -152,8 +154,12 @@ export default async function SaisiePage({ searchParams }: { searchParams: Promi
                 <input className="ad-input" form="saisie-form" type="time" name={`${name}_time`} defaultValue={value.time} aria-label={`${label} — heure`} />
               </div>
             ))}
-            <p className="ad-muted" style={{ fontSize: 12 }}>Mercato avant J{number}, après le règlement de J{number - 1}.{day?.mercato_opens_at ? ` Ouverture prévue le ${formatDateTime(day.mercato_opens_at)}.` : ""}</p>
-            </>}
+            <p className="ad-muted" style={{ fontSize: 12 }}>{day?.status === "mercado"
+              ? "Ce mercato est en cours : ses horaires se changent depuis l’écran Mercato (Prolonger / Réouvrir)."
+              : windowPast
+              ? `Ce mercato (avant J${number}) est passé : ses horaires ne se modifient plus. Le prochain mercato se règle sur J${number + 1}.`
+              : `Mercato avant J${number}, après le règlement de J${number - 1}.${day?.mercato_opens_at ? ` Ouverture prévue le ${formatDateTime(day.mercato_opens_at)}.` : ""}`}</p>
+            </fieldset>}
           </div>
         </Card>
       </div>

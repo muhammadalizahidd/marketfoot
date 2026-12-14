@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getSquadCounts } from "@/data/repositories/squad-counts-repository";
+import { getMarketHistory } from "@/data/repositories/market-history-repository";
 import { redirect } from "next/navigation";
 
 import { getLeagueData } from "@/data/repositories/league-repository";
@@ -35,9 +36,11 @@ export default async function PredictionsPage({ searchParams }: { searchParams: 
   const selectedDayIndex = data.days.findIndex((day) => day.id === data.day?.id);
   const matchdayHref = (dayId?: string) => dayId ? `/pronostics?season=${encodeURIComponent(data.season?.id ?? "")}&day=${encodeURIComponent(dayId)}` : undefined;
   // How many squads hold / start each of my players (the "Effectifs" display mode; hidden before the end of the first Mercato).
-  const counts = await getSquadCounts((squad.squad_members ?? []).map((member) => member.player_id));
+  const playerIds = (squad.squad_members ?? []).map((member) => member.player_id);
+  const [counts, { lastMercatoAt, valueHistory }] = await Promise.all([getSquadCounts(playerIds), getMarketHistory(playerIds)]);
   const members = (squad.squad_members ?? []).map((member) => ({
     acquiredValue: Number(member.acquired_value),
+    valueHistory: valueHistory.get(member.player_id),
     owners: counts.get(member.player_id)?.squads,
     starters: counts.get(member.player_id)?.starters,
     id: member.player_id,
@@ -55,6 +58,7 @@ export default async function PredictionsPage({ searchParams }: { searchParams: 
   const nextKickoff = matches.filter((match) => !match.is_postponed).map((match) => new Date(match.kickoff_at).getTime()).filter((t) => t > now).sort((x, y) => x - y)[0];
   return <main className="app-page" style={{ padding: 0 }}><RefreshAt at={nextKickoff ? new Date(nextKickoff).toISOString() : null} /><PredictionWorkspace
     members={members}
+    lastMercatoAt={lastMercatoAt}
     matchdayNumber={data.day?.number}
     result={resultRows ? { correct: resultRows.correct_predictions, eligible: resultRows.eligible_matches, resultPct: Number(resultRows.result_pct), averagePct: Number(resultRows.average_pct), earnings: Number(resultRows.earnings), budget: Number(resultRows.budget_delta), locked: Number(resultRows.locked_account_delta) } : undefined}
     previousMatchdayHref={matchdayHref(data.days[selectedDayIndex - 1]?.id)}

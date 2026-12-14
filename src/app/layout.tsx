@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DM_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 
@@ -18,7 +18,9 @@ import "./mobile.css";
 import "./mobile-lists.css";
 import "./mobile-pages.css";
 
-const dmSans = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-dm-sans" });
+// DM Sans is bundled (latin, variable 400–700) instead of fetched from Google Fonts at build time: the Netlify build
+// failed when Google answered with a font URL next/font could not read.
+const dmSans = localFont({ src: "./fonts/dm-sans-latin.woff2", weight: "400 700", display: "swap", variable: "--font-dm-sans" });
 
 export const metadata: Metadata = {
   title: {

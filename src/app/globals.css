@@ -1163,6 +1163,17 @@ html, body {
   margin-top: 0.2rem;
 }
 
+/* Every player is listed (client, 15 Dec): on desktop the box shows about ten rows instead of five. */
+@media (min-width: 1024px) {
+  .transfer-catalogue-list { max-height: clamp(220px, 38vh, 340px); }
+}
+
+.transfer-catalogue-count {
+  margin: 0.35rem 0 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
 .transfer-catalogue-list::-webkit-scrollbar {
   width: 4px;
 }

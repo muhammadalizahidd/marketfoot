@@ -1,5 +1,6 @@
 import { ensureRulesSettings } from "@/services/rules-settings";
 import { getSquadCounts } from "@/data/repositories/squad-counts-repository";
+import { getMarketHistory } from "@/data/repositories/market-history-repository";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { frozenClubs, nextLockAt } from "@/rules/freeze";
@@ -94,7 +95,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   const ownedIds = new Set(squad.squad_members?.map((m) => m.player_id) ?? []);
 
   // How many squads hold / start each of my players (the "Effectifs" display mode; hidden before the end of the first Mercato).
-  const counts = await getSquadCounts([...ownedIds]);
+  const [counts, { lastMercatoAt, valueHistory }] = await Promise.all([getSquadCounts([...ownedIds]), getMarketHistory([...ownedIds])]);
 
   const members: TransferMember[] = (squad.squad_members ?? []).map((m) => ({
     id: m.player_id,
@@ -107,6 +108,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
     clubName: one(one(m.players)?.clubs)?.name ?? "",
     clubId: one(m.players)?.club_id ?? "",
     acquiredValue: Number(m.acquired_value),
+    valueHistory: valueHistory.get(m.player_id),
     owners: counts.get(m.player_id)?.squads,
     starters: counts.get(m.player_id)?.starters,
   }));
@@ -149,6 +151,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       <TransferManager
         members={members}
         catalogue={catalogue}
+        lastMercatoAt={lastMercatoAt}
         mode={matchday?.status === "open" || matchday?.status === "mercado" ? matchday.status : null}
         matchdayNumber={matchday?.number ?? 1}
         matchdayId={matchday?.id ?? null}
@@ -160,6 +163,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
         windowClosesAt={matchday?.status === "mercado" ? matchday.mercato_closes_at : null}
         mercatoStage={matchday?.status === "mercado" ? matchday.mercato_stage : null}
         impactPerOrder={impactPerOrder}
+        commission={settings.transfers.fixedMercadoCommission}
         initialView={requestedView === "carnet" || requestedView === "ordre" ? requestedView : null}
         nextWindowOpensAt={nextWindow?.mercato_opens_at && new Date(nextWindow.mercato_opens_at) > new Date() ? nextWindow.mercato_opens_at : null}
       />

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { Bench, DisplayModeSwitch, Pitch, PlayerCard, type DisplayMode, type PitchPlayer } from "@/components/team/pitch";
+import { MarketPeriodPicker, useMarketPeriod, type ValueChange } from "@/components/team/market-period";
 import { HelpTip } from "@/components/team/help-tip";
 import { PlayerPanel } from "@/components/team/player-panel";
 import { SheetBackdrop, TeamTabs } from "@/components/team/team-tabs";
@@ -18,6 +19,7 @@ type TacticalMember = {
   isCaptain: boolean;
   clubName?: string;
   acquiredValue?: number;
+  valueHistory?: ValueChange[];
   owners?: number;
   starters?: number;
 };
@@ -55,7 +57,7 @@ function formatKickoff(value: string) {
   return `${part("weekday").replace(".", "")} ${part("day")}/${part("month")} · ${part("hour")}h${part("minute")}`;
 }
 
-function toPitchPlayer(member: TacticalMember): PitchPlayer {
+function toPitchPlayer(member: TacticalMember, valueSince: (member: TacticalMember) => number): PitchPlayer {
   const acquired = member.acquiredValue ?? member.value;
   return {
     id: member.id,
@@ -63,7 +65,8 @@ function toPitchPlayer(member: TacticalMember): PitchPlayer {
     clubName: member.clubName,
     value: member.value,
     changePct: acquired > 0 ? ((member.value - acquired) / acquired) * 100 : 0,
-    speculation: member.value - acquired,
+    acquiredValue: acquired,
+    speculation: member.value - valueSince(member),
     owners: member.owners,
     starters: member.starters,
     isCaptain: member.isCaptain,
@@ -77,6 +80,7 @@ export function PredictionWorkspace({
   previousMatchdayHref,
   nextMatchdayHref,
   result,
+  lastMercatoAt = null,
 }: {
   members: TacticalMember[];
   fixtures: PredictionFixture[];
@@ -84,16 +88,19 @@ export function PredictionWorkspace({
   previousMatchdayHref?: string;
   nextMatchdayHref?: string;
   result?: PredictionResult;
+  /** End of the last executed Mercato (ISO), the default start of the "Marché" view. */
+  lastMercatoAt?: string | null;
 }) {
   const starters = members.some((member) => member.isStarter)
     ? new Set(members.filter((member) => member.isStarter).map((member) => member.id))
     : new Set(positionOrder.flatMap((position) => members.filter((member) => member.position === position).slice(0, formation[position]).map((member) => member.id)));
 
   const [displayMode, setDisplayMode] = useState<DisplayMode>("value");
+  const market = useMarketPeriod(lastMercatoAt);
   const [openPlayerId, setOpenPlayerId] = useState<string | null>(null);
   const openPlayer = members.find((member) => member.id === openPlayerId);
   const slot = (member: TacticalMember | undefined, position: string, key: string) =>
-    member ? <PlayerCard key={key} player={toPitchPlayer(member)} position={position} mode={displayMode} disabled onOpenPlayer={setOpenPlayerId} /> : <PlayerCard key={key} position={position} mode={displayMode} disabled />;
+    member ? <PlayerCard key={key} player={toPitchPlayer(member, market.valueSince)} position={position} mode={displayMode} disabled onOpenPlayer={setOpenPlayerId} /> : <PlayerCard key={key} position={position} mode={displayMode} disabled />;
   const pitchRows = positionOrder.map((position) => {
     const players = members.filter((member) => member.position === position && starters.has(member.id));
     return Array.from({ length: formation[position] }).map((_, index) => slot(players[index], position, `${position}-${index}`));
@@ -107,7 +114,10 @@ export function PredictionWorkspace({
     <div className={`tm-workspace prediction-workspace tm-workspace--pronostics tm-workspace--sheet${openPlayer ? " tm-workspace--with-player" : ""}`}>
       <div className="tm-main tm-main--static">
         <TeamTabs active="pronostics" />
-        <DisplayModeSwitch mode={displayMode} onChange={setDisplayMode} />
+        <div className="tm-switchbar">
+          <DisplayModeSwitch mode={displayMode} onChange={setDisplayMode} />
+          {displayMode === "speculation" && <MarketPeriodPicker state={market} />}
+        </div>
         <div className="tm-field" aria-label="Votre équipe">
           <Pitch rows={pitchRows} />
           <Bench rows={benchRows} />

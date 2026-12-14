@@ -71,11 +71,30 @@ export async function buildSettlementReview(settlementId: string): Promise<Revie
     const input: PlayerMatchInput | null = statsByPlayer.has(source.player_id) ? (() => { const stat = statsByPlayer.get(source.player_id)!; return { started: stat.started, minutesPlayed: stat.minutes_played, goals: stat.goals, assists: stat.assists, ownGoals: stat.own_goals, yellowCards: stat.yellow_cards, redCards: stat.red_cards, penaltiesScored: stat.penalties_scored, penaltiesMissed: stat.penalties_missed, penaltiesSaved: stat.penalties_saved, saves: stat.saves, substitutionsOut: stat.substitutions_out }; })() : null;
     const result = calculateSettlementEffect(snapshot, input, { isPostponed: match.is_postponed, goalsConceded: isHome ? match.away_score ?? undefined : match.home_score ?? undefined, teamResult: match.home_score === null || match.away_score === null ? undefined : teamResult(match.home_score, match.away_score, isHome) });
     if (!result) { deferredPlayers += 1; continue; }
-    // A football player's global value is independent of how many gamers own him
-    // and of those gamers' starter/captain selections.
-    const official = calculateSettlementEffect({...snapshot,isStarter:input?.started??false,isCaptain:false},input,{isPostponed:false,goalsConceded:isHome?match.away_score??undefined:match.home_score??undefined,teamResult:match.home_score===null||match.away_score===null?undefined:teamResult(match.home_score,match.away_score,isHome)});
-    if(official) playerValues.set(source.player_id,{playerId:source.player_id,normalEffect:official.normalEffect});
     effects.push({ ...result, snapshotId: source.id, gamerId: source.gamer_id, playerId: source.player_id, playerName: `${one(source.players)?.first_name ?? ""} ${one(source.players)?.last_name ?? ""}`.trim(), squadName: one(source.squads)?.name ?? "Équipe" });
+  }
+  // Real values: every player of a club that played moves, owned or not, and whatever gamers picked as starters or
+  // captain (the owned-only loop above left unowned players' values untouched). A postponed match moves nobody.
+  const playedClubs = [...new Set(playableMatches.flatMap((match) => [match.home_club_id, match.away_club_id]))];
+  const statPlayerIds = [...statsByPlayer.keys()];
+  const [{ data: clubPlayers }, { data: statPlayers }] = await Promise.all([
+    playedClubs.length ? admin.from("players").select("id,club_id,position").in("club_id", playedClubs).eq("is_active", true) : Promise.resolve({ data: [] as { id: string; club_id: string; position: string }[] }),
+    statPlayerIds.length ? admin.from("players").select("id,club_id,position").in("id", statPlayerIds) : Promise.resolve({ data: [] as { id: string; club_id: string; position: string }[] }),
+  ]);
+  const matchById = new Map((matches ?? []).map((match) => [match.id, match]));
+  for (const player of new Map([...(clubPlayers ?? []), ...(statPlayers ?? [])].map((p) => [p.id, p])).values()) {
+    const stat = statsByPlayer.get(player.id);
+    // A player on a match sheet counts for that match even if his club changed since; otherwise his club's match.
+    const match = (stat ? matchById.get(stat.match_id) : undefined) ?? playableMatches.find((item) => item.home_club_id === player.club_id || item.away_club_id === player.club_id);
+    if (!match || match.is_postponed || match.home_score === null || match.away_score === null) continue;
+    const isHome = match.home_club_id === player.club_id;
+    const input: PlayerMatchInput | null = stat ? { started: stat.started, minutesPlayed: stat.minutes_played, goals: stat.goals, assists: stat.assists, ownGoals: stat.own_goals, yellowCards: stat.yellow_cards, redCards: stat.red_cards, penaltiesScored: stat.penalties_scored, penaltiesMissed: stat.penalties_missed, penaltiesSaved: stat.penalties_saved, saves: stat.saves, substitutionsOut: stat.substitutions_out } : null;
+    const official = calculateSettlementEffect(
+      { snapshotId: "", gamerId: "", playerId: player.id, clubId: player.club_id, position: player.position as SettlementSnapshot["position"], isStarter: input?.started ?? false, isCaptain: false },
+      input,
+      { isPostponed: false, goalsConceded: isHome ? match.away_score : match.home_score, teamResult: teamResult(match.home_score, match.away_score, isHome) },
+    );
+    if (official) playerValues.set(player.id, { playerId: player.id, normalEffect: official.normalEffect });
   }
   const { data: predictionRows } = matchIds.length ? await admin.from("predictions").select("gamer_id,match_id,choice").in("match_id", matchIds) : { data: [] };
   const gamers = [...new Map(snapshots.map((source) => [source.gamer_id, { gamerId: source.gamer_id, squadName: one(source.squads)?.name ?? "Équipe" }])).values()];

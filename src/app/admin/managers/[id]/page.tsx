@@ -65,7 +65,7 @@ export default async function ManagerDetailPage({ params, searchParams }: { para
 
   const [{ data: freeTransfers }, { data: orders }, { data: capRows }, { data: bonusRows }] = squad ? await Promise.all([
     db.from("direct_transfers").select("id,created_at,sold_value,bought_value,tax,status,sold:players!direct_transfers_sold_player_id_fkey(first_name,last_name),bought:players!direct_transfers_bought_player_id_fkey(first_name,last_name)").eq("squad_id", squad.id).order("created_at", { ascending: false }).limit(8),
-    db.from("mercado_orders").select("id,created_at,submitted_sold_value,submitted_bought_value,submitted_tax,fixed_commission,status,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name)").eq("squad_id", squad.id).order("created_at", { ascending: false }).limit(8),
+    db.from("mercado_orders").select("id,created_at,submitted_sold_value,submitted_bought_value,submitted_tax,fixed_commission,status,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name)").eq("squad_id", squad.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(8),
     db.from("captain_assignments").select("player_id,matchday_id").eq("squad_id", squad.id),
     season ? db.from("bonus_plays").select("bonus_id").eq("squad_id", squad.id).eq("season_id", season.id) : Promise.resolve({ data: [] as { bonus_id: string }[] }),
   ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
@@ -151,6 +151,8 @@ export default async function ManagerDetailPage({ params, searchParams }: { para
               <div key={t.id} className="ad-xfer">
                 <div className="ad-xfer-top"><Chip tone={t.kind === "Mercato" ? "info" : "off"}>{t.kind}</Chip><span className="ad-muted">{formatDateTime(t.at)}</span><b className="ad-xfer-amount" style={{ color: t.status === "cancelled" ? "#6b6f76" : t.delta < 0 ? "#c4161c" : "#1b8a2a" }}>{t.status === "cancelled" ? "annulé" : `${t.delta > 0 ? "+" : ""}${formatCompactEuro(t.delta)}`}</b>
                   {t.kind === "Libre" && t.status === "completed" && <ConfirmAction action={cancelFreeTransfer} fields={{ transferId: t.id }} label="Annuler" message={`Annuler ce transfert libre (${name(t.from)} → ${name(t.to)}) ? L’équipe, le budget et les valeurs sont rétablis.`} confirmLabel="Annuler le transfert" />}
+                  {t.kind === "Mercato" && t.status === "pending" && <span className="ad-muted" style={{ fontSize: 12 }}>en attente</span>}
+                  {t.kind === "Mercato" && t.status === "rejected" && <span className="ad-muted" style={{ fontSize: 12 }}>rejeté</span>}
                   {t.kind === "Mercato" && t.status === "pending" && <ConfirmAction action={cancelMercadoOrderAdmin} fields={{ orderId: t.id }} label="Annuler" message={`Annuler cet ordre Mercato (${name(t.from)} → ${name(t.to)}) ?`} confirmLabel="Annuler l’ordre" />}
                   {t.kind === "Mercato" && t.status === "executed" && <span className="ad-muted" style={{ fontSize: 12 }} title="Un ordre exécuté s’annule avec le retour arrière du Mercato">exécuté</span>}</div>
                 <div className="ad-xfer-body">{name(t.from)} <span className="ad-muted">({formatCompactEuro(t.fromValue)})</span> → {name(t.to)} <span className="ad-muted">({formatCompactEuro(t.toValue)})</span></div>

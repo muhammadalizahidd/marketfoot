@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { Bench, DisplayModeSwitch, Pitch, PlayerCard, type DisplayMode, type PitchPlayer } from "@/components/team/pitch";
+import { MarketPeriodPicker, useMarketPeriod, type ValueChange } from "@/components/team/market-period";
 import { SheetBackdrop, TeamTabs } from "@/components/team/team-tabs";
 import { HelpTip } from "@/components/team/help-tip";
 import { clubShortName, initialSurname } from "@/lib/names";
@@ -11,7 +12,7 @@ import { submitDirectTransfer, submitMercadoTransfer, type TransferActionState }
 import { OrderBook, type MercadoOrderView } from "./order-book";
 import { clubCode } from "@/lib/club-codes";
 import { getJerseyImage } from "@/lib/jersey-map";
-import { getTransferTaxRate, type TransferMode } from "@/rules/transfers";
+import { checkTransferBudget, getTransferTaxRate, type TransferMode } from "@/rules/transfers";
 import { formatParisMoment } from "@/lib/mercato-schedule";
 import { marketfootRulesConfig } from "@/rules/config";
 
@@ -48,6 +49,7 @@ export type TransferMember = {
   clubName?: string;
   clubId?: string;
   acquiredValue?: number;
+  valueHistory?: ValueChange[];
   owners?: number;
   starters?: number;
 };
@@ -102,7 +104,9 @@ export function TransferManager({
   nextWindowOpensAt = null,
   mercatoStage = null,
   impactPerOrder = 10_000,
+  commission = 100_000,
   initialView = null,
+  lastMercatoAt = null,
 }: {
   members: TransferMember[];
   catalogue: CataloguePlayer[];
@@ -124,8 +128,12 @@ export function TransferManager({
   mercatoStage?: string | null;
   /** Value move per Mercato purchase or sale, from the Barèmes (help text of the order book). */
   impactPerOrder?: number;
+  /** Fixed commission per Mercato order, from the Barèmes (the database adds it to every order). */
+  commission?: number;
   /** Tab asked for in the URL (?vue=carnet|ordre). */
   initialView?: "carnet" | "ordre" | null;
+  /** End of the last executed Mercato (ISO), the default start of the "Marché" view. */
+  lastMercatoAt?: string | null;
 }) {
   const [soldPlayerId, setSoldPlayerId] = useState<string>("");
   const [boughtPlayerId, setBoughtPlayerId] = useState<string>("");
@@ -136,6 +144,7 @@ export function TransferManager({
   const [clubFilter, setClubFilter] = useState<string>("ALL");
   const [selectedPlayerForModal, setSelectedPlayerForModal] = useState<CataloguePlayer | null>(null);
   const [displayMode, setDisplayMode] = useState<DisplayMode>("value");
+  const market = useMarketPeriod(lastMercatoAt);
 
   // During the Mercato the panel has two tabs (docs/MERCATO_ORDER_BOOK_PLAN.md): the order book and the new-order form.
   const inMercato = mode === "mercado";
@@ -178,9 +187,15 @@ export function TransferManager({
   const taxPercentDisplay = Math.round(taxRate * 100);
   const soldValue = soldPlayer ? soldPlayer.value : 0;
   const boughtValue = boughtPlayer ? boughtPlayer.value : 0;
-  const taxAmount = boughtPlayer ? Math.round(boughtValue * taxRate) : 0;
-  const netTransferTotal = soldValue - boughtValue - taxAmount;
-  const budgetAfterTransfer = currentBudget + netTransferTotal;
+  // Same budget rule as the database: in the Mercato it also counts the commission and the pending orders.
+  const budgetMode: TransferMode = mode === "mercado" ? "mercado" : "direct";
+  const pendingOrdersNet = useMemo(() => orders.filter((o) => o.status === "pending").reduce((sum, o) => sum + o.estimatedCost, 0), [orders]);
+  const budgetCheck = (bought: number) => checkTransferBudget({ mode: budgetMode, budget: currentBudget, pendingOrdersNet, soldValue, boughtValue: bought, taxRate, commission });
+  const selectedCheck = checkTransferBudget({ mode: budgetMode, budget: currentBudget, pendingOrdersNet, soldValue, boughtValue, taxRate, commission });
+  const taxAmount = boughtPlayer ? selectedCheck.tax : 0;
+  const orderCommission = budgetMode === "mercado" && boughtPlayer ? commission : 0;
+  const netTransferTotal = soldValue - boughtValue - taxAmount - orderCommission;
+  const budgetAfterTransfer = selectedCheck.resultingBudget;
 
   // Club limits validation (max 4 per club)
   const clubCountAfter = useMemo(() => {
@@ -192,7 +207,7 @@ export function TransferManager({
   }, [members, soldPlayerId, boughtPlayer]);
 
   const isClubLimitExceeded = clubCountAfter > marketfootRulesConfig.squad.maxPlayersPerClub;
-  const isBudgetSufficient = budgetAfterTransfer >= 0 || (currentBudget < 0 && budgetAfterTransfer > currentBudget);
+  const isBudgetSufficient = selectedCheck.ok;
   const quotaLimit = marketfootRulesConfig.transfers.quotaPerMatchday; // 4
   const isQuotaReached = transfersAlreadyMade >= quotaLimit;
   const quotaReachedText = `Tu as utilisé tes ${quotaLimit} transferts pour cette journée. Tu pourras de nouveau transférer après la prochaine journée.`;
@@ -234,12 +249,16 @@ export function TransferManager({
     if (band) list = list.filter((p) => p.value >= band.min && p.value < band.max);
     if (clubFilter !== "ALL") list = list.filter((p) => p.club === clubFilter);
     if (inBudgetOnly) {
-      const availableMax = currentBudget + soldValue;
-      list = list.filter((p) => p.value * (1 + taxRate) <= availableMax);
+      // Only players that can really be bought now: affordable after tax (and commission + pending orders in the
+      // Mercato), not frozen, and not a fifth player from one club.
+      const maxPerClub = marketfootRulesConfig.squad.maxPlayersPerClub;
+      const kept = members.filter((m) => m.id !== soldPlayerId);
+      list = list.filter((p) => !p.frozen && budgetCheck(p.value).ok && kept.filter((m) => m.clubId === p.clubId).length + 1 <= maxPerClub);
     }
     // Frozen players stay visible (greyed) but after the ones that can be bought now.
     return [...list.filter((p) => !p.frozen), ...list.filter((p) => p.frozen)];
-  }, [catalogue, positionFilter, priceFilter, clubFilter, requiredPosition, searchQuery, inBudgetOnly, currentBudget, soldValue, taxRate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- budgetCheck is rebuilt from the listed inputs every render.
+  }, [catalogue, positionFilter, priceFilter, clubFilter, requiredPosition, searchQuery, inBudgetOnly, currentBudget, soldValue, taxRate, members, soldPlayerId, pendingOrdersNet, commission, budgetMode]);
   const clubs = useMemo(() => [...new Set(catalogue.map((p) => p.club).filter(Boolean))].sort((a, b) => clubShortName(a).localeCompare(clubShortName(b), "fr")), [catalogue]);
 
   // Click on pitch / bench slot sets sold player
@@ -276,7 +295,8 @@ export function TransferManager({
           clubName: member.clubName,
           value: member.value,
           changePct: acquired > 0 ? ((member.value - acquired) / acquired) * 100 : 0,
-          speculation: member.value - acquired,
+          acquiredValue: acquired,
+          speculation: member.value - market.valueSince(member),
           owners: member.owners,
           starters: member.starters,
           isCaptain: member.isCaptain,
@@ -298,7 +318,10 @@ export function TransferManager({
     <div className={`tm-workspace tm-workspace--transfert tm-workspace--sheet${selectedPlayerForModal ? " tm-workspace--with-player" : ""}`}>
       <div className="tm-main">
         <TeamTabs active="transfert" />
-        <DisplayModeSwitch mode={displayMode} onChange={setDisplayMode} />
+        <div className="tm-switchbar">
+          <DisplayModeSwitch mode={displayMode} onChange={setDisplayMode} />
+          {displayMode === "speculation" && <MarketPeriodPicker state={market} />}
+        </div>
         <div className="tm-field">
           <Pitch rows={pitchRows} />
           <Bench rows={benchRows} />
@@ -490,9 +513,10 @@ export function TransferManager({
               </label>
             </div>
 
+            <p className="transfer-catalogue-count" aria-live="polite">{filteredCatalogue.length} joueur{filteredCatalogue.length > 1 ? "s" : ""}</p>
             {/* Catalogue list */}
             <div className="transfer-catalogue-list">
-              {filteredCatalogue.slice(0, 40).map((player) => {
+              {filteredCatalogue.map((player) => {
                 const isSelected = player.id === boughtPlayerId;
                 return (
                   <div
@@ -555,6 +579,14 @@ export function TransferManager({
                   {boughtPlayer ? `- ${formatCompactEuro(taxAmount)}` : "—"}
                 </span>
               </div>
+              {budgetMode === "mercado" && (
+                <div className="cost-row">
+                  <span className="cost-label">Commission :</span>
+                  <span className={`cost-val ${boughtPlayer ? "val-negative" : "val-muted"}`}>
+                    {boughtPlayer ? `- ${formatCompactEuro(commission)}` : "—"}
+                  </span>
+                </div>
+              )}
               <hr className="cost-divider" />
               <div className="cost-row cost-total-row">
                 <span className="cost-label">Total :</span>

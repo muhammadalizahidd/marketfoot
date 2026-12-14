@@ -25,7 +25,6 @@ export type MatchRow = {
   played: boolean;
   goals: number;
   assists: number;
-  cleanSheet: boolean;
   yellow: number;
   red: number;
   ownGoals: number;
@@ -150,7 +149,7 @@ export async function getPlayerProfile(playerId: string, userId?: string): Promi
     return {
       day: one(match.matchdays)!.number, kickoff: match.kickoff_at, homeId: match.home_club_id, awayId: match.away_club_id, matchHref: `/ligue-1?${new URLSearchParams({ season: one(match.matchdays)!.season_id, day: one(match.matchdays)!.id, view: "results", match: match.id })}`, home: shorts.get(match.home_club_id) ?? "—", away: shorts.get(match.away_club_id) ?? "—", homeScore: match.home_score!, awayScore: match.away_score!,
       result: (goalsFor > goalsAgainst ? "win" : goalsFor < goalsAgainst ? "loss" : "draw") as MatchRow["result"], minutes: input.minutesPlayed, started: input.started, substitutedOut: (input.substitutionsOut ?? 0) > 0, played: input.minutesPlayed > 0,
-      goals: input.goals, assists: input.assists, cleanSheet: input.minutesPlayed > 0 && goalsAgainst === 0 && (player.position === "GK" || player.position === "DF"), yellow: input.yellowCards, red: input.redCards, ownGoals: input.ownGoals,
+      goals: input.goals, assists: input.assists, yellow: input.yellowCards, red: input.redCards, ownGoals: input.ownGoals,
       total: stored ?? explained.total, lines, settled: stored !== undefined,
     };
   }).sort((a, b) => b.day - a.day);

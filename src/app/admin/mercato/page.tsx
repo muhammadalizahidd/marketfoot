@@ -16,8 +16,11 @@ const orderTone: Record<string, Tone> = { pending: "warn", executed: "ok", cance
 const orderLabel: Record<string, string> = { pending: "En attente", executed: "Validé", cancelled: "Annulé", rejected: "Rejeté", completed: "Validé" };
 const stageToStep: Record<string, string> = { open: "open", frozen: "frozen", updated: "updated", thawed: "thawed", idle: "thawed" };
 
-export default async function MercatoPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
-  const page = pageParam((await searchParams).page);
+export default async function MercatoPage({ searchParams }: { searchParams: Promise<{ page?: string; annules?: string }> }) {
+  const query = await searchParams;
+  const page = pageParam(query.page);
+  // A cancelled order never happened for the game (client, 15 Dec): hidden unless the admin asks to see it.
+  const showCancelled = query.annules === "1";
   const db = createSupabaseAdminClient();
   // The Mercato is the window BEFORE a matchday (docs/MERCATO_CYCLE_PLAN.md): "live" is the matchday whose Mercato runs.
   const cycle = await readCycle(db);
@@ -47,7 +50,7 @@ export default async function MercatoPage({ searchParams }: { searchParams: Prom
   let actions: React.ReactNode = null;
 
   if (live && stage === "open") {
-    const { data: orders, count } = await db.from("mercado_orders").select("id,status,created_at,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name,club_id),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name),squads(name,gamer_id)", { count: "exact" }).eq("matchday_id", live.id).order("created_at", { ascending: false }).range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
+    const { data: orders, count } = await db.from("mercado_orders").select("id,status,created_at,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name,club_id),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name),squads(name,gamer_id)", { count: "exact" }).eq("matchday_id", live.id).in("status", showCancelled ? ["pending", "executed", "rejected", "cancelled"] : ["pending", "executed", "rejected"]).order("created_at", { ascending: false }).range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
     const rank = new Map<string, number>(); // order index per squad, oldest first
     const { data: all } = await db.from("mercado_orders").select("id,squad_id,created_at").eq("matchday_id", live.id).neq("status", "cancelled").order("created_at");
     const seen = new Map<string, number>();
@@ -70,7 +73,8 @@ export default async function MercatoPage({ searchParams }: { searchParams: Prom
           {!orders?.length && <tr><td colSpan={7} className="ad-empty">Aucun ordre pour le moment.</td></tr>}
         </tbody>
       </table></div>
-      <TableFooter page={page} perPage={PER_PAGE} total={count ?? 0} hrefFor={(next) => href("/admin/mercato", { page: next })} />
+      <TableFooter page={page} perPage={PER_PAGE} total={count ?? 0} hrefFor={(next) => href("/admin/mercato", { page: next, ...(showCancelled ? { annules: "1" } : {}) })} />
+      <p className="ad-muted" style={{ fontSize: 12 }}><a href={href("/admin/mercato", showCancelled ? {} : { annules: "1" })}>{showCancelled ? "Masquer les ordres annulés" : "Afficher les ordres annulés"}</a></p>
     </>;
   } else if (live && (stage === "frozen" || stage === "updated")) {
     const rows = await valueRows(db, live.id, stage);

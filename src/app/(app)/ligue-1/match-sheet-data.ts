@@ -27,7 +27,6 @@ export type SheetPlayer = {
   red: number;
   saves: number;
   penaltiesSaved: number;
-  cleanSheet: boolean;
   /** Match prime (team result included, no captain bonus); null while the score is not known. */
   prime: number | null;
   /** True when the prime comes from a completed, non-reversed settlement rather than the live barème. */
@@ -120,7 +119,7 @@ export async function getMatchSheet(match: SheetMatch): Promise<MatchSheet> {
       enteredAt: stat && !stat.started && input.minutesPlayed > 0 ? Math.max(1, 90 - input.minutesPlayed) : null,
       played: input.minutesPlayed > 0, substitutedOut: (input.substitutionsOut ?? 0) > 0,
       goals: input.goals, assists: input.assists, penaltiesScored: input.penaltiesScored, penaltiesMissed: input.penaltiesMissed, ownGoals: input.ownGoals,
-      yellow: input.yellowCards, red: input.redCards, saves: input.saves, penaltiesSaved: input.penaltiesSaved, cleanSheet: input.minutesPlayed > 0 && scored && goalsAgainst === 0 && (position === "GK" || position === "DF"),
+      yellow: input.yellowCards, red: input.redCards, saves: input.saves, penaltiesSaved: input.penaltiesSaved,
       prime: saved ? saved.total : explained?.total ?? null, settled, lines,
     };
   };

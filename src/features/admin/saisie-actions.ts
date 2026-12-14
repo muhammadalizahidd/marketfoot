@@ -65,8 +65,10 @@ export async function saveMatchday(_: AdminActionState, form: FormData): Promise
   const modeField = String(form.get("mercato_mode") ?? "");
   const patch: Record<string, string | null> = { mercato_opens_at: instantFor("mercato_open"), mercato_closes_at: instantFor("mercato_close"), thaw_at: instantFor("thaw") };
   if (form.has("mercato_mode")) patch.mercato_mode = modeField === "auto" || modeField === "manual" ? modeField : null;
-  // A running Mercato keeps its live times (Prolonger / Réouvrir on the Mercato screen change them).
-  if (matchday.status === "mercado") { delete patch.mercato_opens_at; delete patch.mercato_closes_at; delete patch.thaw_at; }
+  // A running Mercato keeps its live times (Prolonger / Réouvrir on the Mercato screen change them). Once the matchday has
+  // left draft its Mercato is over: the screen shows the fields read-only and nothing is saved (client, 14 Dec: times typed
+  // on a settled J14 were stored but did nothing, the next Mercato belonging to J15).
+  if (matchday.status !== "draft") { delete patch.mercato_opens_at; delete patch.mercato_closes_at; delete patch.thaw_at; delete patch.mercato_mode; }
   if (patch.mercato_opens_at && patch.mercato_closes_at && patch.mercato_closes_at <= patch.mercato_opens_at) return { error: "La fermeture du mercato doit suivre son ouverture." };
   if (patch.mercato_closes_at && patch.thaw_at && patch.thaw_at < patch.mercato_closes_at) return { error: "Les transferts directs doivent ouvrir après la fermeture du mercato." };
   // 2. Apply.

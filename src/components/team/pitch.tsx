@@ -15,6 +15,8 @@ export type PitchPlayer = {
   value: number;
   /** Percentage change since the gamer bought the player. */
   changePct?: number;
+  /** Price the gamer paid, for the tooltip of the percentage. */
+  acquiredValue?: number;
   /** Amount gained or lost (euros) over the market period. */
   speculation?: number;
   /** Number of squads holding the player (undefined while still hidden, before the end of the first Mercato). */
@@ -31,6 +33,18 @@ export type PitchPlayer = {
 
 const mEuro = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} M€`;
 const kEuro = (value: number) => `${value < 0 ? "-" : ""}${Math.abs(Math.round(value / 1000)).toLocaleString("fr-FR")} k€`;
+
+/**
+ * Change since purchase, without its sign. One decimal under 10 % so a ±20 k€ market move on a 6 M€ player
+ * reads 0,3 % instead of 0 % (client, 15 Dec); "0" only when the value has not moved at all.
+ */
+export function formatChangePct(pct: number): string {
+  const abs = Math.abs(pct);
+  if (abs === 0) return "0";
+  if (abs >= 9.95) return Math.round(abs).toLocaleString("fr-FR");
+  if (abs < 0.05) return "<0,1";
+  return abs.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
 
 function Arrow({ up }: { up: boolean }) {
   return <svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d={up ? "M4.5 0 9 7H0z" : "M4.5 7 0 0h9z"} fill="currentColor" /></svg>;
@@ -66,12 +80,15 @@ function Metric({ player, mode, noTip }: { player: PitchPlayer; mode: DisplayMod
     const text = amount > 0 ? `+ : plus-value de ${kEuro(amount)} sur la période.` : amount < 0 ? `− : moins-value de ${kEuro(-amount)} sur la période.` : "Valeur stable sur la période.";
     return <PillTip off={noTip} text={text}><span className={`tm-pill ${amount < 0 ? "is-down" : amount > 0 ? "is-up" : "is-flat"}`}>{kEuro(amount)}</span></PillTip>;
   }
-  const pct = Math.round(player.changePct ?? 0);
-  const text = pct > 0 ? `+${pct} % : valeur en hausse depuis ton achat.` : pct < 0 ? `−${-pct} % : valeur en baisse depuis ton achat.` : "Valeur stable depuis ton achat.";
+  const pct = player.changePct ?? 0;
+  const shown = formatChangePct(pct);
+  const bought = player.acquiredValue;
+  const detail = bought !== undefined ? ` Achat ${kEuro(bought)}, valeur ${kEuro(player.value)} (${player.value - bought > 0 ? "+" : ""}${kEuro(player.value - bought)}).` : "";
+  const text = (pct > 0 ? `+${shown} % : valeur en hausse depuis ton achat.` : pct < 0 ? `−${shown} % : valeur en baisse depuis ton achat.` : "Valeur stable depuis ton achat.") + detail;
   return (
     <PillTip off={noTip} text={text}>
       <span className={`tm-pill ${pct < 0 ? "is-down" : pct > 0 ? "is-up" : "is-flat"}`}>
-        {Math.abs(pct)}%{pct !== 0 && <Arrow up={pct > 0} />}
+        {shown}%{pct !== 0 && <Arrow up={pct > 0} />}
       </span>
     </PillTip>
   );

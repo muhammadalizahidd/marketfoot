@@ -6,7 +6,7 @@ import { PlayerActivityView, PlayerProfileView, type ActivityFilter } from "@/fe
 import { sidebarFixture } from "../_fixtures";
 
 const row = (day: number, kickoff: string, home: string, away: string, hs: number, as: number, result: MatchRow["result"], extra: Partial<MatchRow>): MatchRow => ({ homeId: "home", awayId: "away", matchHref: "/ligue-1",
-  day, kickoff, home, away, homeScore: hs, awayScore: as, result, minutes: 90, started: true, substitutedOut: false, played: true, goals: 0, assists: 0, cleanSheet: false, yellow: 0, red: 0, ownGoals: 0, total: 0, lines: [], ...extra,
+  day, kickoff, home, away, homeScore: hs, awayScore: as, result, minutes: 90, started: true, substitutedOut: false, played: true, goals: 0, assists: 0, yellow: 0, red: 0, ownGoals: 0, total: 0, lines: [], ...extra,
 });
 const rows: MatchRow[] = [
   row(5, "2026-05-17T18:00:00Z", "Strasbourg", "Lens", 0, 3, "win", { started: false, minutes: 60, total: 20_000, lines: [{ key: "x", label: "Victoire", amount: 20_000 }] }),
@@ -15,7 +15,7 @@ const rows: MatchRow[] = [
     substitutedOut: true, minutes: 86, goals: 1, assists: 1, yellow: 1, total: 470_000,
     lines: [{ key: "a", label: "Victoire à l’extérieur", amount: 150_000 }, { key: "b", label: "Défense invaincue", amount: 50_000 }, { key: "c", label: "Titulaire", amount: 100_000 }, { key: "d", label: "Remplacé", amount: -20_000 }, { key: "e", label: "1 But", amount: 150_000 }, { key: "f", label: "1 Passe décisive", amount: 110_000 }, { key: "g", label: "1 Carton jaune", amount: -70_000 }],
   }),
-  row(2, "2026-04-26T18:00:00Z", "Lens", "Le Havre", 2, 1, "win", { substitutedOut: true, minutes: 64, cleanSheet: true, yellow: 1, total: 270_000, lines: [{ key: "x", label: "Victoire", amount: 270_000 }] }),
+  row(2, "2026-04-26T18:00:00Z", "Lens", "Le Havre", 2, 1, "win", { substitutedOut: true, minutes: 64, yellow: 1, total: 270_000, lines: [{ key: "x", label: "Victoire", amount: 270_000 }] }),
   row(1, "2026-04-19T18:00:00Z", "Brest", "Lens", 2, 2, "draw", { goals: 1, total: 220_000, lines: [{ key: "x", label: "But", amount: 220_000 }] }),
 ];
 const profile = (owned: boolean): PlayerProfile => ({
