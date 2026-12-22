@@ -37,6 +37,8 @@ test("rank deltas per period and for Palmarès", async () => {
       }
     }
 
+    // The latest settled matchday is ranked on current money + players: make them match the J18 snapshots.
+    for (const [i, gamer] of gamers.entries()) await db.query("insert into gamer_finances(gamer_id,budget) values($1,$2::numeric-coalesce((select sum(p.marketfoot_value) from squads s join squad_members sm on sm.squad_id=s.id join players p on p.id=sm.player_id where s.gamer_id=$1),0)) on conflict (gamer_id) do update set budget=excluded.budget,blocked_account=0", [gamer, wealth[18][i]]);
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [GAMER]);
     const read = async (metric: string, period: string, day: number) => {
       const rows = await q<{ gamer_id: string; rank: string; prev_rank: string | null }>(

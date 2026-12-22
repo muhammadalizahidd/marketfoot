@@ -38,6 +38,14 @@ export function calculateSettlementEffect(snapshot: SettlementSnapshot, input: P
   return { normalEffect: effectWithTeam, captainAdjustment, gamerEffect, budgetDelta: distribution.budget, lockedAccountDelta: distribution.lockedAccount, calculation: { isStarter: snapshot.isStarter, isCaptain: snapshot.isCaptain, bench, playerEffect: normalEffect, teamEffect, goalsConceded: match.goalsConceded ?? null, postponed: false } };
 }
 
+/**
+ * A player's MarketFoot value after a matchday (client, 16 Dec): his base prime is added, whoever owns him, without the
+ * captain's share or the bonus. The floor stops a fall; a value already below it is not lifted. Mirrors commit_matchday_settlement.
+ */
+export function applyPrimeToValue(before: number, basePrime: number, floor = getRulesSettings().market.valueFloor): number {
+  return Math.max(Math.min(floor, before), before + basePrime);
+}
+
 /** Result of a fixture from one club's point of view, used by the settlement barème (home/away matter). */
 export function teamResultOf(isHome: boolean, goalsFor: number, goalsAgainst: number): NonNullable<OfficialMatchContext["teamResult"]> {
   if (goalsFor === goalsAgainst) return isHome ? "home_draw" : "away_draw";

@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-/** One MarketFoot value change: the value the player had before the change at `at`. */
-export type ValueChange = { at: string; before: number };
+/** One MarketFoot value change caused by managers buying or selling (never by match primes). `owned` = since the gamer bought him. */
+export type ValueChange = { at: string; delta: number; owned: boolean };
 export type MarketPeriod = "mercato" | "date";
 
 const STORAGE_KEY = "mf.marketPeriod";
@@ -25,15 +25,14 @@ export function useMarketPeriod(lastMercatoAt: string | null) {
   const setPeriod = (next: MarketPeriod) => { setPeriodState(next); save({ period: next, date }); };
   const setDate = (next: string) => { setDateState(next); save({ period, date: next }); };
 
-  // Value the player had at the start of the period: the value before the first change after it.
-  // No period (no Mercato yet, no date picked) falls back to the value at purchase.
-  const valueSince = (member: { value: number; acquiredValue?: number; valueHistory?: ValueChange[] }) => {
+  // How much the market moved the player's value over the period. Primes move the value too since 16 Dec, but they are not
+  // the market. No period (no Mercato yet, no date picked) falls back to the changes since the purchase.
+  const marketChange = (member: { valueHistory?: ValueChange[] }) => {
     const since = period === "date" ? (date ? new Date(`${date}T00:00:00`).getTime() : null) : (lastMercatoAt ? Date.parse(lastMercatoAt) : null);
-    if (since === null || Number.isNaN(since)) return member.acquiredValue ?? member.value;
-    const next = (member.valueHistory ?? []).find((h) => Date.parse(h.at) > since);
-    return next ? next.before : member.value;
+    const counted = (member.valueHistory ?? []).filter((h) => (since === null || Number.isNaN(since) ? h.owned : Date.parse(h.at) > since));
+    return counted.reduce((sum, h) => sum + h.delta, 0);
   };
-  return { period, setPeriod, date, setDate, valueSince };
+  return { period, setPeriod, date, setDate, marketChange };
 }
 
 /** Clickable selector to the right of Valeur / Marché / Effectif, on the same line so the pitch never moves (client, 28 Nov). */

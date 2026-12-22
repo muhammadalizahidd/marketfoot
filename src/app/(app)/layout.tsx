@@ -41,7 +41,7 @@ async function nextMatchTiming(db: Db): Promise<NextMatchTiming | null> {
   return { kickoffAt: next.kickoff_at, freezeAt: getTeamFreezeTime(new Date(first?.kickoff_at ?? next.kickoff_at)).toISOString() };
 }
 
-/** "Mon effectif" (C4): current market value of the manager's squad = sum of the players' MarketFoot values. */
+/** Current value of the manager's 19 players = sum of their MarketFoot values. */
 async function squadMarketValue(db: Db, gamerId: string): Promise<number | undefined> {
   const { data: squad } = await db.from("squads").select("id").eq("gamer_id", gamerId).maybeSingle();
   if (!squad) return undefined;
@@ -57,10 +57,9 @@ export default async function ApplicationLayout({ children }: Readonly<{ childre
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/connexion");
   const db = createSupabaseAdminClient();
-  const [{ data: profile }, { data: finances }, { data: ranking }, rankings, movers, trophies, nextMatch, squadValue] = await Promise.all([
+  const [{ data: profile }, { data: finances }, rankings, movers, trophies, nextMatch, squadValue] = await Promise.all([
     supabase.from("profiles").select("username,avatar_url,banned_at,last_seen_at").eq("id", user.id).maybeSingle(),
     supabase.from("gamer_finances").select("budget,blocked_account").eq("gamer_id", user.id).maybeSingle(),
-    supabase.from("ranking_snapshots").select("general_rank,total_wealth").eq("gamer_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     getLatestRankings().catch(() => []),
     getTopMovers().catch(() => ({ buys: [], sells: [], period: "today" as const })),
     getDisplayedTrophies([user.id]).catch(() => new Map<string, string>()),
@@ -77,8 +76,6 @@ export default async function ApplicationLayout({ children }: Readonly<{ childre
       username={profile?.username ?? user.email ?? "Mon compte"}
       budget={Number(finances?.budget ?? 0)}
       lockedAccount={Number(finances?.blocked_account ?? 0)}
-      rank={ranking?.general_rank}
-      wealth={ranking ? Number(ranking.total_wealth) : undefined}
       squadValue={squadValue}
       nextMatch={nextMatch}
       leaderboard={sidebarWindow(rankings, user.id)}

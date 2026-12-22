@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { ActionForm, ConfirmAction } from "@/components/admin/client";
+import { SharePair } from "@/components/admin/share-pair";
 import { Card, NumberField, PageHeader, PillTabs } from "@/components/admin/ui";
 import { bonusCatalogue } from "@/lib/bonus-catalogue";
 import { formatDateTime } from "@/lib/admin/format";
@@ -32,8 +33,7 @@ function GeneralTab({ s }: { s: RulesSettings }) {
         <Card title="Budget">
           <div className="ad-form">
             <NumberField name="budget.initial" label="Budget de départ (€)" defaultValue={euro(s.budget.initial)} step="100000" hint="Budget d’un nouveau manager (montant fixe, Figma)" />
-            <NumberField name="budget.positiveShareToBudgetPct" label="Part des primes au budget" suffix="%" defaultValue={s.budget.positiveShareToBudgetPct} step="1" />
-            <NumberField name="lockedShare" label="Part du compte bloqué" suffix="%" defaultValue={100 - s.budget.positiveShareToBudgetPct} disabled hint="Calculée : 100 % − part des primes au budget" />
+            <SharePair key={s.budget.positiveShareToBudgetPct} name="budget.positiveShareToBudgetPct" label="Part des primes au budget" defaultValue={s.budget.positiveShareToBudgetPct} />
           </div>
         </Card>
         <Card title="Transferts">
@@ -86,8 +86,7 @@ function GeneralTab({ s }: { s: RulesSettings }) {
         <Card title="Pronostics">
           <div className="ad-form">
             <NumberField name="predictions.rewardPerCorrect" label="Gain par bon pronostic (€)" defaultValue={euro(s.predictions.rewardPerCorrect)} step="1000" hint="Versé une fois pour chaque bon pronostic, jamais négatif" />
-            <NumberField name="predictions.shareToBudgetPct" label="Part des pronostics au budget" suffix="%" defaultValue={s.predictions.shareToBudgetPct} step="1" />
-            <p className="ad-muted">Part du compte bloqué : <b>{100 - s.predictions.shareToBudgetPct} %</b>.</p>
+            <SharePair key={s.predictions.shareToBudgetPct} name="predictions.shareToBudgetPct" label="Part des pronostics au budget" defaultValue={s.predictions.shareToBudgetPct} />
           </div>
         </Card>
         <Card title="Bonus">

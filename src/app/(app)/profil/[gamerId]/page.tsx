@@ -24,7 +24,7 @@ export default async function GamerProfilePage({ params, searchParams }: { param
   if (!performance) notFound();
   const basePath = `/profil/${gamerId}`;
   const friendCount = owner ? await getFriendCount(gamerId) : undefined;
-  // Mobile header (Figma "Manager form"): avatar, #rank, Effectif and Budget tiles. Hidden on desktop, where the sidebar shows them.
+  // Mobile header (Figma "Manager form"): avatar, #rank, total value and Budget tiles. Hidden on desktop, where the sidebar shows them.
   const admin = createSupabaseAdminClient();
   const [{ data: heroProfile }, { data: heroFinance }, { data: allSeasons }, { data: rankedDays }] = await Promise.all([
     admin.from("profiles").select("avatar_url").eq("id", gamerId).maybeSingle(),
@@ -38,7 +38,8 @@ export default async function GamerProfilePage({ params, searchParams }: { param
     for (const day of Array.isArray(row.matchdays) ? row.matchdays : row.matchdays ? [row.matchdays] : []) playedSeasons.add(day.season_id);
   }
   const seasons = (allSeasons ?? []).filter((season) => playedSeasons.has(season.id)).map((season) => ({ id: season.id as string, name: season.name as string }));
-  const generalRank = performance.ranks.find((card) => card.metric === "general")?.rank;
+  const general = performance.ranks.find((card) => card.metric === "general");
+  const generalRank = general?.rank;
   const millions = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} M€`;
 
   let body;
@@ -62,7 +63,7 @@ export default async function GamerProfilePage({ params, searchParams }: { param
             <h1>{performance.username}</h1>
             {generalRank ? <span className="gp-hero-rank">#{generalRank}</span> : null}
             <dl>
-              <div><dt>Effectif</dt><dd>{millions(performance.value.squad)}</dd></div>
+              <div><dt>Valeur totale</dt><dd>{general?.value != null ? millions(general.value) : "—"}</dd></div>
               {heroFinance ? <div><dt>Budget</dt><dd>{millions(Number(heroFinance.budget))}</dd></div> : null}
             </dl>
           </div>

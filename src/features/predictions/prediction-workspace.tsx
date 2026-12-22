@@ -57,7 +57,7 @@ function formatKickoff(value: string) {
   return `${part("weekday").replace(".", "")} ${part("day")}/${part("month")} · ${part("hour")}h${part("minute")}`;
 }
 
-function toPitchPlayer(member: TacticalMember, valueSince: (member: TacticalMember) => number): PitchPlayer {
+function toPitchPlayer(member: TacticalMember, marketChange: (member: TacticalMember) => number): PitchPlayer {
   const acquired = member.acquiredValue ?? member.value;
   return {
     id: member.id,
@@ -66,7 +66,7 @@ function toPitchPlayer(member: TacticalMember, valueSince: (member: TacticalMemb
     value: member.value,
     changePct: acquired > 0 ? ((member.value - acquired) / acquired) * 100 : 0,
     acquiredValue: acquired,
-    speculation: member.value - valueSince(member),
+    speculation: marketChange(member),
     owners: member.owners,
     starters: member.starters,
     isCaptain: member.isCaptain,
@@ -100,7 +100,7 @@ export function PredictionWorkspace({
   const [openPlayerId, setOpenPlayerId] = useState<string | null>(null);
   const openPlayer = members.find((member) => member.id === openPlayerId);
   const slot = (member: TacticalMember | undefined, position: string, key: string) =>
-    member ? <PlayerCard key={key} player={toPitchPlayer(member, market.valueSince)} position={position} mode={displayMode} disabled onOpenPlayer={setOpenPlayerId} /> : <PlayerCard key={key} position={position} mode={displayMode} disabled />;
+    member ? <PlayerCard key={key} player={toPitchPlayer(member, market.marketChange)} position={position} mode={displayMode} disabled onOpenPlayer={setOpenPlayerId} /> : <PlayerCard key={key} position={position} mode={displayMode} disabled />;
   const pitchRows = positionOrder.map((position) => {
     const players = members.filter((member) => member.position === position && starters.has(member.id));
     return Array.from({ length: formation[position] }).map((_, index) => slot(players[index], position, `${position}-${index}`));

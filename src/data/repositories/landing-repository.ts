@@ -1,6 +1,9 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
+
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { getLatestRankings } from "./ranking-repository";
 import { calculateStandings, type Standing } from "@/rules/league";
 import { getTeamFreezeTime } from "@/rules/freeze";
 import { marketfootRulesConfig } from "@/rules/config";
@@ -50,24 +53,30 @@ function mostValuableSquad(players: LandingPlayer[]): { eleven: LandingPlayer[];
   return { eleven, bench };
 }
 
-export async function getLandingData(): Promise<LandingData> {
+/** Throws on a failed query so that an empty result is never cached. */
+function checked<T extends { error: unknown }>(result: T): T {
+  if (result.error) throw result.error;
+  return result;
+}
+
+async function loadLandingData(): Promise<LandingData> {
   const db = createSupabaseAdminClient();
   const nowIso = new Date().toISOString();
 
   const [{ data: season }, { data: clubs }, { data: players, count }] = await Promise.all([
-    db.from("seasons").select("id").eq("is_current", true).maybeSingle(),
-    db.from("clubs").select("id,name"),
-    db.from("players").select("id,first_name,last_name,position,marketfoot_value,club_id", { count: "exact" }).eq("is_active", true).order("marketfoot_value", { ascending: false }).limit(400),
+    db.from("seasons").select("id").eq("is_current", true).maybeSingle().then(checked),
+    db.from("clubs").select("id,name").then(checked),
+    db.from("players").select("id,first_name,last_name,position,marketfoot_value,club_id", { count: "exact" }).eq("is_active", true).order("marketfoot_value", { ascending: false }).limit(400).then(checked),
   ]);
   const clubName = new Map((clubs ?? []).map((c) => [c.id as string, c.name as string]));
   const ranked: LandingPlayer[] = (players ?? []).map((p) => ({
     id: p.id, name: playerName(p.first_name ?? "", p.last_name ?? ""), club: clubName.get(p.club_id) ?? "", position: p.position, value: Number(p.marketfoot_value),
   }));
 
-  const { data: days } = season ? await db.from("matchdays").select("id,number,status").eq("season_id", season.id).order("number") : { data: [] };
+  const { data: days } = season ? await db.from("matchdays").select("id,number,status").eq("season_id", season.id).order("number").then(checked) : { data: [] };
   const dayIds = (days ?? []).map((d) => d.id);
   const { data: matches } = dayIds.length
-    ? await db.from("matches").select("id,matchday_id,home_club_id,away_club_id,home_score,away_score,kickoff_at,is_postponed").in("matchday_id", dayIds).order("kickoff_at")
+    ? await db.from("matches").select("id,matchday_id,home_club_id,away_club_id,home_score,away_score,kickoff_at,is_postponed").in("matchday_id", dayIds).order("kickoff_at").then(checked)
     : { data: [] };
   const allMatches = matches ?? [];
 
@@ -90,17 +99,8 @@ export async function getLandingData(): Promise<LandingData> {
     home: clubName.get(next.home_club_id) ?? "", away: clubName.get(next.away_club_id) ?? "",
   } : null;
 
-  // Top 3 managers by total wealth at the last completed settlement (the public general ranking).
-  const { data: settlement } = await db.from("matchday_settlements").select("id").eq("status", "completed").order("completed_at", { ascending: false }).limit(1).maybeSingle();
-  const { data: snapshots } = settlement
-    ? await db.from("ranking_snapshots").select("gamer_id,general_rank,total_wealth").eq("settlement_id", settlement.id).order("general_rank").limit(3)
-    : { data: [] };
-  const { data: profiles } = snapshots?.length ? await db.from("profiles").select("id,username,avatar_url").in("id", snapshots.map((s) => s.gamer_id)) : { data: [] };
-  const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
-  const managers: LandingManager[] = (snapshots ?? []).flatMap((s) => {
-    const p = profileById.get(s.gamer_id);
-    return p ? [{ rank: s.general_rank, username: p.username, avatarUrl: p.avatar_url, wealth: Number(s.total_wealth) }] : [];
-  });
+  // Top 3 of the general ranking, as of now (same source as the signed-in sidebar).
+  const managers: LandingManager[] = (await getLatestRankings(3)).map((row) => ({ rank: row.rank, username: row.username, avatarUrl: row.avatarUrl, wealth: row.totalWealth }));
 
   return {
     nextMatch, matchday: current?.number ?? null, fixtures, standings,
@@ -108,3 +108,6 @@ export async function getLandingData(): Promise<LandingData> {
     playerCount: count ?? ranked.length, initialBudget: marketfootRulesConfig.initialBudget.flat,
   };
 }
+
+/** The same public data for every visitor, so it is shared for a minute instead of queried on each view. */
+export const getLandingData = unstable_cache(loadLandingData, ["landing-data"], { revalidate: 60 });

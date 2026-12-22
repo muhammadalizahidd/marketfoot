@@ -90,7 +90,7 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
     admin.from("ranking_snapshots").select("settlement_id,gamer_id").in("settlement_id", settlementIds),
     admin.from("settlement_gamer_effects").select("settlement_id,gamer_id,gross_effect").in("settlement_id", settlementIds).is("reversed_at", null),
     admin.from("prediction_results").select("matchday_id,gamer_id,earnings").in("matchday_id", [...dayById.keys()]),
-    admin.from("settlement_player_effects").select("settlement_id,gamer_effect,player_id,matchday_squad_snapshots(is_starter,position),players(first_name,last_name)").eq("gamer_id", gamerId).in("settlement_id", settlementIds).is("reversed_at", null),
+    admin.from("settlement_player_effects").select("settlement_id,gamer_effect,player_id,calculation,matchday_squad_snapshots(is_starter,position),players(first_name,last_name)").eq("gamer_id", gamerId).in("settlement_id", settlementIds).is("reversed_at", null),
     admin.from("direct_transfers").select("created_at,sold_value,bought_value,matchday_id,bought_player_id,sold:players!direct_transfers_sold_player_id_fkey(first_name,last_name),bought:players!direct_transfers_bought_player_id_fkey(first_name,last_name),squads!inner(gamer_id)").eq("status", "completed").eq("squads.gamer_id", gamerId),
     admin.from("mercado_orders").select("updated_at,submitted_sold_value,submitted_bought_value,matchday_id,bought_player_id,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name),squads!inner(gamer_id)").eq("status", "executed").eq("squads.gamer_id", gamerId),
     admin.from("squads").select("id,squad_members(acquired_value)").eq("gamer_id", gamerId).maybeSingle(),
@@ -116,12 +116,14 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
   const predByDay = new Map<number, number>();
   for (const p of predictions ?? []) if (p.gamer_id === gamerId) predByDay.set(dayById.get(p.matchday_id)!, (predByDay.get(dayById.get(p.matchday_id)!) ?? 0) + Number(p.earnings));
 
-  type PE = { settlement_id: string; gamer_effect: number | string; matchday_squad_snapshots: { is_starter: boolean; position: PlayerPrime["position"] } | { is_starter: boolean; position: PlayerPrime["position"] }[] | null; players: { first_name: string | null; last_name: string } | { first_name: string | null; last_name: string }[] | null };
+  type PE = { settlement_id: string; gamer_effect: number | string; calculation: { bonusAmount?: number } | null; matchday_squad_snapshots: { is_starter: boolean; position: PlayerPrime["position"] } | { is_starter: boolean; position: PlayerPrime["position"] }[] | null; players: { first_name: string | null; last_name: string } | { first_name: string | null; last_name: string }[] | null };
+  // The settlement folds the bonus into one starter's effect; the player's own prime is shown without it.
+  const ownPrime = (e: PE) => Number(e.gamer_effect) - Number(e.calculation?.bonusAmount ?? 0);
   const primesByDay = new Map<number, { starters: PlayerPrime[]; bench: PlayerPrime[]; benchTotal: number }>();
   for (const e of (playerEffects ?? []) as unknown as PE[]) {
     const d = settlementDay.get(e.settlement_id)!; const snap = one(e.matchday_squad_snapshots); const pl = one(e.players);
     const entry = primesByDay.get(d) ?? { starters: [], bench: [], benchTotal: 0 };
-    const line = { id: (e as unknown as { player_id?: string }).player_id, position: snap?.position ?? "MF", name: `${pl?.first_name?.[0] ? `${pl.first_name[0]}. ` : ""}${pl?.last_name ?? ""}`, amount: Number(e.gamer_effect) } as PlayerPrime;
+    const line = { id: (e as unknown as { player_id?: string }).player_id, position: snap?.position ?? "MF", name: `${pl?.first_name?.[0] ? `${pl.first_name[0]}. ` : ""}${pl?.last_name ?? ""}`, amount: ownPrime(e) } as PlayerPrime;
     if (snap?.is_starter) entry.starters.push(line); else { entry.bench.push(line); entry.benchTotal += line.amount; }
     primesByDay.set(d, entry);
   }
@@ -129,7 +131,7 @@ export async function getPerformance(gamerId: string, seasonId?: string, selecte
   const primeByDayPlayer = new Map<string, number>();
   for (const e of (playerEffects ?? []) as unknown as PE[]) {
     const key = `${settlementDay.get(e.settlement_id)}:${(e as unknown as { player_id: string }).player_id}`;
-    primeByDayPlayer.set(key, (primeByDayPlayer.get(key) ?? 0) + Number(e.gamer_effect));
+    primeByDayPlayer.set(key, (primeByDayPlayer.get(key) ?? 0) + ownPrime(e));
   }
   type LR = { matchday_id: string; player_id: string; position: PlayerPrime["position"]; club_id: string; marketfoot_value: number | string; is_starter: boolean; is_captain: boolean; players: { first_name: string | null; last_name: string } | { first_name: string | null; last_name: string }[] | null; clubs: { name: string } | { name: string }[] | null };
   const lineupByDay = new Map<number, LineupPlayer[]>();

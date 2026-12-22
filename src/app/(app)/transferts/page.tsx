@@ -95,7 +95,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   const ownedIds = new Set(squad.squad_members?.map((m) => m.player_id) ?? []);
 
   // How many squads hold / start each of my players (the "Effectifs" display mode; hidden before the end of the first Mercato).
-  const [counts, { lastMercatoAt, valueHistory }] = await Promise.all([getSquadCounts([...ownedIds]), getMarketHistory([...ownedIds])]);
+  const [counts, { lastMercatoAt, valueHistory }] = await Promise.all([getSquadCounts([...ownedIds]), getMarketHistory([...ownedIds], squad.id)]);
 
   const members: TransferMember[] = (squad.squad_members ?? []).map((m) => ({
     id: m.player_id,

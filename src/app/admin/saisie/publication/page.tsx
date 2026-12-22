@@ -33,6 +33,17 @@ export default async function PublicationPage() {
             <Card title="Impact financier"><Kpi label="Montant brut" value={review ? formatEuro(review.totals.gross) : "—"} />
               <p className="ad-muted" style={{ marginTop: 10 }}>Budget : <b>{review ? formatEuro(review.totals.budget) : "—"}</b> · Compte bloqué : <b>{review ? formatEuro(review.totals.locked) : "—"}</b></p></Card>
           </div>
+          {review && (
+            <Card title={`Résultat par manager · J${day}`} flush>
+              <div className="ad-table-scroll">
+                <table className="ad-table">
+                  <thead><tr><th>Équipe</th><th>Titulaires (capitaine inclus)</th><th>Bonus</th><th>Pronostics</th><th>Gains</th><th>Budget avant → après</th><th>19 joueurs avant → après</th><th>Total après</th></tr></thead>
+                  <tbody>{review.managers.map((m) => <tr key={m.gamerId}><td>{m.squadName}</td><td>{formatEuro(m.starters)}</td><td>{formatEuro(m.bonus)}</td><td>{formatEuro(m.predictions)}</td><td><b>{formatEuro(m.earnings)}</b></td><td>{formatEuro(m.budgetBefore)} → {formatEuro(m.budgetAfter)}</td><td>{formatEuro(m.squadBefore)} → {formatEuro(m.squadAfter)}</td><td><b>{formatEuro(m.totalAfter)}</b></td></tr>)}</tbody>
+                </table>
+              </div>
+              <p className="ad-muted" style={{ padding: "12px 16px" }}>Total = valeur des 19 joueurs + budget{review.managers.some((m) => m.blockedAfter > 0) ? " + compte bloqué" : ""}. Les primes de base font aussi évoluer la valeur des joueurs, sans le ×2 du capitaine ni le bonus.</p>
+            </Card>
+          )}
           <Card title={`Détail vérifiable · J${day}`} flush>
             {reviewError ? <p className="ad-note ad-note--err" style={{ margin: 16 }} role="alert">{reviewError}</p> : (
               <div className="ad-table-scroll">

@@ -13,7 +13,8 @@ type Column = { key: string; label: string; render: (row: RankingTableRow) => st
 
 const squad: Column = { key: "squad_value", label: "Valeur effectif", render: (row) => M(row.squadValue) };
 export const columnsFor: Record<RankingMetric, Column[]> = {
-  general: [squad, { key: "budget", label: "Budget", render: (row) => money(row.budget) }, { key: "honours_points", label: "Palmarès", render: (row) => int(row.honoursPoints) }],
+  // The total comes first: it is the figure the ranking is ordered by, and the one on the sidebar card (client, 16 Dec).
+  general: [{ key: "total_wealth", label: "Valeur totale", render: (row) => M(row.totalWealth) }, squad, { key: "budget", label: "Budget", render: (row) => money(row.budget) }, { key: "honours_points", label: "Palmarès", render: (row) => int(row.honoursPoints) }],
   primes: [squad, { key: "primes", label: "Primes", render: (row) => money(row.primes) }, { key: "latest_primes", label: "Dernières primes", render: (row) => money(row.latestPrimes) }],
   predictions: [squad, { key: "predictions", label: "Pronostics", render: (row) => money(row.predictions) }, { key: "latest_predictions", label: "Derniers pronostics", render: (row) => money(row.latestPredictions) }],
   speculation: [squad, { key: "speculation", label: "Marché", render: (row) => money(row.speculation) }, { key: "transfer_count", label: "Transferts", render: (row) => int(row.transferCount) }],

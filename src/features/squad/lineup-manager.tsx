@@ -104,7 +104,7 @@ export function LineupManager({
       id:member.id,name:member.name,clubName:member.clubName,clubId:member.clubId,value:member.value,
       changePct:acquired>0?((member.value-acquired)/acquired)*100:0,
       acquiredValue:acquired,
-      speculation:member.value-market.valueSince(member),
+      speculation:market.marketChange(member),
       owners:member.owners,
       starters:member.starters,
       isCaptain:captainId===member.id||(Boolean(member.isCaptain)&&!captainId),

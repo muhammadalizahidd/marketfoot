@@ -51,6 +51,8 @@ test("postponed matches never count, and retired bonuses no longer pay", () => {
 });
 test("bonus pays 10% of positive starters' primes only", () => {
   assert.equal(calculateBonusAmount(1_000_000), 100_000);
+  assert.equal(calculateBonusAmount(2_004_000), 200_000, "rounded to the nearest 1 000 €");
+  assert.equal(calculateBonusAmount(2_005_000), 201_000);
   assert.equal(calculateBonusAmount(-500_000), 0);
   assert.equal(calculateBonusAmount(0), 0);
 });
@@ -62,7 +64,7 @@ test("a successful bonus is folded into the largest starter row and keeps every 
   const rows = [row({ gamerEffect: 1_000_000, budgetDelta: 700_000, lockedAccountDelta: 300_000 }), row({ gamerEffect: 500_000, budgetDelta: 350_000, lockedAccountDelta: 150_000 }), row({ gamerEffect: 9_000_000, budgetDelta: 6_300_000, lockedAccountDelta: 2_700_000, calculation: { isStarter: false } })];
   const amount = foldBonusIntoEffects(rows, "g1", "la-chatte-a-dede", true);
   assert.equal(amount, 150_000, "10% of the starters' 1.5M (the bench row is ignored)");
-  assert.equal(rows[0].gamerEffect, 1_150_000); assert.equal(rows[0].budgetDelta, 805_000); assert.equal(rows[0].lockedAccountDelta, 345_000);
+  assert.equal(rows[0].gamerEffect, 1_150_000); assert.equal(rows[0].budgetDelta, 850_000); assert.equal(rows[0].lockedAccountDelta, 300_000);
   for (const r of rows) assert.equal(r.budgetDelta + r.lockedAccountDelta, r.gamerEffect, "each row stays balanced");
   assert.equal(rows[0].bonusAdjustment, 150_000); assert.equal(rows[0].calculation.bonus, "la-chatte-a-dede");
   assert.equal(rows[2].gamerEffect, 9_000_000, "the bench row is untouched");

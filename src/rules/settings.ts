@@ -26,7 +26,7 @@ export const rulesSettingsSchema = z.object({
     /** Kept for history only: the PRD §5.1 formula is no longer used. */
     coefficientInitial: z.number().min(0).max(10),
     coefficientMatchday: z.number().min(0).max(10),
-    /** Share of positive earnings paid to the Budget; the rest goes to the Blocked Account (PRD §11.6). */
+    /** Share of positive earnings paid to the Budget; the rest goes to the Blocked Account. 100 since the client's rules of 16 Dec (was 70, PRD §11.6). */
     positiveShareToBudgetPct: z.number().int().min(0).max(100),
   }),
   transfers: z.object({
@@ -94,7 +94,7 @@ const honoursRow = (points: Partial<Record<(typeof honoursBandKeys)[number], num
 
 /** PRD v3.2.0 reference values (§5.1, §8.4, §9, §11, §12.4, §16.1, §23). */
 export const defaultRulesSettings: RulesSettings = {
-  budget: { initial: marketfootRulesConfig.initialBudget.flat, coefficientInitial: 0.8, coefficientMatchday: 0.02, positiveShareToBudgetPct: 70 },
+  budget: { initial: marketfootRulesConfig.initialBudget.flat, coefficientInitial: 0.8, coefficientMatchday: 0.02, positiveShareToBudgetPct: 100 },
   transfers: {
     fixedMercadoCommission: 100_000,
     tax: {
@@ -105,7 +105,7 @@ export const defaultRulesSettings: RulesSettings = {
   },
   market: { ...marketfootRulesConfig.market },
   captain: { multiplier: 2 },
-  predictions: { rewardPerCorrect: 150_000, shareToBudgetPct: 70, cubic: 0.008, linear: 8, base: 400, scale: 1200, min: -2_000_000, max: 2_000_000, negativePayoutDeducted: true },
+  predictions: { rewardPerCorrect: 150_000, shareToBudgetPct: 100, cubic: 0.008, linear: 8, base: 400, scale: 1200, min: -2_000_000, max: 2_000_000, negativePayoutDeducted: true },
   bonus: { gainPct: 10, list: bonusIds.map((id) => ({ id, enabled: true, maxPerSeason: 4 })) },
   freeze: { hoursBeforeKickoff: 2 },
   primes: {

@@ -26,7 +26,7 @@ export default async function MyTeamPage({ searchParams }: { searchParams: Promi
   const [{ data: current }, counts, { lastMercatoAt, valueHistory }, pendingActivation] = await Promise.all([
     db.from("matchdays").select("id").in("status", ["open", "mercado"]).order("number").limit(1).maybeSingle(),
     getSquadCounts(playerIds),
-    getMarketHistory(playerIds),
+    getMarketHistory(playerIds, squad.id),
     getPendingActivationNumber(squad),
   ]);
   const { data: fixtures } = current ? await db.from("matches").select("home_club_id,away_club_id,kickoff_at,is_postponed").eq("matchday_id", current.id) : { data: [] };

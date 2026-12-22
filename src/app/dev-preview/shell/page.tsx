@@ -10,7 +10,7 @@ export default function ShellPreview() {
       username="APE931301987"
       budget={2_100_000}
       lockedAccount={0}
-      wealth={110_630_000}
+      squadValue={108_530_000}
       leaderboard={[
         { gamerId: "00000000-0000-0000-0000-000000000001", rank: 1, delta: 3, username: "Petarmouillé", wealth: 123_580_000, isMe: false },
         { gamerId: "00000000-0000-0000-0000-000000000002", rank: 1, delta: 88, username: "Trutlejdkks9…", wealth: 122_880_000, isMe: false },

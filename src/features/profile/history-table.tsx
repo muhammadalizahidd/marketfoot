@@ -25,7 +25,7 @@ const letter = { GK: "G", DF: "D", MF: "M", FW: "A" } as const;
  * Per-player primes of one matchday as a table (client, 29 Nov: "the table was better than the list"):
  * starters first, then the bench, each block ordered GK → DF → MF → FW, with a total per block.
  */
-function PrimeTable({ starters, bench }: { starters: PlayerPrime[]; bench: PlayerPrime[] }) {
+function PrimeTable({ starters, bench, bonus }: { starters: PlayerPrime[]; bench: PlayerPrime[]; /** Amount paid by the bonus, on its own line. */ bonus: number }) {
   const order = { GK: 0, DF: 1, MF: 2, FW: 3 } as const;
   const sorted = (list: PlayerPrime[]) => [...list].sort((x, y) => order[x.position] - order[y.position] || y.amount - x.amount);
   const tone = (value: number) => (value > 0 ? "is-up" : value < 0 ? "is-down" : "");
@@ -52,6 +52,7 @@ function PrimeTable({ starters, bench }: { starters: PlayerPrime[]; bench: Playe
         <table className="gp-ptable">
           <thead><tr><th>Poste</th><th>Joueur</th><th>Statut</th><th>Prime</th></tr></thead>
           {starters.length > 0 && block("Titulaire", starters)}
+          {bonus > 0 && <tbody><tr className="gp-ptotal"><td /><td>Bonus réussi</td><td /><td className="is-up">{signed(bonus)}</td></tr></tbody>}
           {bench.length > 0 && block("Banc", bench)}
         </table>
       ) : <p className="gp-none">Aucune prime enregistrée.</p>}
@@ -187,7 +188,7 @@ export function HistoryTable({ rows, defaultOpen, seasonId, gamerId, owner }: { 
                       <LineupPitch lineup={row.lineup} incoming={incoming} />
                     </section>
                   )}
-                  {owner && <PrimeTable starters={row.startersDetail} bench={row.benchDetail} />}
+                  {owner && <PrimeTable starters={row.startersDetail} bench={row.benchDetail} bonus={row.bonus?.amount ?? 0} />}
                 </div>
               )}
             </div>

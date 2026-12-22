@@ -19,16 +19,13 @@ function Delta({ value }: { value: number | null }) {
 
 const eur = (value: number, digits = 3) => `${value.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits })} M€`;
 const millions = (value: number) => eur(value / 1_000_000);
-const millionsTrim = (value: number) => `${(value / 1_000_000).toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} M€`;
 
 type AppShellProps = {
   children: ReactNode;
   username: string;
   budget: number;
   lockedAccount: number;
-  rank?: number;
-  wealth?: number;
-  /** "Mon effectif": current market value of the squad (sum of the players' MarketFoot values). */
+  /** Current value of the 19 players (sum of their MarketFoot values). */
   squadValue?: number;
   nextMatch?: NextMatchTiming | null;
   leaderboard?: SidebarRankingRow[];
@@ -63,9 +60,9 @@ function Movers({ items, tone }: { items: TopMover[]; tone: "up" | "down" }) {
   );
 }
 
-export function AppShell({ children, username, budget, wealth, squadValue, nextMatch, leaderboard = [], topBuys = [], topSells = [], moversPeriod = "today", avatarUrl, trophyImage, userId, notice }: AppShellProps) {
-  // Fixtures without a squad value (dev previews) fall back to the snapshot wealth minus the budget.
-  const effectif = squadValue ?? (wealth !== undefined ? wealth - budget : undefined);
+export function AppShell({ children, username, budget, lockedAccount, squadValue, nextMatch, leaderboard = [], topBuys = [], topSells = [], moversPeriod = "today", avatarUrl, trophyImage, userId, notice }: AppShellProps) {
+  // The same total as the general ranking (client, 16 Dec): the 19 players + the budget, plus any money still blocked.
+  const total = (squadValue ?? 0) + budget + lockedAccount;
   return (
     <div className="ms-shell">
       <AppHeader avatarUrl={avatarUrl} username={username} profileHref={userId ? `/profil/${userId}` : "/profil"} nextMatch={nextMatch} />
@@ -87,12 +84,16 @@ export function AppShell({ children, username, budget, wealth, squadValue, nextM
                   </button>
                 </form>
               </div>
-              <span className="ms-account-label">Mon effectif :</span>
+              <span className="ms-account-label">Valeur totale :</span>
               <div className="ms-account-value">
-                <span>{effectif !== undefined ? millions(effectif) : "—"}</span>
+                <span>{millions(total)}</span>
                 <span className="ms-trophy" aria-hidden="true">{trophyImage ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={trophyImage} alt="" /> : null}</span>
               </div>
-              <div className="ms-account-budget"><span>Budget :</span><b>{millionsTrim(budget)}</b></div>
+              <dl className="ms-account-split">
+                <div><dt>Joueurs</dt><dd>{squadValue !== undefined ? millions(squadValue) : "—"}</dd></div>
+                <div><dt>Budget</dt><dd>{millions(budget)}</dd></div>
+                {lockedAccount > 0 && <div><dt>Bloqué</dt><dd>{millions(lockedAccount)}</dd></div>}
+              </dl>
             </div>
           </section>
 

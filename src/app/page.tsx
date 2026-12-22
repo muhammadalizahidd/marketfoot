@@ -328,7 +328,7 @@ export default async function HomePage() {
               </ol>
             ) : <p className="lp-empty">Le classement des managers apparaît après la première journée réglée.</p>}
             <div className="lp-podium-note">
-              <span>Richesse = effectif + budget + compte bloqué</span>
+              <span>Valeur totale = 19 joueurs + budget</span>
               <Link href="/connexion?mode=inscription">Viser le classement →</Link>
             </div>
           </div>

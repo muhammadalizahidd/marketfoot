@@ -2,7 +2,6 @@ import { getRulesSettings, type bonusIds } from "./settings";
 
 type BonusId = (typeof bonusIds)[number];
 import { distributeEarnings } from "./earnings";
-import { moneyRatio } from "./money";
 
 /** One of the gamer's line-up players for the settled matchday, with the official facts of his match. */
 export type BonusPlayer = {
@@ -56,11 +55,11 @@ export function isBonusSuccessful(bonus: BonusId | string, lineup: BonusPlayer[]
   }
 }
 
-/** PRD §6.4 / §11.8: a successful bonus adds the Barèmes share (default 10 %) of the starters' total primes; never negative. */
+/** A successful bonus adds the Barèmes share (default 10 %) of the starters' total primes, rounded to the nearest 1 000 € (client, 16 Dec); never negative. */
 export function calculateBonusAmount(startersTotalPrimes: number): number {
   const pct = getRulesSettings().bonus.gainPct;
   if (startersTotalPrimes <= 0 || pct <= 0) return 0;
-  try { return moneyRatio(startersTotalPrimes, Math.round(pct * 100), 10_000); } catch { return Math.floor((startersTotalPrimes * pct) / 100); }
+  return Math.round((startersTotalPrimes * pct) / 100_000) * 1000;
 }
 
 export type BonusEffectRow = { gamerId: string; gamerEffect: number; budgetDelta: number; lockedAccountDelta: number; bonusAdjustment?: number; calculation: Record<string, unknown> };

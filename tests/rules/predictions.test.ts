@@ -6,12 +6,12 @@ test("match outcome follows 1/N/2", () => { assert.equal(getMatchOutcome(2, 1), 
 test("forgotten prediction stays in the denominator", () => { assert.equal(calculateGamerResultPct(9, 10), 90); assert.throws(() => calculateGamerResultPct(1, 0)); });
 test("average over the population", () => { assert.equal(calculateMatchdayAveragePct([50, 70, 90]), 70); });
 
-// Client, 29 Nov (Figma): one flat reward per correct prediction (150 000 € by default), split with its own budget share (70 %).
-test("each correct prediction pays the flat reward, split 70/30", () => {
+// Client, 29 Nov (Figma): one flat reward per correct prediction (150 000 € by default), paid to the budget in full since 16 Dec.
+test("each correct prediction pays the flat reward, all to the budget", () => {
   const r = calculatePredictionEarnings(60, 50, 6);
   assert.equal(r.earnings, 900_000);
-  assert.equal(r.budgetDelta, 630_000);
-  assert.equal(r.lockedAccountDelta, 270_000);
+  assert.equal(r.budgetDelta, 900_000);
+  assert.equal(r.lockedAccountDelta, 0);
   assert.equal(r.budgetDelta + r.lockedAccountDelta, r.earnings);
 });
 test("no correct prediction pays nothing and is never negative", () => {

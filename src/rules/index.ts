@@ -16,7 +16,7 @@ export { applyCaptainMultiplier, calculatePlayerMatchEffect, distributeEarnings,
 export { minuteBand, playingTimeWeights } from "./earnings";
 export type { EarningLine, PlayerMatchInput, TeamResultKey } from "./earnings";
 export { teamResultEffects, teamResultOf } from "./settlement";
-export { calculateSettlementEffect } from "./settlement";
+export { applyPrimeToValue, calculateSettlementEffect } from "./settlement";
 export type { OfficialMatchContext, PlayerSettlementResult, SettlementSnapshot } from "./settlement";
 export { calculateGamerResultPct, calculateMatchdayAveragePct, calculatePredictionEarnings, getMatchOutcome } from "./predictions";
 export type { PredictionChoice, PredictionEarnings } from "./predictions";

@@ -14,7 +14,7 @@ const caret = <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke
 const trash = <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z" /></svg>;
 
 const periods: [FriendPeriod, string][] = [["all", "Général"], ["first", "Phase aller"], ["second", "Phase retour"], ["day", "Journée"]];
-const columns: [string, string][] = [["rank", "Rang"], ["username", "Nom"], ["club", "Club préféré"], ["squadValue", "Valeur effectif"], ["budget", "Budget"], ["primes", "Primes"], ["latestPrimes", "Dernières primes"], ["honours", "Palmarès"]];
+const columns: [string, string][] = [["rank", "Rang"], ["username", "Nom"], ["club", "Club préféré"], ["totalWealth", "Valeur totale"], ["budget", "Budget"], ["primes", "Primes"], ["latestPrimes", "Dernières primes"], ["honours", "Palmarès"]];
 
 const searchIcon = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
 
@@ -54,7 +54,7 @@ export function FriendsView({ rows, period, sort, dir, basePath, day, season, se
       </div>
       <section className="gp-ftable" aria-label="Amis">
         <div className="gp-frow gp-fhead">
-          {columns.map(([key, label]) => key === "club" ? <span key={key}>{label}{caret}</span> : <Link key={key} href={href({ sort: key, dir: sort === key && dir === "asc" ? "desc" : "asc" })}>{key === "squadValue" ? <>Valeur<span className="gp-flong"> effectif</span></> : label}{caret}</Link>)}
+          {columns.map(([key, label]) => key === "club" ? <span key={key}>{label}{caret}</span> : <Link key={key} href={href({ sort: key, dir: sort === key && dir === "asc" ? "desc" : "asc" })}>{key === "totalWealth" ? <>Valeur<span className="gp-flong"> totale</span></> : label}{caret}</Link>)}
           <span aria-hidden="true" />
         </div>
         {rows.length ? rows.map((row) => (
@@ -65,7 +65,7 @@ export function FriendsView({ rows, period, sort, dir, basePath, day, season, se
               {row.username}
             </Link>
             <span className="cl">{row.club ? <>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={getJerseyImage(row.club.name)} alt="" width={16} height={16} /><em>{clubCode(row.club.name)}</em></> : "—"}</span>
-            <span>{M(row.squadValue)}</span><span>{money(row.budget)}</span><span>{M(row.primes)}</span><span>{money(row.latestPrimes)}</span><span>{row.honours}</span>
+            <span>{M(row.totalWealth)}</span><span>{money(row.budget)}</span><span>{M(row.primes)}</span><span>{money(row.latestPrimes)}</span><span>{row.honours}</span>
             <span className="del">{row.isMe ? null : <form action={removeFriend}><input type="hidden" name="friendId" value={row.gamerId} /><button type="submit" aria-label={`Retirer ${row.username} de mes amis`}>{trash}</button></form>}</span>
           </div>
         )) : <p className="gp-none">{search ? `Aucun ami ne correspond à « ${search} ».` : "Aucun ami pour le moment : ajoutez un manager avec son pseudo."}</p>}

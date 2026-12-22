@@ -2,14 +2,17 @@ import { ensureRulesSettings } from "@/services/rules-settings";
 import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { calculateGamerResultPct, calculateMatchdayAveragePct, calculatePredictionEarnings, calculateSettlementEffect, getMatchOutcome, type PlayerMatchInput, type SettlementSnapshot } from "@/rules";
+import { applyPrimeToValue, calculateGamerResultPct, calculateMatchdayAveragePct, calculatePredictionEarnings, calculateSettlementEffect, getMatchOutcome, type PlayerMatchInput, type SettlementSnapshot } from "@/rules";
+import { moneySum } from "@/rules/money";
 import { one } from "@/lib/supabase/relation";
 import { foldBonusIntoEffects, getRulesSettings, isBonusSuccessful, type BonusPlayer } from "@/rules";
 
 type ReviewEffect = { bonusAdjustment?: number; snapshotId: string; gamerId: string; playerId: string; normalEffect: number; captainAdjustment: number; gamerEffect: number; budgetDelta: number; lockedAccountDelta: number; calculation: Record<string, number | boolean | string | null>; playerName: string; squadName: string };
 type PredictionEffect = { gamerId: string; squadName: string; eligible: number; correct: number; resultPct: number; averagePct: number; x: number; rawG: number; earnings: number; budgetDelta: number; lockedAccountDelta: number };
 type BonusEffect = { playId: string; gamerId: string; squadName: string; bonusId: string; succeeded: boolean; amount: number };
-type Review = { bonuses: BonusEffect[]; settlementId: string; matchdayId: string; effects: ReviewEffect[]; predictions: PredictionEffect[]; playerValues: {playerId:string; normalEffect:number}[]; deferredPlayers: number; totals: { gross: number; budget: number; locked: number; bench: number } };
+/** One manager's matchday, laid out like the client's own check: earnings = budget change, total = 19 players + budget. */
+type ManagerSummary = { gamerId: string; squadName: string; starters: number; bonus: number; predictions: number; earnings: number; budgetBefore: number; budgetAfter: number; blockedAfter: number; squadBefore: number; squadAfter: number; totalBefore: number; totalAfter: number };
+type Review = { managers: ManagerSummary[]; bonuses: BonusEffect[]; settlementId: string; matchdayId: string; effects: ReviewEffect[]; predictions: PredictionEffect[]; playerValues: {playerId:string; normalEffect:number}[]; deferredPlayers: number; totals: { gross: number; budget: number; locked: number; bench: number } };
 
 function teamResult(homeScore: number, awayScore: number, isHome: boolean) {
   if (homeScore === awayScore) return isHome ? "home_draw" as const : "away_draw" as const;
@@ -127,7 +130,31 @@ export async function buildSettlementReview(settlementId: string): Promise<Revie
     const bench = effect.calculation.bench === true;
     return { gross: total.gross + (bench ? 0 : effect.gamerEffect), budget: total.budget + effect.budgetDelta, locked: total.locked + effect.lockedAccountDelta, bench: total.bench + (bench ? effect.gamerEffect : 0) };
   }, { gross: 0, budget: 0, locked: 0, bench: 0 });
-  return { bonuses, settlementId, matchdayId: settlement.matchday_id, effects, predictions: predictionEffects, playerValues:[...playerValues.values()], deferredPlayers, totals };
+  const managers = await summariseManagers(admin, gamers, snapshots, effects, predictionEffects, bonuses, playerValues);
+  return { managers, bonuses, settlementId, matchdayId: settlement.matchday_id, effects, predictions: predictionEffects, playerValues:[...playerValues.values()], deferredPlayers, totals };
+}
+
+async function summariseManagers(admin: ReturnType<typeof createSupabaseAdminClient>, gamers: { gamerId: string; squadName: string }[], snapshots: { gamer_id: string; player_id: string }[], effects: ReviewEffect[], predictions: PredictionEffect[], bonuses: BonusEffect[], primes: Map<string, { normalEffect: number }>): Promise<ManagerSummary[]> {
+  const [{ data: finances }, { data: players }] = await Promise.all([
+    admin.from("gamer_finances").select("gamer_id,budget,blocked_account").in("gamer_id", gamers.map((gamer) => gamer.gamerId)),
+    admin.from("players").select("id,marketfoot_value").in("id", [...new Set(snapshots.map((row) => row.player_id))]),
+  ]);
+  const values = new Map((players ?? []).map((player) => [player.id as string, Number(player.marketfoot_value)]));
+  const add = <T,>(list: T[], pick: (item: T) => number) => moneySum(0, ...list.map(pick));
+  return gamers.map(({ gamerId, squadName }) => {
+    const finance = finances?.find((row) => row.gamer_id === gamerId);
+    const paid = effects.filter((effect) => effect.gamerId === gamerId && effect.calculation.bench !== true);
+    const predicted = predictions.filter((item) => item.gamerId === gamerId);
+    const squad = snapshots.filter((row) => row.gamer_id === gamerId).map((row) => row.player_id);
+    const bonus = add(bonuses.filter((item) => item.gamerId === gamerId), (item) => item.amount);
+    const gross = add(paid, (effect) => effect.gamerEffect), predictionGain = add(predicted, (item) => item.earnings);
+    const budgetBefore = Number(finance?.budget ?? 0), blockedBefore = Number(finance?.blocked_account ?? 0);
+    const budgetAfter = moneySum(budgetBefore, add(paid, (effect) => effect.budgetDelta), add(predicted, (item) => item.budgetDelta));
+    const blockedAfter = moneySum(blockedBefore, add(paid, (effect) => effect.lockedAccountDelta), add(predicted, (item) => item.lockedAccountDelta));
+    const squadBefore = add(squad, (id) => values.get(id) ?? 0);
+    const squadAfter = add(squad, (id) => applyPrimeToValue(values.get(id) ?? 0, primes.get(id)?.normalEffect ?? 0));
+    return { gamerId, squadName, starters: moneySum(gross, -bonus), bonus, predictions: predictionGain, earnings: moneySum(gross, predictionGain), budgetBefore, budgetAfter, blockedAfter, squadBefore, squadAfter, totalBefore: moneySum(budgetBefore, blockedBefore, squadBefore), totalAfter: moneySum(budgetAfter, blockedAfter, squadAfter) };
+  }).sort((a, b) => b.totalAfter - a.totalAfter);
 }
 
 export async function executeSettlement(actorId: string, settlementId: string) {

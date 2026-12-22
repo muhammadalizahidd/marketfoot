@@ -37,7 +37,7 @@ export default async function PredictionsPage({ searchParams }: { searchParams: 
   const matchdayHref = (dayId?: string) => dayId ? `/pronostics?season=${encodeURIComponent(data.season?.id ?? "")}&day=${encodeURIComponent(dayId)}` : undefined;
   // How many squads hold / start each of my players (the "Effectifs" display mode; hidden before the end of the first Mercato).
   const playerIds = (squad.squad_members ?? []).map((member) => member.player_id);
-  const [counts, { lastMercatoAt, valueHistory }] = await Promise.all([getSquadCounts(playerIds), getMarketHistory(playerIds)]);
+  const [counts, { lastMercatoAt, valueHistory }] = await Promise.all([getSquadCounts(playerIds), getMarketHistory(playerIds, squad.id)]);
   const members = (squad.squad_members ?? []).map((member) => ({
     acquiredValue: Number(member.acquired_value),
     valueHistory: valueHistory.get(member.player_id),

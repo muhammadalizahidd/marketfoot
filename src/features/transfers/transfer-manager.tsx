@@ -296,7 +296,7 @@ export function TransferManager({
           value: member.value,
           changePct: acquired > 0 ? ((member.value - acquired) / acquired) * 100 : 0,
           acquiredValue: acquired,
-          speculation: member.value - market.valueSince(member),
+          speculation: market.marketChange(member),
           owners: member.owners,
           starters: member.starters,
           isCaptain: member.isCaptain,

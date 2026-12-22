@@ -77,7 +77,7 @@ export async function getHonours(gamerId: string): Promise<Honours> {
 
 export type FriendRow = {
   gamerId: string; username: string; avatarUrl: string | null; isMe: boolean; rank: number; delta: number | null;
-  club: { name: string; code: string } | null; squadValue: number; budget: number; primes: number; latestPrimes: number; honours: number;
+  club: { name: string; code: string } | null; /** 19 players + budget, the figure the ranking uses. */ totalWealth: number; budget: number; primes: number; latestPrimes: number; honours: number;
 };
 export type FriendPeriod = "all" | "first" | "second" | "day";
 
@@ -117,9 +117,9 @@ export async function getFriends(ownerId: string, seasonId: string | undefined, 
     const profile = byId.get(gamerId); if (!profile || !now) return null;
     const club = one(profile.clubs as Rel<{ name: string }>);
     return { gamerId, username: profile.username as string, avatarUrl: (profile.avatar_url as string | null) ?? null, isMe: gamerId === ownerId, rank: Number(now.rank), delta: before ? Number(before.rank) - Number(now.rank) : null,
-      club: club ? { name: club.name, code: "" } : null, squadValue: Number(now.squad_value), budget: Number(now.budget), primes: Number(now.earnings), latestPrimes: Number(now.latest_earnings), honours: points.get(gamerId) ?? 0 } as FriendRow;
+      club: club ? { name: club.name, code: "" } : null, totalWealth: Number(now.total_wealth), budget: Number(now.budget), primes: Number(now.earnings), latestPrimes: Number(now.latest_earnings), honours: points.get(gamerId) ?? 0 } as FriendRow;
   }))).filter((row): row is FriendRow => row !== null);
-  const key = (["rank", "username", "squadValue", "budget", "primes", "latestPrimes", "honours"] as const).find((item) => item === sort) ?? "rank";
+  const key = (["rank", "username", "totalWealth", "budget", "primes", "latestPrimes", "honours"] as const).find((item) => item === sort) ?? "rank";
   const sign = dir === "desc" ? -1 : 1;
   rows.sort((a, b) => sign * (typeof a[key] === "string" ? String(a[key]).localeCompare(String(b[key]), "fr") : Number(a[key]) - Number(b[key])));
   return { rows, count: friendIds.length, seasonId: season, days: dayNumbers };

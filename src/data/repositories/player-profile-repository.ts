@@ -1,6 +1,7 @@
 import { ensureRulesSettings } from "@/services/rules-settings";
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { marketReasons } from "@/data/repositories/market-history-repository";
 import { getSquadCounts } from "@/data/repositories/squad-counts-repository";
 import { one } from "@/lib/supabase/relation";
 import { clubCode } from "@/lib/club-codes";
@@ -187,7 +188,7 @@ export async function getPlayerProfile(playerId: string, userId?: string): Promi
     for (let i = 1; i < points.length; i++) if (time <= points[i].time) return i - 1 + (time - points[i - 1].time) / Math.max(1, points[i].time - points[i - 1].time);
     return points.length - 1;
   };
-  const marketReasons = new Set(["mercado_demand", "mercado_reversal", "direct_sale", "direct_purchase", "direct_sale_reversal", "direct_purchase_reversal"]);
+  const marketMoves = new Set(marketReasons);
 
   return {
     id: player.id, firstName: player.first_name ?? "", lastName: player.last_name, position: player.position, club: { id: clubId, name: club?.name ?? "", short: clubCode(club?.name), code: clubCode(club?.name) },
@@ -196,7 +197,7 @@ export async function getPlayerProfile(playerId: string, userId?: string): Promi
     active: player.is_active !== false,
     primes: rows.reduce((sum, row) => sum + row.total, 0),
     primesSincePurchase: owner ? rows.filter((row) => row.kickoff >= owner.acquired_at).reduce((sum, row) => sum + row.total, 0) : 0,
-    marketTotal: marketRows.filter((row) => marketReasons.has(String(row.reason))).reduce((sum, row) => sum + Number(row.next_value) - Number(row.previous_value), 0),
+    marketTotal: marketRows.filter((row) => marketMoves.has(String(row.reason))).reduce((sum, row) => sum + Number(row.next_value) - Number(row.previous_value), 0),
     mercatoSincePurchase: owner ? mercato.filter((item) => item.at >= owner.acquired_at).reduce((sum, item) => sum + item.delta, 0) : 0,
     mercatoTotal: mercato.reduce((sum, item) => sum + item.delta, 0), mercatoLast: mercato.length ? mercato[mercato.length - 1].delta : 0,
     perf: {
@@ -241,11 +242,13 @@ export async function getPlayerActivity(playerId: string) {
   const db = createSupabaseAdminClient();
   const { data: player } = await db.from("players").select("id,first_name,last_name,club_id,clubs(name,short_name)").eq("id", playerId).maybeSingle();
   if (!player) return null;
-  const { data: history } = await db.from("player_value_history").select("id,value_kind,reason,previous_value,next_value,created_at,matchdays(number)").eq("player_id", playerId).order("created_at", { ascending: false }).limit(500);
+  const { data: history } = await db.from("player_value_history").select("id,value_kind,reason,previous_value,next_value,created_at,settlement_id,matchdays(number)").eq("player_id", playerId).order("created_at", { ascending: false }).limit(500);
+  // A settlement writes its prime on both values: show the MarketFoot one. Settlements older than that rule only have the real value.
+  const onMarketValue = new Set((history ?? []).filter((row) => row.value_kind === "marketfoot_value" && row.settlement_id).map((row) => row.settlement_id));
   const events: ActivityEvent[] = [];
   for (const row of history ?? []) {
     const kind = row.reason === "direct_purchase" ? "achat" : row.reason === "direct_sale" ? "vente" : row.reason === "mercado_demand" ? "mercato" : row.reason === "matchday_settlement" || row.reason === "settlement_reversal" ? "primes" : null;
-    if (!kind || (kind === "primes") !== (row.value_kind === "real_value")) continue;
+    if (!kind || (row.value_kind === "real_value") !== (kind === "primes" && !onMarketValue.has(row.settlement_id))) continue;
     const day = one(row.matchdays as { number: number } | { number: number }[] | null)?.number;
     const label = kind === "achat" ? "Achat" : kind === "vente" ? "Vente" : kind === "mercato" ? "Mercato" : row.reason === "settlement_reversal" ? `Annulation primes${day ? ` J${day}` : ""}` : `Primes${day ? ` J${day}` : ""}`;
     events.push({ id: row.id, at: row.created_at, kind, label, impact: Number(row.next_value) - Number(row.previous_value), value: Number(row.next_value) });

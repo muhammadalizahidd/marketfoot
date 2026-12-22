@@ -19,7 +19,8 @@ const lineup: LineupPlayer[] = [
   p("Wesley Said", "FW", "RC Lens", false, 110_000), p("Gaetan Laborde", "FW", "OGC Nice", false, -20_000),
 ];
 const rows: HistoryRow[] = [3, 2, 1].map((day) => ({
-  day, rank: 24, rankDelta: day === 3 ? 2 : null, dayRank: 13, starters: 1_760_000, predictions: 0, total: 1_760_000, trophies: [], transfers: [], startersDetail: [], benchDetail: [],
+  day, rank: 24, rankDelta: day === 3 ? 2 : null, dayRank: 13, starters: 1_760_000, predictions: 0, total: 1_760_000, trophies: [], transfers: [],
+  startersDetail: lineup.filter((l) => l.isStarter).map((l) => ({ position: l.position, name: l.name, amount: l.primes })), benchDetail: lineup.filter((l) => !l.isStarter).map((l) => ({ position: l.position, name: l.name, amount: l.primes })),
   bonus: day === 3 ? { id: "cholismo", title: "The Cholismo", image: "cholismo", text: "Au moins 2 joueurs de la compo gagnent 1-0", succeeded: true, amount: 176_000 } : null,
   lineup,
 }));
