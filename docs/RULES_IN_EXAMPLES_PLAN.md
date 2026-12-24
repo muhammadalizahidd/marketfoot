@@ -81,11 +81,11 @@ Kept as they are: minimum value €500k, "Non joué" −€200k, tax bands after
 
 ## 7. Status (24 Dec 2026)
 
-G1 to G6 are built and tested locally: 83 rule tests, 50 database tests, type-check, lint and production build pass. Not committed,
-not deployed, migration 047 not applied. The admin Mercato table was not opened in a browser.
+**Live since 24 Dec 2026, 13:50 UTC.** Migration 047 is applied (68 of 76 squad members marked initial; no budget or value moved) and the
+site is updated on the VPS and on Netlify. The signed-in pages were not opened after the deploy.
+Section 5 (J1 and J2 data) still waits for the client.
 
-Migration 047 will mark 68 of the 76 live squad members as initial (all but the 8 bought since the squads were created).
-
-**Found on the way, not fixed:** 32 active players have a value with cents (Balogun €16,240,856.45, Camara, Abline...). Their tax is
-usually not a whole number of cents, so the calculation stops and they cannot be bought. It needs a rounding rule: tax to the nearest
-cent, or those values to the nearest euro.
+**Values with cents (25 Dec 2026).** 32 active players have a value with cents. 27 could not be bought in a direct transfer and 31 could
+not be bought in the Mercato, because their tax was not an exact number of cents. The tax is now rounded to the nearest cent on the
+site and in the database (migration 202612250048), and one such order can no longer stop a whole Mercato.
+Built and tested locally; not live yet.

@@ -1,7 +1,7 @@
 import { marketfootRulesConfig } from "./config";
 import { getRulesSettings } from "./settings";
 import type { RuleResult } from "./types";
-import { moneyRatio, moneySum } from "./money";
+import { moneyPercent, moneySum } from "./money";
 
 export type TransferMode = "direct" | "mercado";
 
@@ -24,7 +24,7 @@ export function taxPercent(rate: number): number {
 /** Source §9.2: budget + value sold must cover the purchase value plus tax. */
 export function validateDirectTransfer(input: { budget: number; soldValue: number; boughtValue: number; matchday: number; transfersAlreadyMade: number }): RuleResult<{ tax: number; resultingBudget: number }> {
   if (input.transfersAlreadyMade >= marketfootRulesConfig.transfers.quotaPerMatchday) return { ok: false, code: "TRANSFER_QUOTA", message: "Le quota de 4 transferts entre deux journées est atteint." };
-  const tax = moneyRatio(input.boughtValue,taxPercent(getTransferTaxRate(input.matchday,"direct")),100);
+  const tax = moneyPercent(input.boughtValue, taxPercent(getTransferTaxRate(input.matchday, "direct")));
   const resultingBudget = moneySum(input.budget,input.soldValue,-input.boughtValue,-tax);
   if (!isBudgetAccepted(input.budget, resultingBudget)) return { ok: false, code: "INSUFFICIENT_BUDGET", message: "Le transfert doit couvrir ses frais ou réduire votre budget négatif." };
   return { ok: true, value: { tax, resultingBudget } };
@@ -32,7 +32,7 @@ export function validateDirectTransfer(input: { budget: number; soldValue: numbe
 
 /** Source §12.1 / §12.2. The client's examples of 16 Dec have no commission: 0 by default, still editable in Barèmes. */
 export function calculateMercadoOrderCost(input: { soldValue: number; boughtValue: number; matchday: number }): { tax: number; fixedCommission: number; netBudgetChange: number } {
-  const tax = moneyRatio(input.boughtValue,taxPercent(getTransferTaxRate(input.matchday,"mercado")),100);
+  const tax = moneyPercent(input.boughtValue, taxPercent(getTransferTaxRate(input.matchday, "mercado")));
   const fixedCommission = getRulesSettings().transfers.fixedMercadoCommission;
   return { tax, fixedCommission, netBudgetChange: moneySum(input.soldValue,-input.boughtValue,-tax,-fixedCommission) };
 }
@@ -84,13 +84,18 @@ export function calculateMercadoPrice(beforeValue: number, afterValue: number): 
  * The panel's "Dans mon budget" filter and its submit button both use it, so a listed player can really be bought.
  */
 export function checkTransferBudget(input: { mode: TransferMode; budget: number; pendingOrdersNet?: number; soldValue: number; boughtValue: number; taxRate: number; commission?: number }): { tax: number; resultingBudget: number; ok: boolean } {
-  const tax = moneyRatio(input.boughtValue, taxPercent(input.taxRate), 100);
+  const tax = moneyPercent(input.boughtValue, taxPercent(input.taxRate));
   if (input.mode === "mercado") {
     const resultingBudget = moneySum(input.budget, input.pendingOrdersNet ?? 0, input.soldValue, -input.boughtValue, -tax, -(input.commission ?? 0));
     return { tax, resultingBudget, ok: isBudgetAccepted(input.budget, resultingBudget) };
   }
   const resultingBudget = moneySum(input.budget, input.soldValue, -input.boughtValue, -tax);
   return { tax, resultingBudget, ok: isBudgetAccepted(input.budget, resultingBudget) };
+}
+
+/** The tax of an executed order: the whole-percent rate it was placed at, on the final price, to the nearest cent. Mirrors commit_mercado_run. */
+export function calculateMercadoExecutionTax(order: { submittedTax: number; submittedBoughtValue: number }, boughtPrice: number): number {
+  return moneyPercent(boughtPrice, taxPercent(order.submittedTax / order.submittedBoughtValue));
 }
 
 /** What a placed order does to the budget at submission values: the same sum `submit_mercado_order` checks. */
