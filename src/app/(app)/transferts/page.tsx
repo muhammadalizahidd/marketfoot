@@ -85,13 +85,10 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
     : { data: [] };
   const executedIds = (ordersRaw ?? []).filter((o) => o.status !== "pending").map((o) => o.id);
   const { data: executions } = executedIds.length
-    ? await db.from("mercado_order_executions").select("order_id,outcome,budget_delta").in("order_id", executedIds)
-    : { data: [] as { order_id: string; outcome: string; budget_delta: number | string }[] };
+    ? await db.from("mercado_order_executions").select("order_id,outcome,budget_delta,sold_price,bought_price,tax").in("order_id", executedIds)
+    : { data: [] as { order_id: string; outcome: string; budget_delta: number | string; sold_price: number | string | null; bought_price: number | string | null; tax: number | string | null }[] };
   const executionOf = new Map((executions ?? []).map((e) => [e.order_id, e]));
   const { settings } = await ensureRulesSettings();
-  // Value move per Mercato purchase / sale (Game Rules v2 §5.2): the free-transfer impact × the Mercato share.
-  const impactPerOrder = (settings.transfers.impactBuy * settings.transfers.mercadoSharePct) / 100;
-
   const ownedIds = new Set(squad.squad_members?.map((m) => m.player_id) ?? []);
 
   // How many squads hold / start each of my players (the "Effectifs" display mode; hidden before the end of the first Mercato).
@@ -126,8 +123,9 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
 
   const orders: MercadoOrderView[] = (ordersRaw ?? []).map((o) => {
     const sold = one(o.sold); const bought = one(o.bought);
-    const amounts = { soldValue: Number(o.submitted_sold_value), boughtValue: Number(o.submitted_bought_value), tax: Number(o.submitted_tax), commission: Number(o.fixed_commission) };
     const execution = executionOf.get(o.id);
+    // Once executed, the card shows the prices really paid instead of the values at submission.
+    const amounts = { soldValue: Number(execution?.sold_price ?? o.submitted_sold_value), boughtValue: Number(execution?.bought_price ?? o.submitted_bought_value), tax: Number(execution?.tax ?? o.submitted_tax), commission: Number(o.fixed_commission) };
     return {
       id: o.id,
       status: o.status,
@@ -162,7 +160,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
         windowClosed={matchday?.status === "mercado" && (matchday.mercato_stage !== "open" || (!!matchday.mercato_closes_at && new Date(matchday.mercato_closes_at) <= new Date()))}
         windowClosesAt={matchday?.status === "mercado" ? matchday.mercato_closes_at : null}
         mercatoStage={matchday?.status === "mercado" ? matchday.mercato_stage : null}
-        impactPerOrder={impactPerOrder}
+        impacts={{ buy: settings.transfers.impactBuy, sale: settings.transfers.impactSale, pricePct: settings.transfers.mercadoSharePct }}
         commission={settings.transfers.fixedMercadoCommission}
         initialView={requestedView === "carnet" || requestedView === "ordre" ? requestedView : null}
         nextWindowOpensAt={nextWindow?.mercato_opens_at && new Date(nextWindow.mercato_opens_at) > new Date() ? nextWindow.mercato_opens_at : null}

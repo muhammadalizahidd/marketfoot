@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-/** One MarketFoot value change caused by managers buying or selling (never by match primes). `owned` = since the gamer bought him. */
-export type ValueChange = { at: string; delta: number; owned: boolean };
+/** One MarketFoot value change caused by managers buying or selling (never by match primes). `ownedDelta` = the part gained or lost by this gamer since he bought him. */
+export type ValueChange = { at: string; delta: number; ownedDelta: number };
 export type MarketPeriod = "mercato" | "date";
 
 const STORAGE_KEY = "mf.marketPeriod";
@@ -29,8 +29,8 @@ export function useMarketPeriod(lastMercatoAt: string | null) {
   // the market. No period (no Mercato yet, no date picked) falls back to the changes since the purchase.
   const marketChange = (member: { valueHistory?: ValueChange[] }) => {
     const since = period === "date" ? (date ? new Date(`${date}T00:00:00`).getTime() : null) : (lastMercatoAt ? Date.parse(lastMercatoAt) : null);
-    const counted = (member.valueHistory ?? []).filter((h) => (since === null || Number.isNaN(since) ? h.owned : Date.parse(h.at) > since));
-    return counted.reduce((sum, h) => sum + h.delta, 0);
+    const sinceBought = since === null || Number.isNaN(since);
+    return (member.valueHistory ?? []).reduce((sum, h) => sum + (sinceBought ? h.ownedDelta : Date.parse(h.at) > since ? h.delta : 0), 0);
   };
   return { period, setPeriod, date, setDate, marketChange };
 }

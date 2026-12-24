@@ -11,7 +11,7 @@ test("4 orders fill the quota; deleting one lets the gamer place another", async
     await db.query("update matchdays set status='mercado' where id=$1", [w.day]);
     const sold = (pos: string, i = 0) => w.squad.filter((p) => p.position === pos)[i].id;
     const bought = (pos: string, i = 0) => w.spare.filter((p) => p.position === pos)[i].id;
-    const place = (s: string, b: string) => db.query<{ id: string }>("select submit_mercado_order($1,$2,$3,$4,1000000,1000000,80000,100000) id", [GAMER, w.day, s, b]);
+    const place = (s: string, b: string) => db.query<{ id: string }>("select submit_mercado_order($1,$2,$3,$4,1000000,1000000,80000,0) id", [GAMER, w.day, s, b]);
 
     const ids: string[] = [];
     for (const pos of ["GK", "DF", "MF", "FW"]) ids.push((await place(sold(pos), bought(pos))).rows[0].id);

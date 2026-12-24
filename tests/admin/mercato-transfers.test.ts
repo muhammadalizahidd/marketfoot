@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { PGlite } from "@electric-sql/pglite";
-import { ADMIN, GAMER, bootDb, seedWorld } from "../helpers/db";
+import { ADMIN, GAMER, bootDb, executeMercato, seedWorld } from "../helpers/db";
 
 type World = Awaited<ReturnType<typeof seedWorld>>;
 const fails = (db: PGlite, sql: string, params: unknown[], code: RegExp) => assert.rejects(() => db.query(sql, params as never), code);
@@ -10,7 +10,7 @@ const owns = async (w: World, id: string) => (await w.q("select 1 from squad_mem
 const valueOf = async (w: World, id: string) => Number((await w.q<{ v: string }>("select marketfoot_value v from players where id=$1", [id]))[0].v);
 const pair = (w: World, position: string, i = 0) => ({ sold: w.squad.filter((p) => p.position === position)[i].id, bought: w.spare.filter((p) => p.position === position)[i].id });
 const transition = (db: PGlite, day: string, to: string) => db.query("select public.admin_transition_matchday($1,$2,$3::public.matchday_status)", [ADMIN, day, to]);
-const order = (db: PGlite, day: string, sold: string, bought: string) => db.query<{ id: string }>("select submit_mercado_order($1,$2,$3,$4,1000000,1000000,80000,100000) id", [GAMER, day, sold, bought]);
+const order = (db: PGlite, day: string, sold: string, bought: string) => db.query<{ id: string }>("select submit_mercado_order($1,$2,$3,$4,1000000,1000000,80000,0) id", [GAMER, day, sold, bought]);
 const asGamer = (db: PGlite) => db.query("select set_config('request.jwt.claim.sub',$1,false)", [GAMER]);
 
 /**
@@ -30,6 +30,7 @@ async function mercatoWorld() {
 
 test("a free transfer can be cancelled by an admin and restores squad, budget and values", async () => {
   const db = await bootDb(); const w = await seedWorld(db);
+  await db.query("update squad_members set is_initial=false");
   const { sold, bought } = pair(w, "GK");
   const start = await budgetOf(w);
   const tax = 100000;
@@ -96,7 +97,7 @@ test("Mercato before J_N+1: orders work after J_N was played, line-up stays edit
 
   // Closing the window: no new order, no cancellation, the site itself is not frozen.
   await db.query("update matchdays set mercato_stage='frozen' where id=$1", [day2]);
-  await fails(db, "select submit_mercado_order($1,$2,$3,$4,1000000,1000000,80000,100000)", [GAMER, day2, pair(w, "FW").sold, pair(w, "FW").bought], /MERCADO_NOT_OPEN/);
+  await fails(db, "select submit_mercado_order($1,$2,$3,$4,1000000,1000000,80000,0)", [GAMER, day2, pair(w, "FW").sold, pair(w, "FW").bought], /MERCADO_NOT_OPEN/);
   await asGamer(db);
   await fails(db, "select cancel_mercado_order($1)", [o3], /ORDER_NOT_CANCELLABLE/);
   const [site] = await w.q<{ frozen: boolean }>("select frozen from site_state");
@@ -104,7 +105,8 @@ test("Mercato before J_N+1: orders work after J_N was played, line-up stays edit
   await db.query("select update_squad_lineup($1,$2::uuid[],$3,$4)", [GAMER, starters, starters[9], day2]);
 
   await fails(db, "select public.admin_transition_matchday($1,$2,'open')", [ADMIN, day2], /MERCADO_ORDERS_MUST_BE_EXECUTED/);
-  await db.query("select public.commit_mercado_run($1,$2,$3::jsonb,'[]'::jsonb)", [ADMIN, day2, JSON.stringify([o1, o2, o3].map((orderId) => ({ orderId })))]);
+  assert.ok(o1 && o2);
+  await executeMercato(db, day2);
   await transition(db, day2, "open");
   const [thawed] = await w.q<{ mercato_stage: string }>("select mercato_stage from matchdays where id=$1", [day2]);
   assert.equal(thawed.mercato_stage, "thawed");
@@ -126,21 +128,25 @@ test("the closing time is exact: no order or cancellation after mercato_closes_a
   const { db, w, day2 } = await mercatoWorld();
   const o = (await order(db, day2, pair(w, "GK").sold, pair(w, "GK").bought)).rows[0].id;
   await db.query("update matchdays set mercato_closes_at=now()-interval '1 second' where id=$1", [day2]);
-  await fails(db, "select submit_mercado_order($1,$2,$3,$4,1000000,1000000,80000,100000)", [GAMER, day2, pair(w, "DF").sold, pair(w, "DF").bought], /MERCADO_CLOSED/);
+  await fails(db, "select submit_mercado_order($1,$2,$3,$4,1000000,1000000,80000,0)", [GAMER, day2, pair(w, "DF").sold, pair(w, "DF").bought], /MERCADO_CLOSED/);
   await asGamer(db);
   await fails(db, "select cancel_mercado_order($1)", [o], /ORDER_NOT_CANCELLABLE/);
 });
 
-test("Mercato execution uses closing prices and can be rolled back exactly", async () => {
+test("Mercato execution pays half of the change and can be rolled back exactly", async () => {
   const { db, w, day2 } = await mercatoWorld();
+  await db.query("update squad_members set is_initial=false");
   const { sold, bought } = pair(w, "GK");
   const o = (await order(db, day2, sold, bought)).rows[0].id;
   await db.query("update matchdays set mercato_stage='frozen' where id=$1", [day2]);
   const before = await budgetOf(w);
-  await db.query("select public.commit_mercado_run($1,$2,$3::jsonb,$4::jsonb)", [ADMIN, day2, JSON.stringify([{ orderId: o }]), JSON.stringify([{ playerId: bought, beforeValue: 1000000, delta: 10000 }, { playerId: sold, beforeValue: 1000000, delta: -10000 }])]);
+  // A site still running the old rule (half of the change on the value) is refused instead of executing wrongly.
+  await fails(db, "select public.commit_mercado_run($1,$2,$3::jsonb,$4::jsonb)", [ADMIN, day2, JSON.stringify([{ orderId: o }]), JSON.stringify([{ playerId: bought, beforeValue: 1000000, delta: 10000 }, { playerId: sold, beforeValue: 1000000, delta: -10000 }])], /STALE_REVIEW/);
+  await executeMercato(db, day2);
   assert.equal(await owns(w, bought), true); assert.equal(await owns(w, sold), false);
-  // Closing prices: sold 990 000, bought 1 010 000, tax 8 % of the closing price (80 800), commission 100 000.
-  assert.equal(await budgetOf(w), before + 990000 - 1010000 - 80800 - 100000);
+  assert.equal(await valueOf(w, bought), 1020000); assert.equal(await valueOf(w, sold), 980000);
+  // Prices: sold 990 000, bought 1 010 000, tax 8 % of the price (80 800).
+  assert.equal(await budgetOf(w), before + 990000 - 1010000 - 80800);
 
   await fails(db, "select public.admin_rollback_mercado_run($1,$2)", [GAMER, day2], /ADMIN_REQUIRED/);
   const [count] = await w.q<{ n: number }>("select public.admin_rollback_mercado_run($1,$2) n", [ADMIN, day2]);
@@ -151,6 +157,6 @@ test("Mercato execution uses closing prices and can be rolled back exactly", asy
   const [status] = await w.q<{ status: string }>("select status from mercado_orders where id=$1", [o]);
   assert.equal(status.status, "pending", "the order is back in the book");
   await fails(db, "select public.admin_rollback_mercado_run($1,$2)", [ADMIN, day2], /NO_COMPLETED_RUN/);
-  await db.query("select public.commit_mercado_run($1,$2,$3::jsonb,'[]'::jsonb)", [ADMIN, day2, JSON.stringify([{ orderId: o }])]);
+  await executeMercato(db, day2);
   await transition(db, day2, "open");
 });

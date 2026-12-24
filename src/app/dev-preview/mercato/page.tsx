@@ -5,7 +5,7 @@ import { TransferManager, type CataloguePlayer, type MercadoOrderView } from "@/
 import { members, sidebarFixture } from "../_fixtures";
 
 const order = (id: string, position: string, sold: [string, string, number], bought: [string, string, number], status = "pending"): MercadoOrderView => {
-  const tax = Math.round(bought[2] * 0.08); const commission = 100_000;
+  const tax = Math.round(bought[2] * 0.08); const commission = 0;
   return { id, status, position, sold: sold[0], soldClub: sold[1], soldValue: sold[2], bought: bought[0], boughtClub: bought[1], boughtValue: bought[2], tax, commission, estimatedCost: sold[2] - bought[2] - tax - commission };
 };
 
@@ -40,7 +40,6 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
           windowClosed={stage !== "open"}
           windowClosesAt="2026-12-15T19:00:00Z"
           mercatoStage={stage}
-          impactPerOrder={10_000}
           initialView={vue === "ordre" ? "ordre" : vue === "carnet" ? "carnet" : null}
         />
       </main>

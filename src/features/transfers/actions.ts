@@ -8,6 +8,8 @@ import { z } from "zod";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { validateReplacementClubLimit } from "@/rules";
+import { estimateOrderCost } from "@/rules/transfers";
+import { moneySum } from "@/rules/money";
 import { completeDirectTransfer } from "@/services/transfers/direct-transfer-service";
 import { submitMercadoOrder } from "@/services/transfers/mercado-order-service";
 
@@ -20,6 +22,8 @@ export async function cancelMercadoTransfer(_: TransferActionState, formData: Fo
   if (!id.success) return { error: "Ordre invalide." };
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.rpc("cancel_mercado_order", { p_order: id.data });
+  if (error?.message.includes("ORDER_FUNDS_OTHERS")) return { error: "Cet ordre finance un autre ordre de ton carnet : supprime d’abord l’ordre qu’il paie." };
+  if (error?.message.includes("ORDER_KEEPS_CLUB_LIMIT")) return { error: "Sans cet ordre, tu aurais plus de 4 joueurs du même club : supprime d’abord l’achat concerné." };
   if (error) return { error: "Cet ordre ne peut plus être annulé (mercato fermé). Actualisez la page pour vérifier son état." };
   revalidatePath("/transferts"); revalidatePath("/mon-equipe");
   return { success: "Ordre supprimé : 1 transfert libéré." };
@@ -56,9 +60,21 @@ async function loadTransferContext(formData: FormData) {
   const bought = players.find((player) => player.id === parsed.data.boughtPlayerId);
   if (!sold || !bought) return { error: "Un joueur sélectionné n’est plus disponible." } as const;
   if (sold.position !== bought.position) return { error: "Un transfert doit remplacer un joueur par un joueur du même poste." } as const;
-  const clubCheck = validateReplacementClubLimit([...squad.squad_members.filter((member) => member.player_id !== sold.id).map((member) => ({ clubId: one(member.players)?.club_id ?? "" })), { clubId: bought.club_id }], bought.club_id);
+  // In the Mercato every check counts the whole order book: another order can free a club place or pay for this one.
+  const { data: orders, error: ordersError } = matchday.status === "mercado"
+    ? await supabase.from("mercado_orders").select("sold_player_id, bought_player_id, submitted_sold_value, submitted_bought_value, submitted_tax, fixed_commission, bought:players!mercado_orders_bought_player_id_fkey(club_id)").eq("squad_id", squad.id).eq("matchday_id", matchday.id).eq("status", "pending")
+    : { data: [], error: null };
+  if (ordersError || !orders) return { error: "Le transfert ne peut pas être préparé avec les données actuelles." } as const;
+  if (orders.some((order) => order.sold_player_id === sold.id || order.bought_player_id === bought.id)) return { error: "Un de ces joueurs est déjà dans ton carnet de transferts." } as const;
+  const leaving = new Set([sold.id, ...orders.map((order) => order.sold_player_id)]);
+  const clubCheck = validateReplacementClubLimit([
+    ...squad.squad_members.filter((member) => !leaving.has(member.player_id)).map((member) => ({ clubId: one(member.players)?.club_id ?? "" })),
+    ...orders.map((order) => ({ clubId: one(order.bought)?.club_id ?? "" })),
+    { clubId: bought.club_id },
+  ], bought.club_id);
   if (!clubCheck.ok) return { error: clubCheck.message } as const;
-  return { user, squad, finance, matchday, sold, bought } as const;
+  const pendingOrdersNet = moneySum(...orders.map((order) => estimateOrderCost({ soldValue: Number(order.submitted_sold_value), boughtValue: Number(order.submitted_bought_value), tax: Number(order.submitted_tax), commission: Number(order.fixed_commission) })));
+  return { user, squad, finance, matchday, sold, bought, pendingOrdersNet } as const;
 }
 
 export async function submitDirectTransfer(_: TransferActionState, formData: FormData): Promise<TransferActionState> {
@@ -82,7 +98,7 @@ export async function submitMercadoTransfer(_: TransferActionState, formData: Fo
   if (!windowOpen(context.matchday)) return { error: "Le mercato est fermé : les ordres sont en cours d’exécution." };
   const supabase = await createSupabaseServerClient();
   const count = await usedQuota(supabase, context.squad.id, context.matchday.id);
-  const result = await submitMercadoOrder({ squadId: context.squad.id, matchdayId: context.matchday.id, matchdayNumber: context.matchday.number, soldPlayerId: context.sold.id, boughtPlayerId: context.bought.id, soldValue: Number(context.sold.marketfoot_value), boughtValue: Number(context.bought.marketfoot_value), availableMercadoBudget: Number(context.finance.budget), transfersAlreadyMade: count });
+  const result = await submitMercadoOrder({ squadId: context.squad.id, matchdayId: context.matchday.id, matchdayNumber: context.matchday.number, soldPlayerId: context.sold.id, boughtPlayerId: context.bought.id, soldValue: Number(context.sold.marketfoot_value), boughtValue: Number(context.bought.marketfoot_value), budget: Number(context.finance.budget), pendingOrdersNet: context.pendingOrdersNet, transfersAlreadyMade: count });
   if (!result.ok) return { error: result.message };
   revalidatePath("/transferts");
   return { success: "Ordre Mercato enregistré. Il sera exécuté à la fermeture de la fenêtre.", orderId: String(result.value.orderId) };

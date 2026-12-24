@@ -32,14 +32,15 @@ export const rulesSettingsSchema = z.object({
   transfers: z.object({
     fixedMercadoCommission: z.number().min(0),
     tax: z.object({ mercado: z.array(taxStep).length(3), direct: z.array(taxStep).length(3) }),
-    /** Demand effect of one purchase / sale on a player's value (PRD §23: ±20k, applied at 50 % by the Mercato). */
+    /** Effect of one purchase / sale on a player's value: ±20k, in full, for a direct transfer and in the Mercato (client, 16 Dec). */
     impactBuy: z.number().min(0),
     impactSale: z.number().min(0),
+    /** Share of a player's Mercato change that goes into the price paid by buyers and received by sellers. */
     mercadoSharePct: z.number().min(0).max(100),
   }),
   /**
    * Player-value rules applied by the database (A7). The MarketFoot-value demand effect of a free transfer is
-   * transfers.impactBuy / impactSale; the Mercato applies the same impacts × mercadoSharePct.
+   * transfers.impactBuy / impactSale; the Mercato applies the same impacts to the value and mercadoSharePct of them to the price.
    */
   market: z.object({
     /** Lowest MarketFoot value a player can fall to (sales, Mercato closing prices, season start values). */
@@ -96,7 +97,7 @@ const honoursRow = (points: Partial<Record<(typeof honoursBandKeys)[number], num
 export const defaultRulesSettings: RulesSettings = {
   budget: { initial: marketfootRulesConfig.initialBudget.flat, coefficientInitial: 0.8, coefficientMatchday: 0.02, positiveShareToBudgetPct: 100 },
   transfers: {
-    fixedMercadoCommission: 100_000,
+    fixedMercadoCommission: marketfootRulesConfig.transfers.fixedMercadoCommission,
     tax: {
       mercado: [{ throughMatchday: 17, rate: 0.08 }, { throughMatchday: 26, rate: 0.07 }, { throughMatchday: 34, rate: 0.06 }],
       direct: [{ throughMatchday: 17, rate: 0.1 }, { throughMatchday: 26, rate: 0.09 }, { throughMatchday: 34, rate: 0.08 }],

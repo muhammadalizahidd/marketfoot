@@ -25,7 +25,7 @@ export async function mercato(s) {
   const trade = await pickTrade(qa.gamer, qa.squad, day.id);
   check("fixture: a valid sell/buy pair exists for QA_Claude", Boolean(trade?.sold && trade?.bought), JSON.stringify(trade));
   const startBudget = await budgetOf(qa.gamer);
-  const submit = async () => sql(`select submit_mercado_order($1,$2,$3,$4,sv,bv,round(bv*0.08,2),100000) from (select (select marketfoot_value from players where id=$3) sv, (select marketfoot_value from players where id=$4) bv) q`, [qa.gamer, day.id, trade.sold, trade.bought]);
+  const submit = async () => sql(`select submit_mercado_order($1,$2,$3,$4,sv,bv,round(bv*0.08,2),rule_num('transfers.fixedMercadoCommission')) from (select (select marketfoot_value from players where id=$3) sv, (select marketfoot_value from players where id=$4) bv) q`, [qa.gamer, day.id, trade.sold, trade.bought]);
   const freeTransfer = async () => sql(`select complete_direct_transfer($1,$2,$3,$4,sv,bv,round(bv*0.10,2),(select budget from gamer_finances where gamer_id=$1)+sv-bv-round(bv*0.10,2)) from (select (select marketfoot_value from players where id=$3) sv, (select marketfoot_value from players where id=$4) bv) q`, [qa.gamer, day.id, trade.sold, trade.bought]);
   const player = await openSession(".figma-cache/qa-credentials.json");
   try {

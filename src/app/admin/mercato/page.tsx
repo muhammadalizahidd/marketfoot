@@ -6,7 +6,7 @@ import { one } from "@/lib/supabase/relation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { cancelFreeTransfer, cancelMercadoOrderAdmin, extendMercato, freezeMercato, openMercato, reopenMercato, rollbackMercato, setMercatoMode, thawSite, updateMercatoValues } from "@/features/admin/mercato-actions";
 import { readCycle } from "@/services/transfers/mercato-cycle";
-import { applyMercadoClosingPrice } from "@/rules";
+import { applyMercadoValueChange, calculateMercadoPrice } from "@/rules";
 import { ensureRulesSettings } from "@/services/rules-settings";
 import { buildMercadoReview } from "@/services/transfers/mercado-execution-service";
 
@@ -91,10 +91,10 @@ export default async function MercatoPage({ searchParams }: { searchParams: Prom
     body = <>
       {"error" in rows ? <p className="ad-note ad-note--err" style={{ margin: 16 }} role="alert">{rows.error}</p> : (
         <div className="ad-table-scroll"><table className="ad-table">
-          <thead><tr><th>Joueur</th><th>Valeur avant</th><th>Achats</th><th>Ventes</th><th>Effectif initial</th><th>Variation</th><th>Valeur après</th></tr></thead>
+          <thead><tr><th>Joueur</th><th>Valeur avant</th><th>Achats</th><th>Ventes</th><th>Effectif initial</th><th>Variation</th><th>Valeur après</th><th>Prix mercato</th></tr></thead>
           <tbody>
-            {rows.list.map((row) => <tr key={row.id}><td><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img className="ad-crest" src={getJerseyImage(row.club)} alt="" />{row.name}</span></td><td>{formatCompactEuro(row.before)}</td><td>{row.purchases}</td><td>{row.sales}</td><td>{row.initial}</td><td>{row.delta > 0 ? "+" : ""}{formatCompactEuro(row.delta)}</td><td>{formatCompactEuro(row.after)}</td></tr>)}
-            {!rows.list.length && <tr><td colSpan={7} className="ad-empty">Aucun ordre : aucune valeur ne change.</td></tr>}
+            {rows.list.map((row) => <tr key={row.id}><td><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img className="ad-crest" src={getJerseyImage(row.club)} alt="" />{row.name}</span></td><td>{formatCompactEuro(row.before)}</td><td>{row.purchases}</td><td>{row.sales}</td><td>{row.initial}</td><td>{row.delta > 0 ? "+" : ""}{formatCompactEuro(row.delta)}</td><td>{formatCompactEuro(row.after)}</td><td>{formatCompactEuro(row.price)}</td></tr>)}
+            {!rows.list.length && <tr><td colSpan={8} className="ad-empty">Aucun ordre : aucune valeur ne change.</td></tr>}
           </tbody>
         </table></div>
       )}
@@ -151,27 +151,28 @@ export default async function MercatoPage({ searchParams }: { searchParams: Prom
 
 type Db = ReturnType<typeof createSupabaseAdminClient>;
 /** Per-player value table: preview while frozen (from the order book), recorded values once updated. */
-async function valueRows(db: Db, matchdayId: string, stage: string): Promise<{ error: string } | { list: { id: string; name: string; club: string; before: number; purchases: number; sales: number; initial: number; delta: number; after: number }[] }> {
+async function valueRows(db: Db, matchdayId: string, stage: string): Promise<{ error: string } | { list: { id: string; name: string; club: string; before: number; purchases: number; sales: number; initial: number; delta: number; after: number; price: number }[] }> {
   const { data: orders } = await db.from("mercado_orders").select("id,squad_id,sold_player_id,bought_player_id,status").eq("matchday_id", matchdayId).in("status", ["pending", "executed"]);
   const ids = [...new Set((orders ?? []).flatMap((o) => [o.sold_player_id, o.bought_player_id]))];
   if (!ids.length) return { list: [] };
-  const [{ data: players }, { data: members }, { data: history }] = await Promise.all([
+  const [{ data: players }, { data: members }, { data: executions }, { data: history }] = await Promise.all([
     db.from("players").select("id,first_name,last_name,marketfoot_value,clubs(name)").in("id", ids),
     db.from("squad_members").select("squad_id,player_id,is_initial").in("squad_id", [...new Set((orders ?? []).map((o) => o.squad_id))]),
+    db.from("mercado_order_executions").select("order_id,before_member").in("order_id", (orders ?? []).map((o) => o.id)),
     db.from("player_value_history").select("player_id,previous_value,next_value,created_at").eq("matchday_id", matchdayId).eq("reason", "mercado_demand").order("created_at"),
   ]);
-  await ensureRulesSettings(); // market.valueFloor for the closing-value preview
+  await ensureRulesSettings(); // market.valueFloor and mercadoSharePct for the preview
   let preview: Awaited<ReturnType<typeof buildMercadoReview>>["values"] | null = null;
   if (stage === "frozen") { try { preview = (await buildMercadoReview(matchdayId)).values; } catch (error) { return { error: error instanceof Error ? error.message : "La revue est indisponible." }; } }
   const list = (players ?? []).map((p) => {
     const bought = (orders ?? []).filter((o) => o.bought_player_id === p.id).length;
     const soldOrders = (orders ?? []).filter((o) => o.sold_player_id === p.id);
-    const initialSales = soldOrders.filter((o) => stage === "frozen" ? members?.some((m) => m.squad_id === o.squad_id && m.player_id === p.id && m.is_initial) : false).length;
+    const initialSales = soldOrders.filter((o) => stage === "frozen" ? members?.some((m) => m.squad_id === o.squad_id && m.player_id === p.id && m.is_initial) : (executions?.find((e) => e.order_id === o.id)?.before_member as { is_initial?: boolean } | null | undefined)?.is_initial).length;
     const hist = (history ?? []).find((h) => h.player_id === p.id);
     const view = preview?.find((v) => v.playerId === p.id);
     const before = view ? view.beforeValue : hist ? Number(hist.previous_value) : Number(p.marketfoot_value);
-    const after = hist ? Number(hist.next_value) : applyMercadoClosingPrice(before, view?.delta ?? 0);
-    return { id: p.id, name: `${p.first_name?.[0] ?? ""}. ${(p as unknown as { last_name: string }).last_name}`.trim(), club: one(p.clubs)?.name ?? "", before, purchases: view?.purchases ?? bought, sales: view?.sales ?? soldOrders.length - initialSales, initial: initialSales, delta: after - before, after };
+    const after = hist ? Number(hist.next_value) : applyMercadoValueChange(before, view?.delta ?? 0);
+    return { id: p.id, name: `${p.first_name?.[0] ?? ""}. ${(p as unknown as { last_name: string }).last_name}`.trim(), club: one(p.clubs)?.name ?? "", before, purchases: view?.purchases ?? bought, sales: view?.sales ?? soldOrders.length - initialSales, initial: initialSales, delta: after - before, after, price: view?.price ?? calculateMercadoPrice(before, after) };
   });
   return { list: list.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)) };
 }

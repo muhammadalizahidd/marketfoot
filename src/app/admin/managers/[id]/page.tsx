@@ -65,7 +65,7 @@ export default async function ManagerDetailPage({ params, searchParams }: { para
 
   const [{ data: freeTransfers }, { data: orders }, { data: capRows }, { data: bonusRows }] = squad ? await Promise.all([
     db.from("direct_transfers").select("id,created_at,sold_value,bought_value,tax,status,sold:players!direct_transfers_sold_player_id_fkey(first_name,last_name),bought:players!direct_transfers_bought_player_id_fkey(first_name,last_name)").eq("squad_id", squad.id).order("created_at", { ascending: false }).limit(8),
-    db.from("mercado_orders").select("id,created_at,submitted_sold_value,submitted_bought_value,submitted_tax,fixed_commission,status,sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name)").eq("squad_id", squad.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(8),
+    db.from("mercado_orders").select("id,created_at,submitted_sold_value,submitted_bought_value,submitted_tax,fixed_commission,status,mercado_order_executions(budget_delta,sold_price,bought_price),sold:players!mercado_orders_sold_player_id_fkey(first_name,last_name),bought:players!mercado_orders_bought_player_id_fkey(first_name,last_name)").eq("squad_id", squad.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(8),
     db.from("captain_assignments").select("player_id,matchday_id").eq("squad_id", squad.id),
     season ? db.from("bonus_plays").select("bonus_id").eq("squad_id", squad.id).eq("season_id", season.id) : Promise.resolve({ data: [] as { bonus_id: string }[] }),
   ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
@@ -75,7 +75,10 @@ export default async function ManagerDetailPage({ params, searchParams }: { para
   const playerName = new Map(members.map((m) => [m.player_id, `${m.first[0] ?? ""}. ${m.last}`]));
   const transfers = [
     ...(freeTransfers ?? []).map((t) => ({ id: t.id, kind: "Libre", at: t.created_at, from: one(t.sold), to: one(t.bought), fromValue: Number(t.sold_value), toValue: Number(t.bought_value), delta: Number(t.sold_value) - Number(t.bought_value) - Number(t.tax), status: t.status })),
-    ...(orders ?? []).map((o) => ({ id: o.id, kind: "Mercato", at: o.created_at, from: one(o.sold), to: one(o.bought), fromValue: Number(o.submitted_sold_value), toValue: Number(o.submitted_bought_value), delta: Number(o.submitted_sold_value) - Number(o.submitted_bought_value) - Number(o.submitted_tax) - Number(o.fixed_commission), status: o.status })),
+    ...(orders ?? []).map((o) => {
+      const done = one(o.mercado_order_executions);
+      return { id: o.id, kind: "Mercato", at: o.created_at, from: one(o.sold), to: one(o.bought), fromValue: Number(done?.sold_price ?? o.submitted_sold_value), toValue: Number(done?.bought_price ?? o.submitted_bought_value), delta: done ? Number(done.budget_delta) : Number(o.submitted_sold_value) - Number(o.submitted_bought_value) - Number(o.submitted_tax) - Number(o.fixed_commission), status: o.status };
+    }),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
   const name = (p: { first_name: string; last_name: string } | null) => p ? `${p.first_name?.[0] ?? ""}. ${p.last_name}` : "—";
   const banned = Boolean(profile.banned_at);

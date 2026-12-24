@@ -39,7 +39,8 @@ test("migrations, lineup, prediction locks and settlement idempotency",async()=>
     await assert.rejects(db.query("select save_prediction($1,'2')",[fixture]));
     await db.query("select admin_transition_matchday($1,$2,'closed')",[actor,day]);
     const settlement=(await db.query<{id:string}>("insert into matchday_settlements(matchday_id,rules_version,requested_by) values($1,'v3.2.0',$2) returning id",[day,actor])).rows[0].id;
-    const snap=(await db.query<{id:string;player_id:string}>("select id,player_id from matchday_squad_snapshots where gamer_id=$1 and is_starter order by id limit 1",[gamer])).rows[0];
+    // A fixed starter that no later step sells: the keeper and the first defender are transferred at 500000 below.
+    const snap=(await db.query<{id:string;player_id:string}>("select id,player_id from matchday_squad_snapshots where gamer_id=$1 and is_starter and player_id=$2",[gamer,starters[10]])).rows[0];
     const payload={effects:[{snapshotId:snap.id,gamerId:gamer,playerId:snap.player_id,normalEffect:100000,captainAdjustment:0,gamerEffect:100000,budgetDelta:70000,lockedAccountDelta:30000,calculation:{}}],playerValues:[{playerId:snap.player_id,normalEffect:100000}],predictions:[{gamerId:gamer,eligible:1,correct:1,resultPct:100,averagePct:100,x:0,rawG:480000,earnings:480000,budgetDelta:336000,lockedAccountDelta:144000}]};
     await db.query("update matches set home_score=1,away_score=1 where id=$1",[fixture]);
     const budgetBeforeSettlement=Number((await db.query<{budget:string}>("select budget from gamer_finances where gamer_id=$1",[gamer])).rows[0].budget);
@@ -74,17 +75,17 @@ test("migrations, lineup, prediction locks and settlement idempotency",async()=>
     await db.query("update matchdays set status='mercado' where id=$1",[day2]);
     const newDefender=(await db.query<{id:string}>("insert into players(club_id,first_name,last_name,position,vm_value,marketfoot_value,real_value) values($1,'New','Defender','DF',500000,500000,500000) returning id",[clubs[3]])).rows[0].id;
     const defender=players.find(p=>p.position==='DF')!;
-    const cancelled=(await db.query<{id:string}>("select submit_mercado_order($1,$2,$3,$4,500000,500000,40000,100000) id",[gamer,day2,defender.id,newDefender])).rows[0].id;
+    const cancelled=(await db.query<{id:string}>("select submit_mercado_order($1,$2,$3,$4,500000,500000,40000,0) id",[gamer,day2,defender.id,newDefender])).rows[0].id;
     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[gamer]);
     await db.query("select cancel_mercado_order($1)",[cancelled]);
     assert.equal((await db.query<{status:string}>("select status from mercado_orders where id=$1",[cancelled])).rows[0].status,'cancelled');
-    const order=(await db.query<{id:string}>("select submit_mercado_order($1,$2,$3,$4,500000,500000,40000,100000) id",[gamer,day2,defender.id,newDefender])).rows[0].id;
-    await assert.rejects(db.query("select submit_mercado_order($1,$2,$3,$4,500000,500000,40000,100000)",[gamer,day2,defender.id,newDefender]));
-    const values=[{playerId:defender.id,beforeValue:500000,delta:0},{playerId:newDefender,beforeValue:500000,delta:10000}];
+    const order=(await db.query<{id:string}>("select submit_mercado_order($1,$2,$3,$4,500000,500000,40000,0) id",[gamer,day2,defender.id,newDefender])).rows[0].id;
+    await assert.rejects(db.query("select submit_mercado_order($1,$2,$3,$4,500000,500000,40000,0)",[gamer,day2,defender.id,newDefender]));
+    const values=[{playerId:defender.id,beforeValue:500000,delta:0},{playerId:newDefender,beforeValue:500000,delta:20000}];
     const orders=JSON.stringify([{orderId:order,outcome:'executed'}]);
     await db.query("select commit_mercado_run($1,$2,$3::jsonb,$4::jsonb)",[actor,day2,orders,JSON.stringify(values)]);
     await db.query("select commit_mercado_run($1,$2,$3::jsonb,$4::jsonb)",[actor,day2,orders,JSON.stringify(values)]);
-    assert.equal(Number((await db.query<{budget:string}>("select budget from gamer_finances where gamer_id=$1",[gamer])).rows[0].budget),beforeDirect-50000-150800);
+    assert.equal(Number((await db.query<{budget:string}>("select budget from gamer_finances where gamer_id=$1",[gamer])).rows[0].budget),beforeDirect-50000-50800);
     assert.equal(Number((await db.query<{n:number}>("select count(*) n from financial_ledger where event_type='mercado_execution'")).rows[0].n),1);
     await assert.rejects(db.query("select rollback_matchday_settlement($1,$2,'Unsafe old correction')",[actor,settlement]));
   } finally {await db.close();}

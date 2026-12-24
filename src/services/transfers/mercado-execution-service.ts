@@ -2,11 +2,11 @@ import "server-only";
 import { ensureRulesSettings } from "@/services/rules-settings";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { applyMercadoClosingPrice, calculateMercadoDemandDelta } from "@/rules";
+import { applyMercadoValueChange, calculateMercadoDemandDelta, calculateMercadoPrice } from "@/rules";
 import { one } from "@/lib/supabase/relation";
 import { moneyRatio, moneySum, cents } from "@/rules/money";
 
-export type MercadoReview = { matchdayId: string; orders: Array<{ orderId: string; squadName: string; soldName: string; boughtName: string; outcome: "executed" | "rejected"; reason?: string; budgetDelta: number }>; values: Array<{ playerId: string; delta: number; purchases: number; sales: number; beforeValue: number }> };
+export type MercadoReview = { matchdayId: string; orders: Array<{ orderId: string; squadName: string; soldName: string; boughtName: string; outcome: "executed" | "rejected"; reason?: string; budgetDelta: number }>; /** `delta` is the full change of the value; the orders are paid at `price`. */ values: Array<{ playerId: string; delta: number; price: number; purchases: number; sales: number; beforeValue: number }> };
 
 export async function buildMercadoReview(matchdayId: string): Promise<MercadoReview> {
   await ensureRulesSettings();
@@ -31,10 +31,14 @@ export async function buildMercadoReview(matchdayId: string): Promise<MercadoRev
     buyCount.set(order.bought_player_id,(buyCount.get(order.bought_player_id)??0)+1);
     if(!member.is_initial) sellCount.set(order.sold_player_id,(sellCount.get(order.sold_player_id)??0)+1);
   }
-  const values = playerIds.map(playerId=>({playerId,purchases:buyCount.get(playerId)??0,sales:sellCount.get(playerId)??0,beforeValue:before.get(playerId)??0,delta:calculateMercadoDemandDelta(buyCount.get(playerId)??0,sellCount.get(playerId)??0)}));
-  const closing=new Map(values.map(p=>[p.playerId,applyMercadoClosingPrice(p.beforeValue,p.delta)]));
+  const values = playerIds.map(playerId=>{
+    const purchases=buyCount.get(playerId)??0,sales=sellCount.get(playerId)??0,beforeValue=before.get(playerId)??0;
+    const delta=calculateMercadoDemandDelta(purchases,sales);
+    return {playerId,purchases,sales,beforeValue,delta,price:calculateMercadoPrice(beforeValue,applyMercadoValueChange(beforeValue,delta))};
+  });
+  const prices=new Map(values.map(p=>[p.playerId,p.price]));
   const reviewOrders=(orders??[]).map(order=>{
-    const bought=closing.get(order.bought_player_id)!;const sold=closing.get(order.sold_player_id)!;
+    const bought=prices.get(order.bought_player_id)!;const sold=prices.get(order.sold_player_id)!;
     const tax=moneyRatio(bought,Number(cents(Number(order.submitted_tax))),Number(cents(Number(order.submitted_bought_value))));
     return {orderId:order.id,squadName:one(order.squads)?.name??"Équipe",soldName:`${one(order.sold)?.first_name??""} ${one(order.sold)?.last_name??""}`,boughtName:`${one(order.bought)?.first_name??""} ${one(order.bought)?.last_name??""}`,outcome:"executed" as const,budgetDelta:moneySum(sold,-bought,-tax,-Number(order.fixed_commission))};
   });

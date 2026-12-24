@@ -1,5 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { calculateMercadoDemandDelta } from "@/rules/transfers";
 
 /** In-memory Postgres with every migration applied and minimal Supabase stubs (auth, storage). */
 export async function bootDb(): Promise<PGlite> {
@@ -48,4 +49,13 @@ export async function seedWorld(db: PGlite) {
   await db.query("select create_initial_squad($1,'Squad A',$2::jsonb,$3)", [GAMER, JSON.stringify(squad.map((p) => ({ playerId: p.id, acquiredValue: 1000000 }))), budget]);
   const squadId = (await q<{ id: string }>("select id from squads where gamer_id=$1", [GAMER]))[0].id;
   return { q, season, clubs, squad, spare, day, squadId, budget };
+}
+
+/** Executes every pending order of a Mercato with the same review as src/services/transfers/mercado-execution-service.ts. */
+export async function executeMercato(db: PGlite, day: string) {
+  const orders = (await db.query<{ id: string; sold: string; bought: string; initial: boolean }>("select o.id, o.sold_player_id sold, o.bought_player_id bought, sm.is_initial initial from mercado_orders o join squad_members sm on sm.squad_id=o.squad_id and sm.player_id=o.sold_player_id where o.matchday_id=$1 and o.status='pending'", [day])).rows;
+  const ids = [...new Set(orders.flatMap((o) => [o.sold, o.bought]))];
+  const players = (await db.query<{ id: string; v: string }>("select id, marketfoot_value v from players where id=any($1::uuid[])", [ids])).rows;
+  const changes = players.map((p) => ({ playerId: p.id, beforeValue: Number(p.v), delta: calculateMercadoDemandDelta(orders.filter((o) => o.bought === p.id).length, orders.filter((o) => o.sold === p.id && !o.initial).length) }));
+  await db.query("select public.commit_mercado_run($1,$2,$3::jsonb,$4::jsonb)", [ADMIN, day, JSON.stringify(orders.map((o) => ({ orderId: o.id }))), JSON.stringify(changes)]);
 }

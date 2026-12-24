@@ -96,7 +96,7 @@ test("a base prime moves the player's value, down to the floor only", () => {
   assert.equal(applyPrimeToValue(400_000, 50_000, 500_000), 450_000);
 });
 
-test("Mercado demand applies the configured €10k net-order movement", () => {
-  assert.equal(calculateMercadoDemandDelta(5, 2), 30_000);
-  assert.equal(calculateMercadoDemandDelta(1, 4), -30_000);
+test("Mercado demand moves the value by the full €20k per net order (client, 16 Dec)", () => {
+  assert.equal(calculateMercadoDemandDelta(5, 2), 60_000);
+  assert.equal(calculateMercadoDemandDelta(1, 4), -60_000);
 });

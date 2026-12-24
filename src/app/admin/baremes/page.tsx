@@ -48,7 +48,7 @@ function GeneralTab({ s }: { s: RulesSettings }) {
           <div className="ad-form">
             <NumberField name="transfers.impactBuy" label="Impact achat (€)" defaultValue={euro(s.transfers.impactBuy)} step="1000" />
             <NumberField name="transfers.impactSale" label="Impact vente (€)" defaultValue={euro(s.transfers.impactSale)} step="1000" />
-            <NumberField name="transfers.mercadoSharePct" label="Part appliquée au mercato" suffix="%" defaultValue={s.transfers.mercadoSharePct} step="1" />
+            <NumberField name="transfers.mercadoSharePct" label="Part du gain ou de la perte dans le prix du mercato" suffix="%" defaultValue={s.transfers.mercadoSharePct} step="1" hint="La valeur du joueur prend 100 % de la variation ; acheteurs et vendeurs paient ou reçoivent cette part" />
             <NumberField name="market.directDemandReal" label="Impact sur la valeur réelle (€)" defaultValue={euro(s.market.directDemandReal)} step="1000" hint="Achat ou vente en transfert libre" />
             <NumberField name="market.valueFloor" label="Valeur minimale d’un joueur (€)" defaultValue={euro(s.market.valueFloor)} step="10000" hint="Aucune valeur MarketFoot ne descend en dessous" />
           </div>

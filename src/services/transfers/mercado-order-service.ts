@@ -4,7 +4,7 @@ import { ensureRulesSettings } from "@/services/rules-settings";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { validateMercadoOrder } from "@/rules";
 
-type MercadoOrderInput = { squadId: string; matchdayId: string; matchdayNumber: number; soldPlayerId: string; boughtPlayerId: string; soldValue: number; boughtValue: number; availableMercadoBudget: number; transfersAlreadyMade: number };
+type MercadoOrderInput = { squadId: string; matchdayId: string; matchdayNumber: number; soldPlayerId: string; boughtPlayerId: string; soldValue: number; boughtValue: number; budget: number; pendingOrdersNet: number; transfersAlreadyMade: number };
 
 /**
  * The database recomputes the tax and the commission from the live Barèmes and raises STALE_ORDER on any difference. This
@@ -19,7 +19,7 @@ export async function submitMercadoOrder(input: MercadoOrderInput) {
 
 async function attempt(input: MercadoOrderInput, fresh: boolean) {
   await ensureRulesSettings({ fresh });
-  const decision = validateMercadoOrder({ availableMercadoBudget: input.availableMercadoBudget, soldValue: input.soldValue, boughtValue: input.boughtValue, matchday: input.matchdayNumber, transfersAlreadyMade: input.transfersAlreadyMade });
+  const decision = validateMercadoOrder({ budget: input.budget, pendingOrdersNet: input.pendingOrdersNet, soldValue: input.soldValue, boughtValue: input.boughtValue, matchday: input.matchdayNumber, transfersAlreadyMade: input.transfersAlreadyMade });
   if (!decision.ok) return decision;
   const admin = createSupabaseAdminClient();
   const { data: squad } = await admin.from("squads").select("gamer_id").eq("id", input.squadId).single();

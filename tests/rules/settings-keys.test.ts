@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { applyMercadoClosingPrice, calculateInitialBudget, calculateMercadoOrderCost, getValueFloor, validateDirectTransfer } from "../../src/rules";
+import { applyMercadoValueChange, calculateInitialBudget, calculateMercadoOrderCost, getValueFloor, validateDirectTransfer } from "../../src/rules";
 import { taxPercent } from "../../src/rules/transfers";
 import { defaultRulesSettings, mergeWithDefaults, rulesSettingsSchema, setRulesSettings } from "../../src/rules/settings";
 
-const migration = readFileSync("supabase/migrations/202612010037_rule_num_server_tax.sql", "utf8");
+const migration = readFileSync("supabase/migrations/202612240047_mercato_full_value_half_price.sql", "utf8");
 const sqlDefaults = new Map([...migration.matchAll(/when '([a-zA-Z0-9_.]+)' then ([0-9.]+)/g)].map((m) => [m[1], Number(m[2])]));
 const read = (path: string) => path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], defaultRulesSettings);
 
@@ -32,11 +32,11 @@ test("older stored settings without the market keys get the defaults", () => {
 
 test("the floor, the starting budget and the commission follow the active settings", () => {
   try {
-    assert.equal(applyMercadoClosingPrice(510_000, -30_000), 500_000);
+    assert.equal(applyMercadoValueChange(510_000, -30_000), 500_000);
     setRulesSettings({ ...defaultRulesSettings, market: { valueFloor: 300_000, directDemandReal: 10_000 }, budget: { ...defaultRulesSettings.budget, initial: 90_000_000 }, transfers: { ...defaultRulesSettings.transfers, fixedMercadoCommission: 50_000 } });
     assert.equal(getValueFloor(), 300_000);
-    assert.equal(applyMercadoClosingPrice(510_000, -30_000), 480_000);
-    assert.equal(applyMercadoClosingPrice(310_000, -30_000), 300_000);
+    assert.equal(applyMercadoValueChange(510_000, -30_000), 480_000);
+    assert.equal(applyMercadoValueChange(310_000, -30_000), 300_000);
     assert.equal(calculateInitialBudget(1_000_000, 3), 90_000_000);
     assert.equal(calculateMercadoOrderCost({ soldValue: 1_000_000, boughtValue: 1_000_000, matchday: 1 }).fixedCommission, 50_000);
   } finally {

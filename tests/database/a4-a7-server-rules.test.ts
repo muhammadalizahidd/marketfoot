@@ -18,6 +18,8 @@ test("rule_num and transfer_tax: code defaults, then the active Barèmes", async
   const db = await bootDb();
   try {
     const w = await seedWorld(db);
+
+    await db.query("update squad_members set is_initial=false"); // these sales must move the market
     assert.equal(await num(w, "select public.rule_num('market.valueFloor')"), 500000);
     assert.equal(await num(w, "select public.rule_num('market.directDemandReal')"), 10000);
     assert.equal(await num(w, "select public.rule_num('budget.initial')"), 100000000);
@@ -40,6 +42,8 @@ test("A4: a free transfer with a tampered tax is refused; the Barèmes tax and d
   const db = await bootDb();
   try {
     const w = await seedWorld(db);
+
+    await db.query("update squad_members set is_initial=false"); // these sales must move the market
     const { sold, bought } = gk(w);
     const start = await budget(w);
     const call = (tax: number) => db.query("select complete_direct_transfer($1,$2,$3,$4,1000000,1000000,$5,$6)", [GAMER, w.day, sold, bought, tax, start - tax]);
@@ -66,37 +70,41 @@ test("A4: a Mercato order with a tampered tax or commission is refused", async (
   const db = await bootDb();
   try {
     const w = await seedWorld(db);
+
+    await db.query("update squad_members set is_initial=false"); // these sales must move the market
     const { sold, bought } = gk(w);
     await db.query("update matchdays set status='mercado' where id=$1", [w.day]);
     const submit = (tax: number, commission: number) => db.query<{ id: string }>("select submit_mercado_order($1,$2,$3,$4,1000000,1000000,$5,$6) id", [GAMER, w.day, sold, bought, tax, commission]);
-    await assert.rejects(() => submit(0, 100000), /STALE_ORDER/, "zero tax");
-    await assert.rejects(() => submit(100000, 100000), /STALE_ORDER/, "free-transfer rate in the Mercato window");
-    await assert.rejects(() => submit(80000, 0), /STALE_ORDER/, "commission dropped");
-    await assert.rejects(() => submit(80000, 99999), /STALE_ORDER/, "commission reduced");
+    await assert.rejects(() => submit(0, 0), /STALE_ORDER/, "zero tax");
+    await assert.rejects(() => submit(100000, 0), /STALE_ORDER/, "free-transfer rate in the Mercato window");
+    await assert.rejects(() => submit(80000, 100000), /STALE_ORDER/, "no commission since the client's examples of 16 Dec");
+    await assert.rejects(() => submit(80000, -1), /STALE_ORDER/, "negative commission");
     assert.equal((await w.q("select 1 from mercado_orders")).length, 0);
     await activate(db, { transfers: { fixedMercadoCommission: 40000 } }, 70);
-    await assert.rejects(() => submit(80000, 100000), /STALE_ORDER/, "the commission follows the Barèmes");
+    await assert.rejects(() => submit(80000, 0), /STALE_ORDER/, "the commission follows the Barèmes");
     const [order] = (await submit(80000, 40000)).rows;
     assert.ok(order.id);
   } finally { await db.close(); }
 });
 
-test("A7: the Mercato closing price respects market.valueFloor", async () => {
+test("A7: the Mercato value respects market.valueFloor, and the price is half of the change really applied", async () => {
   const db = await bootDb();
   try {
     const w = await seedWorld(db);
+
+    await db.query("update squad_members set is_initial=false"); // these sales must move the market
     const { sold, bought } = gk(w);
     await db.query("update matchdays set status='mercado' where id=$1", [w.day]);
-    const [order] = (await db.query<{ id: string }>("select submit_mercado_order($1,$2,$3,$4,1000000,1000000,80000,100000) id", [GAMER, w.day, sold, bought])).rows;
+    const [order] = (await db.query<{ id: string }>("select submit_mercado_order($1,$2,$3,$4,1000000,1000000,80000,0) id", [GAMER, w.day, sold, bought])).rows;
     await db.query("update matchdays set mercato_stage='frozen' where id=$1", [w.day]);
     await activate(db, { market: { valueFloor: 995000 } }, 80);
     const before = await budget(w);
     await db.query("select public.commit_mercado_run($1,$2,$3::jsonb,$4::jsonb)", [ADMIN, w.day, JSON.stringify([{ orderId: order.id }]),
-      JSON.stringify([{ playerId: bought, beforeValue: 1000000, delta: 10000 }, { playerId: sold, beforeValue: 1000000, delta: -10000 }])]);
-    assert.equal(await value(w, sold), 995000, "990 000 is lifted to the 995 000 floor");
-    assert.equal(await value(w, bought), 1010000);
-    // Tax keeps the submitted 8 % rate on the closing price: 80 800; commission 100 000.
-    assert.equal(await budget(w), before + 995000 - 1010000 - 80800 - 100000);
+      JSON.stringify([{ playerId: bought, beforeValue: 1000000, delta: 20000 }, { playerId: sold, beforeValue: 1000000, delta: -20000 }])]);
+    assert.equal(await value(w, sold), 995000, "980 000 is lifted to the 995 000 floor");
+    assert.equal(await value(w, bought), 1020000);
+    // Sold at 997 500 (half of the 5 000 really lost), bought at 1 010 000, tax 8 % of the price: 80 800.
+    assert.equal(await budget(w), before + 997500 - 1010000 - 80800);
   } finally { await db.close(); }
 });
 
@@ -104,6 +112,8 @@ test("review: an admin cancel reverses the value effects recorded at transfer ti
   const db = await bootDb();
   try {
     const w = await seedWorld(db);
+
+    await db.query("update squad_members set is_initial=false"); // these sales must move the market
     const { sold, bought } = gk(w);
     const start = await budget(w);
     await db.query("select complete_direct_transfer($1,$2,$3,$4,1000000,1000000,100000,$5)", [GAMER, w.day, sold, bought, start - 100000]);
@@ -124,6 +134,8 @@ test("review: a sale capped by the floor is reversed by the amount actually appl
   const db = await bootDb();
   try {
     const w = await seedWorld(db);
+
+    await db.query("update squad_members set is_initial=false"); // these sales must move the market
     const { sold, bought } = gk(w);
     await activate(db, { market: { valueFloor: 990000 } }, 91);
     const start = await budget(w);
@@ -150,6 +162,8 @@ test("review: the database still refuses a MarketFoot value below market.valueFl
   const db = await bootDb();
   try {
     const w = await seedWorld(db);
+
+    await db.query("update squad_members set is_initial=false"); // these sales must move the market
     const { bought } = gk(w);
     const [club] = await w.q<{ id: string }>("select club_id id from players where id=$1", [bought]);
     const insert = (v: number) => db.query("insert into players(club_id,first_name,last_name,position,vm_value,marketfoot_value,real_value) values($1,'F','Floor','GK',$2,$2,$2)", [club.id, v]);

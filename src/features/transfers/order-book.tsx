@@ -9,7 +9,7 @@ import { initialSurname } from "@/lib/names";
 import { estimateMercatoBudget } from "@/rules/transfers";
 import { cancelMercadoTransfer, type TransferActionState } from "./actions";
 
-/** One Mercato order as the order book shows it (docs/MERCATO_ORDER_BOOK_PLAN.md). Values are the ones at submission. */
+/** One Mercato order as the order book shows it (docs/MERCATO_ORDER_BOOK_PLAN.md). Values are the ones at submission, then the prices paid. */
 export type MercadoOrderView = {
   id: string;
   status: string;
@@ -29,6 +29,9 @@ export type MercadoOrderView = {
   outcome?: "executed" | "rejected";
   finalDelta?: number;
 };
+
+/** Value move per purchase / sale, and the share of a player's change that goes into the Mercato price (Barèmes). */
+export type MercatoImpacts = { buy: number; sale: number; pricePct: number };
 
 const positionLabel: Record<string, string> = { GK: "Gardien", DF: "Défenseur", MF: "Milieu", FW: "Attaquant" };
 
@@ -115,14 +118,14 @@ function OrderCard({ order, editable, highlighted, format }: { order: MercadoOrd
 }
 
 /** "Carnet de transferts" (Figma "Team Page - Transfert MERCATO"): the gamer's orders of this Mercato, deletable while it is open. */
-export function OrderBook({ orders, budget, editable, addDisabledReason, impactPerOrder, highlightId, format, onAdd }: {
+export function OrderBook({ orders, budget, editable, addDisabledReason, impacts, highlightId, format, onAdd }: {
   orders: MercadoOrderView[];
   budget: number;
   /** Window open: orders can still be deleted. */
   editable: boolean;
   /** Why no order can be added (quota spent, window closed), shown under the button. */
   addDisabledReason?: string | null;
-  impactPerOrder: number;
+  impacts: MercatoImpacts;
   highlightId?: string | null;
   format: Format;
   onAdd: () => void;
@@ -142,7 +145,7 @@ export function OrderBook({ orders, budget, editable, addDisabledReason, impactP
       </div>
       <div className="transfer-drawer-footer tm-order-footer">
         <p className="tm-order-help">
-          Les valeurs d’achat et de vente seront celles calculées en fin de mercato : un joueur acheté voit sa valeur augmenter de {format(impactPerOrder)} tandis qu’un joueur vendu voit sa valeur diminuer de {format(impactPerOrder)} (sauf composition initiale).
+          Les prix sont fixés en fin de mercato. Chaque achat augmente la valeur du joueur de {format(impacts.buy)} et chaque vente la diminue de {format(impacts.sale)} (sauf composition initiale). Tu achètes et tu vends à la valeur d’avant le mercato, plus ou moins {impacts.pricePct} % de cette variation.
         </p>
         <div className="transfer-budget-mint-card">
           <span className="mint-card-label">Budget estimé après transfert :</span>
