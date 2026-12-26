@@ -187,7 +187,7 @@ Design:
    `matchdays.mercato_mode` (`auto` / `manual` / null = season default), editable in Saisie "Déroulé" and on `/admin/mercato`.
    In `manual`, nothing moves by itself. In `auto`, the scheduler runs the steps below. Manual buttons work in both modes; the
    scheduler always continues from whatever state it finds, so a manual open or close is never undone.
-2. **Scheduler.** Netlify Scheduled Function (`netlify/functions/mercato-tick.mts`, every 5 minutes) calls
+2. **Scheduler.** systemd timer on the VPS (`deploy/vps/marketfoot-mercato.timer`, every 5 minutes; it was a Netlify function until 26 Dec 2026) calls
    `POST /api/cron/mercato-tick` with a secret header (`CRON_SECRET`). The route runs `runMercatoTick()`
    (`src/services/transfers/mercato-scheduler.ts`), which takes an advisory lock and does at most these steps, each idempotent and
    written to `admin_audit_log` with actor "system":

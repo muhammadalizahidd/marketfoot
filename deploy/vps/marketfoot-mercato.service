@@ -1,0 +1,13 @@
+# Mercato scheduler (docs/MERCATO_CYCLE_PLAN.md M8): asks the app on this server to run the steps whose time has passed.
+# Installed in /etc/systemd/system with marketfoot-mercato.timer. Logs: journalctl -u marketfoot-mercato
+[Unit]
+Description=MarketFoot Mercato scheduler tick
+After=marketfoot.service
+
+[Service]
+Type=oneshot
+User=app
+EnvironmentFile=/home/app/marketfoot/.env.production
+# The secret goes to curl on standard input, so it never shows in the process list.
+ExecStart=/bin/sh -c 'printf "header = \\"x-cron-secret: %%s\\"\\n" "$$CRON_SECRET" | curl -sS --fail-with-body --max-time 240 -X POST -K - http://127.0.0.1:3000/api/cron/mercato-tick'
+TimeoutStartSec=270

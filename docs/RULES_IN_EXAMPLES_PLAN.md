@@ -88,4 +88,4 @@ Section 5 (J1 and J2 data) still waits for the client.
 **Values with cents (25 Dec 2026).** 32 active players have a value with cents. 27 could not be bought in a direct transfer and 31 could
 not be bought in the Mercato, because their tax was not an exact number of cents. The tax is now rounded to the nearest cent on the
 site and in the database (migration 202612250048), and one such order can no longer stop a whole Mercato.
-Built and tested locally; not live yet.
+Live since 25 Dec 2026 (VPS, Netlify and migration 048).

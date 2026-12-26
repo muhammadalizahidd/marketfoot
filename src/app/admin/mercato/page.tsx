@@ -129,7 +129,7 @@ export default async function MercatoPage({ searchParams }: { searchParams: Prom
         <div className="ad-stack" style={{ gap: 4 }}>
           <span>{nextAuto ?? (mode === "manual" ? "Mode manuel : chaque étape se fait avec les boutons ci-dessous." : "Aucune étape automatique en attente.")}</span>
           <span className="ad-muted" style={{ fontSize: 12 }}>
-            {tickAge === null ? "Le planificateur n’a encore jamais tourné (CRON_SECRET et fonction planifiée Netlify requis)." : `Dernier passage du planificateur : ${formatDateTime(site?.scheduler_tick_at)}${tickAge > 15 * 60_000 ? " — en retard : vérifiez la fonction planifiée." : ""}`}
+            {tickAge === null ? "Le planificateur n’a encore jamais tourné (CRON_SECRET et tâche planifiée du serveur requis)." : `Dernier passage du planificateur : ${formatDateTime(site?.scheduler_tick_at)}${tickAge > 15 * 60_000 ? " — en retard : vérifiez la tâche planifiée du serveur." : ""}`}
             {site?.scheduler_note ? ` · ${site.scheduler_note}` : ""}
           </span>
         </div>

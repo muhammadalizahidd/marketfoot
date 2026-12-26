@@ -295,7 +295,7 @@ Move the match kick-off to the past (edit the date/time in Saisie → **Enregist
 ## Known gaps (not testable yet, do not report as bugs)
 
 - **Postponed match payout later** (PRD §13): nothing is paid when the match is played later.
-- **Automatic Mercato**: needs CRON_SECRET on Netlify and the scheduled function deployed; until then use the manual buttons.
+- **Automatic Mercato**: needs CRON_SECRET and the `marketfoot-mercato` timer on the VPS; until then use the manual buttons.
 - **"Free transfers until the squad is validated"**: not built.
 - **Duplicate-account screen** (only the per-manager card exists) and the **admin history browser / "Clôture complète"**.
 - **CGU checkbox at sign-up** and **"Signaler" (report) on profiles**: not built.
